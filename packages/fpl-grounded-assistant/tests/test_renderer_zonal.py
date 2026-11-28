@@ -129,7 +129,7 @@ class TestRenderZonalOpportunity:
         text = render("get_zonal_opportunity",
                       {"status": "ok", "opponent": "Arsenal", "opportunities": []})
         assert "Arsenal" in text
-        assert "no concede por encima de la media" in text
+        assert "no concede ocasiones (xG) por encima de la media" in text
 
     def test_not_found(self):
         out = {"status": "not_found", "opponent": "Nadie FC",
@@ -200,7 +200,7 @@ class TestRenderZonalOpportunityFixtureScope:
             {**OPPORTUNITY_FIXTURE_SCOPED, "opportunities": []},
         )
         assert text.startswith("Rivales de Crystal Palace J5–J6:")
-        assert "no concede por encima de la media" in text
+        assert "no concede ocasiones (xG) por encima de la media" in text
 
     def test_non_fixture_scope_keeps_the_pre_i90_header(self):
         explicit = {

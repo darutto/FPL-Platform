@@ -28,18 +28,18 @@ _SPANISH = re.compile(r"[áéíóúñ¿¡]|\bb(?:jornadas?|ataca|cruce|temporada
 
 def test_es_verdicts_and_labels_are_byte_identical():
     assert zw._opportunity_verdict("Fulham", CLEAR, "es") == (
-        "Ataca a Fulham por la izquierda dentro del área — concede un +50% sobre un equipo medio ahí."
+        "Ataca a Fulham por la izquierda dentro del área — concede un +50% de ocasiones (xG) sobre un equipo medio ahí."
     )
     assert zw._opportunity_verdict("Fulham", MARGINAL, "es") == (
-        "Fulham no concede claramente por encima de la media en ninguna zona — la lectura más "
+        "Fulham no concede claramente más ocasiones (xG) que la media en ninguna zona — la lectura más "
         "favorable es por el centro en la frontal del área (+2%), una ventaja leve."
     )
     assert zw._opportunity_verdict("Fulham", NONE, "es") == (
-        "Fulham no concede por encima de la media de la liga en ninguna zona del área."
+        "Fulham no concede ocasiones (xG) por encima de la media de la liga en ninguna zona del área."
     )
     assert zw._weakness_verdict("Fulham", MULTI, "es") == (
         "Ataca a Fulham por la izquierda dentro del área y por la derecha en la frontal del área"
-        " — concede por encima de la media de la liga ahí."
+        " — concede más ocasiones (xG) que la media de la liga ahí."
     )
     assert zw._weakness_label(CLEAR, "es") == "Ataca dentro del área"
     assert zw._weakness_label(MARGINAL, "es") == "Ventaja leve en la frontal del área"
@@ -61,7 +61,7 @@ def test_en_has_no_spanish_and_stays_in_opportunity_frame():
     for text in texts:
         assert not _SPANISH.search(text), text
         assert "weak" not in text.lower(), text
-    assert texts[0] == "Attack Fulham down the left inside the box — they concede +50% over an average side there."
+    assert texts[0] == "Attack Fulham down the left inside the box — they concede +50% chances (xG) over an average side there."
 
 
 def test_provenance_labels_both_locales():
@@ -84,7 +84,7 @@ def test_snapshot_player_verdicts():
     fav = [{"status": "favorable", "gameweek": 9, "opponent": "FUL"}]
     assert snap_verdict("Saka", fav, "es") == (
         "favorable",
-        "Saka genera su xG justo en zonas donde el rival concede por encima de la media — cruce favorable en J9 (FUL).",
+        "Saka genera su xG justo en zonas donde el rival concede más ocasiones (xG) que la media — cruce favorable en J9 (FUL).",
     )
     kind, en = snap_verdict("Saka", fav, "en")
     assert kind == "favorable" and "GW9 (FUL)" in en and not _SPANISH.search(en)

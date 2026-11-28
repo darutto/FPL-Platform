@@ -536,6 +536,57 @@ def compute_league_baseline(
     return baseline
 
 
+def compute_team_levels(shots: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """``{team: {"xga": per match, "matches": n}}``: HOW MUCH each team concedes, beside the zones' WHERE.
+
+    Every shot counts (all depths, penalties included); a team's matches are those it appears in on either side.
+    """
+    conceded = shots.groupby("conceding_team")["xg"].sum()
+    sides = pd.concat([shots[["conceding_team", "match_id"]].set_axis(["team", "match_id"], axis=1),
+                       shots[["shooting_team", "match_id"]].set_axis(["team", "match_id"], axis=1)])
+    matches = sides.groupby("team")["match_id"].nunique()
+    return {str(team): {"xga": float(conceded.get(team, 0.0)) / int(n), "matches": int(n)}
+            for team, n in matches.items()}
+
+
+def _rank_text(rank: int, from_bottom: int, teams: int, locale: Locale) -> str:
+    """``8.º más alto`` in the top half, ``2.º más bajo`` / ``el más bajo de 20`` below it. *rank* 1 concedes
+    most; *from_bottom* 1 concedes least (counted apart, so ties read right from either end)."""
+    top = rank <= teams // 2
+    place = rank if top else from_bottom
+    if place == 1:
+        return t("zonal.rank_first" if top else "zonal.rank_last", locale, teams=teams)
+    suffix = "th" if 10 <= place % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(place % 10, "th")
+    return t("zonal.rank_nth" if top else "zonal.rank_nth_low", locale, n=place, ordinal=f"{place}{suffix}")
+
+
+def level_line(level: dict[str, Any], locale: Locale = DEFAULT_LOCALE, past: bool = False) -> str:
+    """The card's and the text answer's one line. Dot decimals in both languages."""
+    line = t("zonal.level_past" if past else "zonal.level", locale, xga=f"{level['xga_per_game']:.2f}",
+             rank=level["rank_text"], avg=f"{level['league_avg']:.2f}")
+    if level.get("goals_per_game") is not None:
+        line += " · " + t("zonal.level_goals", locale, goals=f"{level['goals_per_game']:.1f}")
+    return line
+
+
+def team_level(levels: dict[str, dict[str, float]], team: str, locale: Locale = DEFAULT_LOCALE,
+               past: bool = False) -> dict[str, Any] | None:
+    """*team*'s level among *levels*, or None when it is not there. Goals are added by whoever holds FPL data."""
+    mine = levels.get(team)
+    if mine is None:
+        return None
+    average = sum(v["xga"] for v in levels.values()) / len(levels)
+    rank = 1 + sum(v["xga"] > mine["xga"] for v in levels.values())
+    from_bottom = 1 + sum(v["xga"] < mine["xga"] for v in levels.values())
+    level: dict[str, Any] = {
+        "xga_per_game": round(mine["xga"], 2), "league_avg": round(average, 2), "rank": rank,
+        "teams": len(levels), "matches": mine["matches"], "above_average": mine["xga"] > average,
+        "goals_per_game": None, "rank_text": _rank_text(rank, from_bottom, len(levels), locale),
+    }
+    level["line"] = level_line(level, locale, past)
+    return level
+
+
 def _match_team(name: str, teams: list[str]) -> str | None:
     """Case-insensitive exact match of *name* against stored team names."""
     lowered = name.strip().lower()
@@ -598,44 +649,48 @@ def weakness_strength(weakest: list[dict[str, Any]]) -> str:
     return "none"
 
 
-def _weakness_label(weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE) -> str:
+def _weakness_label(weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, high: bool = False) -> str:
     """Card pill label from the top genuinely-weak zone's depth and strength."""
     top = _top_weak(weakest)
     strength = weakness_strength(weakest)
     if top is None or strength == "none":
-        return t("zonal.label_none", locale)
+        return t("zonal.label_none_high" if high else "zonal.label_none", locale)
     depth, _ = _split_zone(top["zone"])
     return t(f"zonal.label_{'clear' if strength == 'clear' else 'marginal'}.{depth}", locale)
 
 
 def _opportunity_verdict(
-    team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False
+    team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False,
+    high: bool = False,
 ) -> str:
     """Spanish card verdict — attacker/opportunity frame ("ataca por…"),
     headline pct included. Never "débil por", never buy/sell. A marginal
     read says so FIRST, then names the least-bad zone."""
+    # ``high``: the team concedes more than average IN TOTAL. "No weak zone" must then never read as "no problem".
     top = _top_weak(weakest)
     strength = weakness_strength(weakest)
     sfx = "_past" if past else ""
     if top is None or strength == "none":
-        return t(f"zonal.verdict_none{sfx}", locale, team=team)
+        return t(f"zonal.verdict_none{'_high' if high else ''}{sfx}", locale, team=team)
     depth, lat = _split_zone(top["zone"])
     pct = _pct_over_avg(top["xga_per_game"], top["league_avg"])
-    key = f"zonal.verdict_{'marginal' if strength == 'marginal' else 'clear'}{sfx}"
+    kind = ("marginal_high" if high else "marginal") if strength == "marginal" else "clear"
+    key = f"zonal.verdict_{kind}{sfx}"
     return t(key, locale, team=team, side=_side(lat, locale), depth=_depth(depth, locale), pct=pct)
 
 
 def _weakness_verdict(
-    team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False
+    team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False,
+    high: bool = False,
 ) -> str:
     """Spanish one-liner for the text tool — same attacker/opportunity
     frame as the card ("ataca por…"). Never buy/sell."""
     sfx = "_past" if past else ""
     above = [z for z in weakest if z["delta_vs_avg"] > 0]
     if not above or weakness_strength(weakest) == "none":
-        return t(f"zonal.verdict_none{sfx}", locale, team=team)
+        return t(f"zonal.verdict_none{'_high' if high else ''}{sfx}", locale, team=team)
     if weakness_strength(weakest) == "marginal":
-        return _opportunity_verdict(team, weakest, locale, past)
+        return _opportunity_verdict(team, weakest, locale, past, high)
     parts = []
     for zone_row in above:
         depth, lat = _split_zone(zone_row["zone"])
@@ -705,16 +760,21 @@ def get_zonal_weakness(
     n_games = int(team_rows["match_id"].nunique())
     pen_xga = float(pen_rows["xg"].sum())
 
+    past = bool(provenance.get("past_tense"))
+    level = team_level(compute_team_levels(shots), matched, locale, past)
+    high = bool(level and level["above_average"])
+
     return {
         "status": "ok",
         "team": matched,
+        "level": level,
         "zones": zones_out,
         "weakest_zones": weakest,
         "penalty_context": {
             "penalty_xga": round(pen_xga, 4),
             "penalty_xga_per_game": round(pen_xga / n_games, 4) if n_games else 0.0,
         },
-        "verdict": _weakness_verdict(matched, weakest, locale, bool(provenance.get("past_tense"))),
+        "verdict": _weakness_verdict(matched, weakest, locale, past, high),
         "data_provenance": provenance,
     }
 
@@ -756,7 +816,8 @@ def zonal_weakness_card_fields(
     return {
         "zones": _cells("in-box"),
         "frontal_zones": _cells("edge-of-box"),
-        "weakness_label": _weakness_label(weakness["weakest_zones"], locale),
+        "weakness_label": _weakness_label(
+            weakness["weakest_zones"], locale, bool((weakness.get("level") or {}).get("above_average"))),
         "weakness_strength": weakness_strength(weakness["weakest_zones"]),
     }
 
@@ -1154,16 +1215,23 @@ def get_zonal_opportunity(
             row["fixtures"] = list(team_fixtures)
         exploiters.append(row)
 
+    past = bool(provenance.get("past_tense"))
+    level = weakness.get("level")
+    if level is not None:
+        level = {**level, "line": level_line(level, locale, past)}
+
     result: dict[str, Any] = {
         "status": "ok",
         "opponent": matched,
+        "level": level,
         "scope_resolution": scope_resolution,
         "opportunities": opportunities,
         "zones": zones_out,
         "exploiters": exploiters,
         "frontal_zones": card_fields["frontal_zones"],
         "weakness_label": card_fields["weakness_label"],
-        "verdict": _opportunity_verdict(matched, weakness["weakest_zones"], locale, bool(provenance.get("past_tense"))),
+        "verdict": _opportunity_verdict(matched, weakness["weakest_zones"], locale, past,
+                                        bool(level and level["above_average"])),
         "penalty_context": weakness["penalty_context"],
         "data_provenance": provenance,
     }

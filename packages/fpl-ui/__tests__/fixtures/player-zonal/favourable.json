@@ -31,6 +31,7 @@
           "fixture_id": 103,
           "gameweek": 6,
           "is_home": true,
+          "level_text": "concede 0.01 xG (ocasiones) por partido, 3.º más bajo",
           "matches": [],
           "opponent": "Bournemouth",
           "opponent_short": "BOU",
@@ -40,6 +41,7 @@
           "fixture_id": 104,
           "gameweek": 7,
           "is_home": false,
+          "level_text": "concede 0.01 xG (ocasiones) por partido, 3.º más bajo",
           "matches": [],
           "opponent": "Everton",
           "opponent_short": "EVE",
@@ -49,6 +51,7 @@
           "fixture_id": 105,
           "gameweek": 8,
           "is_home": true,
+          "level_text": "concede 3.00 xG (ocasiones) por partido, 2.º más alto",
           "matches": [
             {
               "delta_vs_avg": 0.512,
@@ -63,7 +66,7 @@
       ],
       "gw_from": 6,
       "gw_to": 8,
-      "verdict": "Palmer genera su xG justo en zonas donde el rival concede por encima de la media — cruce favorable en J8 (Spurs).",
+      "verdict": "Palmer genera su xG justo en zonas donde el rival concede más ocasiones (xG) que la media — cruce favorable en J8 (Spurs).",
       "verdict_kind": "favorable",
       "zones": [
         {

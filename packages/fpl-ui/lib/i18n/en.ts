@@ -569,6 +569,10 @@ export const en: typeof es = {
 
   // ===== S4c: zones card, the player's Zonas section, the squad pitch =====
   // --- Zones card (where to attack a team). Payload text (verdict, pill, stamp, club note) is the backend's. ---
+  'z.level.xga': 'xG conceded per match (chances)',
+  'z.level.rank': 'Rank among {n}',
+  'z.level.avg': 'League average',
+  'z.level.goals': 'Goals conceded per match',
   'z.kicker': 'Where to attack',
   'z.legend': 'The greener, the bigger your edge.',
   'z.avg': '≈ average',
@@ -576,7 +580,7 @@ export const en: typeof es = {
   'z.edgeBox': 'Edge of the box',
   'z.aria.box': 'Box ',
   'z.aria.edge': 'Edge ',
-  'z.axis': 'expected goals above an average league side',
+  'z.axis': '% of chances (xG) conceded in each zone vs the league average',
   'z.who': 'Who takes advantage',
   'z.marginal': 'marginal reading ·',
   'z.fitTo': 'zone fit',
@@ -585,7 +589,7 @@ export const en: typeof es = {
   'z.col.fit': 'Fit',
   'z.noExploiters': 'No player profiles fit these zones yet.',
   'z.penalties': 'Penalties (excluded):',
-  'z.xgaPerGame': '{value} xGA/match',
+  'z.xgaPerGame': '{value} xG conceded/match',
   'z.scope.fixtures': "{opponent}'s opponents up to GW{gw}",
   'z.scope.inferred': '{matched} · from your question',
   'z.group.home': 'GW{gw} · {team} host {opponent}',

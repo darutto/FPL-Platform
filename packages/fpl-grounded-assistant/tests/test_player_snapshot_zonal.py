@@ -714,7 +714,7 @@ def test_meta_carries_zonal_and_serialises_with_fractions():
     assert set(z) == {"zones", "gw_from", "gw_to", "fixtures", "verdict_kind",
                       "verdict", "data_provenance"}
     assert set(z["fixtures"][0]) == {
-        "gameweek", "fixture_id", "opponent", "opponent_short", "is_home", "status", "matches"}
+        "gameweek", "fixture_id", "opponent", "opponent_short", "is_home", "status", "matches", "level_text"}
     json.dumps(d)                               # JSON-clean
 
 

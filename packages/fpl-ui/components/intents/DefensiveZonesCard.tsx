@@ -31,6 +31,8 @@
  * MessageList's FollowUpButton) — this component is the data card itself.
  */
 import ProvenanceStamp from '@/components/blocks/ProvenanceStamp';
+import HeroStat from '@/components/blocks/HeroStat';
+import StatGrid from '@/components/blocks/StatGrid';
 import type {
   DefensiveZoneCell,
   DefensiveZonesMeta,
@@ -114,6 +116,29 @@ export default function DefensiveZonesCard({ data }: Props) {
             {weakness_label}
           </span>
         </div>
+
+        {/* How much, before where: a side can be level across zones and still concede a lot. */}
+        {data.level && (
+          <div className="mb-3 space-y-2" data-testid="zonal-level">
+            <HeroStat
+              size="score"
+              toneClass="text-bf-turquoise"
+              value={data.level.xga_per_game.toFixed(2)}
+              caption={t('z.level.xga')}
+            />
+            <StatGrid
+              columns={3}
+              stats={[
+                { label: t('z.level.rank', { n: data.level.teams }), value: data.level.rank_text },
+                { label: t('z.level.avg'), value: data.level.league_avg.toFixed(2) },
+                {
+                  label: t('z.level.goals'),
+                  value: data.level.goals_per_game == null ? '—' : data.level.goals_per_game.toFixed(1),
+                },
+              ]}
+            />
+          </div>
+        )}
 
         {/* Verdict — backend Spanish string, headline pct bolded turquoise */}
         <p className="mb-3.5 text-[13.5px] leading-normal text-bf-text/80">

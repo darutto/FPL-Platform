@@ -67,6 +67,8 @@ from .zonal_weakness import (
     build_player_outlook,
     compute_league_baseline,
     compute_player_zone_shares,
+    compute_team_levels,
+    team_level,
     compute_team_zone_profiles,
     player_zone_list,
 )
@@ -269,6 +271,7 @@ def _bundle_from_shots(shots: pd.DataFrame) -> dict[str, Any]:
         "shares": shares,
         "profiles": profiles,
         "baseline": compute_league_baseline(profiles),
+        "levels": compute_team_levels(shots),
         "name_index": index,
     }
 
@@ -485,7 +488,14 @@ def _compose(
     for f, entry in zip(rows, outlook["outlook"]):
         home = entry["is_home"]
         opp = teams_by_id[_to_int(f.get("team_a" if home else "team_h"))]
+        level = None
+        if entry["status"] != "no_data":
+            rival = _team_to_store_name(opp)
+            known = next((name_ for name_ in bundle["levels"] if name_.lower() == rival.lower()), None)
+            level = team_level(bundle["levels"], known, locale) if known else None
         out_fixtures.append({
+            "level_text": None if level is None else t(
+                "zonal.level_row", locale, xga=f"{level['xga_per_game']:.2f}", rank=level["rank_text"]),
             "gameweek": entry["gameweek"],
             "fixture_id": _to_int(f.get("id")),
             "opponent": str(opp.get("name") or opp.get("short_name") or ""),

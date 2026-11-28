@@ -1647,6 +1647,7 @@ GET_ZONAL_WEAKNESS_SCHEMA = ToolSchema(
         "signal; penalties excluded, reported separately), owned shot "
         "data. Zones ONLY, no player names. Opportunity read only — never "
         "buy/sell advice."
+        " In the answer, call xG figures chances (xG; in Spanish «ocasiones (xG)»), never goals; only level.goals_per_game is goals."
     ),
     parameters={
         "type": "object",
@@ -1672,6 +1673,7 @@ GET_ZONAL_OPPORTUNITY_SCHEMA = ToolSchema(
         "where to attack (weak zones vs league baseline) WITH the matched "
         "players to exploit each zone, from owned shot data. Opportunity "
         "signal only — never buy/sell advice."
+        " In the answer, call xG figures chances (xG; in Spanish «ocasiones (xG)»), never goals; only level.goals_per_game is goals."
     ),
     parameters={
         "type": "object",
