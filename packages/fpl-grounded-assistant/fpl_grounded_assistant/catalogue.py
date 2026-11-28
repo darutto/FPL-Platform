@@ -1942,6 +1942,30 @@ _CATALOGUE: dict[str, dict[Locale, str]] = {
         "es": "Ataca a {team} {parts} \u2014 concede por encima de la media de la liga ah\u00ed.",
     },
     "zonal.and": {"en": " and ", "es": " y "},
+    # How much a team concedes (every shot), beside where. Rank 1 = concedes most.
+    "zonal.level": {
+        "en": "Concedes {xga} xG per match \u00b7 {rank} \u00b7 average {avg}",
+        "es": "Concede {xga} xG por partido \u00b7 {rank} \u00b7 media {avg}"},
+    "zonal.level_past": {
+        "en": "Conceded {xga} xG per match \u00b7 {rank} \u00b7 average {avg}",
+        "es": "Concedi\u00f3 {xga} xG por partido \u00b7 {rank} \u00b7 media {avg}"},
+    "zonal.level_goals": {"en": "{goals} goals per match", "es": "{goals} goles por partido"},
+    "zonal.level_row": {"en": "concedes {xga} xG per match, {rank}", "es": "concede {xga} xG por partido, {rank}"},
+    "zonal.rank_first": {"en": "highest", "es": "el m\u00e1s alto"},
+    "zonal.rank_nth": {"en": "{ordinal} highest", "es": "{n}.\u00ba m\u00e1s alto"},
+    "zonal.label_none_high": {"en": "No preferred zone", "es": "Sin zona preferida"},
+    "zonal.verdict_none_high": {
+        "en": "{team} concede more than average, and evenly: no clearly weakest zone.",
+        "es": "{team} concede m\u00e1s que la media y parejo: sin zona claramente m\u00e1s d\u00e9bil."},
+    "zonal.verdict_none_high_past": {
+        "en": "{team} conceded more than average, and evenly: no clearly weakest zone.",
+        "es": "{team} concedi\u00f3 m\u00e1s que la media y parejo: sin zona claramente m\u00e1s d\u00e9bil."},
+    "zonal.verdict_marginal_high": {
+        "en": "{team} concede more than average, with no clearly weakest zone \u2014 the most favourable read is {side} {depth} ({pct:+.0f}%), a slight edge.",
+        "es": "{team} concede m\u00e1s que la media, sin zona claramente m\u00e1s d\u00e9bil \u2014 la lectura m\u00e1s favorable es {side} {depth} ({pct:+.0f}%), una ventaja leve."},
+    "zonal.verdict_marginal_high_past": {
+        "en": "{team} conceded more than average, with no clearly weakest zone \u2014 the most favourable read was {side} {depth} ({pct:+.0f}%), a slight edge.",
+        "es": "{team} concedi\u00f3 m\u00e1s que la media, sin zona claramente m\u00e1s d\u00e9bil \u2014 la lectura m\u00e1s favorable fue {side} {depth} ({pct:+.0f}%), una ventaja leve."},
     "zonal.prov_aged": {
         "en": "⚠ Data up to GW{gw} · {day} {month}",
         "es": "⚠ Datos hasta la GW{gw} · {day} {month}",

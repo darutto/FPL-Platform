@@ -569,6 +569,10 @@ export const en: typeof es = {
 
   // ===== S4c: zones card, the player's Zonas section, the squad pitch =====
   // --- Zones card (where to attack a team). Payload text (verdict, pill, stamp, club note) is the backend's. ---
+  'z.level.xga': 'xG conceded per match',
+  'z.level.rank': 'Rank among {n}',
+  'z.level.avg': 'League average',
+  'z.level.goals': 'Goals per match',
   'z.kicker': 'Where to attack',
   'z.legend': 'The greener, the bigger your edge.',
   'z.avg': '≈ average',

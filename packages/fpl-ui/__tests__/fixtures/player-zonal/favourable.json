@@ -31,6 +31,7 @@
           "fixture_id": 103,
           "gameweek": 6,
           "is_home": true,
+          "level_text": "concede 0.01 xG por partido, 4.º más alto",
           "matches": [],
           "opponent": "Bournemouth",
           "opponent_short": "BOU",
@@ -40,6 +41,7 @@
           "fixture_id": 104,
           "gameweek": 7,
           "is_home": false,
+          "level_text": "concede 0.01 xG por partido, 4.º más alto",
           "matches": [],
           "opponent": "Everton",
           "opponent_short": "EVE",
@@ -49,6 +51,7 @@
           "fixture_id": 105,
           "gameweek": 8,
           "is_home": true,
+          "level_text": "concede 3.00 xG por partido, 2.º más alto",
           "matches": [
             {
               "delta_vs_avg": 0.512,

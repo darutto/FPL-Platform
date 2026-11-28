@@ -691,6 +691,21 @@ class TeamFilter:
 
 
 @dataclass(frozen=True)
+class ZonalLevel:
+    """How much the team on a zonal card concedes: every shot, per match. Rank 1 = concedes most."""
+    xga_per_game:   float
+    league_avg:     float
+    rank:           int
+    teams:          int
+    matches:        int
+    above_average:  bool
+    rank_text:      str
+    line:           str
+    #: From FPL's scores over the same matches; None when any of them is not found.
+    goals_per_game: "float | None" = None
+
+
+@dataclass(frozen=True)
 class DefensiveZonesMeta:
     """Structured zonal-opportunity output for the Defensive Zones card (T4b).
 
@@ -728,6 +743,8 @@ class DefensiveZonesMeta:
     #: ``zones``) so the pitch draws every zone the headline can name.
     #: Empty on payloads predating it -- the card then draws the box only.
     frontal_zones:         tuple[ZoneCell, ...] = ()
+    #: Null on payloads without it (older ones).
+    level:                 "ZonalLevel | None" = None
 
 
 # ---------------------------------------------------------------------------
@@ -795,6 +812,8 @@ class PlayerZonalFixture:
     is_home:        bool
     status:         str
     matches:        tuple[PlayerZonalMatch, ...]
+    #: How much the rival concedes ("concede 1.55 xG por partido, 8.º más alto"); None when it is not in the store.
+    level_text:     "str | None" = None
 
 
 @dataclass(frozen=True)
@@ -2036,6 +2055,7 @@ def _extract_zonal_opportunity_meta(ro: "dict[str, Any]") -> "DefensiveZonesMeta
             team_filter    = _extract_team_filter(ro.get("team_filter")),
             weakness_strength = ro.get("weakness_strength"),
             has_exploiters = has_exploiters,
+            level          = _extract_zonal_level(ro.get("level")),
             frontal_zones  = tuple(
                 ZoneCell(
                     lateral           = z["lateral"],
@@ -2046,6 +2066,15 @@ def _extract_zonal_opportunity_meta(ro: "dict[str, Any]") -> "DefensiveZonesMeta
             ),
         )
     except Exception:  # noqa: BLE001
+        return None
+
+
+def _extract_zonal_level(raw: "Any") -> "ZonalLevel | None":
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ZonalLevel(**{k: raw[k] for k in ZonalLevel.__dataclass_fields__})
+    except (KeyError, TypeError):
         return None
 
 
@@ -2132,6 +2161,7 @@ def _extract_player_zonal_meta(raw: "Any") -> "PlayerZonalOutlookMeta | None":
                 opponent_short = str(fx["opponent_short"]),
                 is_home        = bool(fx["is_home"]),
                 status         = str(fx["status"]),
+                level_text     = fx.get("level_text"),
                 matches        = tuple(
                     PlayerZonalMatch(
                         zone         = str(m["zone"]),

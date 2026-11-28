@@ -163,6 +163,11 @@ function ZonasRow({ fixture }: { fixture: PlayerZonalFixture }) {
           {t('pz.neutral')}
         </span>
       )}
+      {fixture.level_text && (
+        <span className="w-full text-[10px] text-bf-gray" data-testid="player-zonas-level">
+          {fixture.level_text}
+        </span>
+      )}
     </li>
   );
 }

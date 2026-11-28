@@ -1009,7 +1009,8 @@ def test_marginal_weakness_is_framed_as_marginal():
     assert out["weakness_strength"] == "marginal"
     assert out["weakness_label"] == "Ventaja leve dentro del área"
     v = out["verdict"]
-    assert v.startswith("Palace no concede claramente por encima de la media")
+    # Palace concedes more than average in total here: the wording must not read as "no problem".
+    assert v.startswith("Palace concede más que la media, sin zona claramente más débil")
     assert "por la izquierda" in v and "ventaja leve" in v
     assert not v.startswith("Ataca a")
     for banned in ("compra", "vende", "ficha"):
@@ -1027,4 +1028,4 @@ def test_clear_weakness_framing_unchanged():
 
 def test_text_tool_verdict_also_marginal():
     out = get_zonal_weakness("Palace", store=_marginal_store())
-    assert out["verdict"].startswith("Palace no concede claramente")
+    assert out["verdict"].startswith("Palace concede más que la media, sin zona claramente más débil")

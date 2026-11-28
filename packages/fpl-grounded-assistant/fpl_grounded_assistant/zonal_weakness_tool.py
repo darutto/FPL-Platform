@@ -44,6 +44,8 @@ from fpl_tool_runner.specs import ToolSpec
 from .catalogue import t as _cat
 from .locale_types import bootstrap_locale
 from .zonal_weakness import (
+    _load_shots,
+    level_line,
     gw_events_of,
     get_player_zonal_outlook,
     get_zonal_opportunity,
@@ -444,6 +446,53 @@ def infer_subject_team(
     return found[0] if len(found) == 1 else None
 
 
+def _goals_per_game(store_team: str, shots: Any, bootstrap: dict[str, Any]) -> float | None:
+    """Goals conceded per match over EXACTLY the matches in the shot store, from FPL's finished scores (own
+    goals count: they are in the score). None unless every one of those matches is found: never a partial mean."""
+    if not (bootstrap or {}).get("teams") or not (bootstrap or {}).get("events"):
+        return None
+    from .get_team_results import _live_fixtures  # noqa: PLC0415
+
+    fixtures = _live_fixtures(dict(bootstrap))
+    if not fixtures or shots is None:
+        return None
+    id_by_short = {str(tm.get("short_name") or "").upper(): tm.get("id") for tm in bootstrap["teams"]}
+
+    def team_id(name: Any) -> Any:
+        return id_by_short.get(_UNDERSTAT_TO_SHORT.get(str(name).lower(), "").upper())
+
+    scores = {(f.get("team_h"), f.get("team_a")): (f.get("team_h_score"), f.get("team_a_score"))
+              for f in fixtures if f.get("finished")}
+    mine = shots[(shots["conceding_team"] == store_team) | (shots["shooting_team"] == store_team)]
+    conceded: list[int] = []
+    for _, rows in mine.groupby("match_id"):
+        first = rows.iloc[0]
+        at_home = bool(first["is_home_shot"])
+        home = first["shooting_team"] if at_home else first["conceding_team"]
+        away = first["conceding_team"] if at_home else first["shooting_team"]
+        score = scores.get((team_id(home), team_id(away)))
+        if score is None or None in score:
+            return None
+        conceded.append(int(score[1] if home == store_team else score[0]))
+    return round(sum(conceded) / len(conceded), 2) if conceded else None
+
+
+def _add_goals(result: dict[str, Any], subject: str, bootstrap: dict[str, Any]) -> None:
+    """Goals conceded onto ``result["level"]`` and its line. Never costs the answer."""
+    level = result.get("level")
+    if not level:
+        return
+    try:
+        goals = _goals_per_game(result[subject], _load_shots(None), bootstrap)
+    except Exception:  # noqa: BLE001
+        return
+    if goals is None:
+        return
+    level = {**level, "goals_per_game": goals}
+    past = bool((result.get("data_provenance") or {}).get("past_tense"))
+    result["level"] = {**level, "line": level_line(level, bootstrap_locale(bootstrap), past)}
+
+
 def _get_zonal_weakness_handler(
     args:      dict[str, Any],
     bootstrap: dict[str, Any],
@@ -477,6 +526,7 @@ def _get_zonal_weakness_handler(
         # empty list) as the signal that this is a weakness-only turn, so
         # it renders the pitch without an empty "no matching players" claim
         # nobody asked about.
+        _add_goals(result, "team", bootstrap)
         card = zonal_weakness_card_fields(result, bootstrap_locale(bootstrap))
         result["card_zones"] = card["zones"]
         result["card_frontal_zones"] = card["frontal_zones"]
@@ -573,6 +623,7 @@ def _get_zonal_opportunity_handler(
             "Tactical (zonal) store not available on this deployment."
         )
     elif result["status"] == "ok":
+        _add_goals(result, "opponent", bootstrap)
         if result.get("exploiters"):
             result["exploiters"] = _enrich_exploiters(result["exploiters"], bootstrap)
         scope_resolution = result.get("scope_resolution")
@@ -644,6 +695,7 @@ GET_ZONAL_WEAKNESS_SPEC = ToolSpec(
             "card_zones":        {"type": "array"},   # i91: 3 in-box lateral cells, for the card's pitch view
             "card_frontal_zones": {"type": "array"},  # 3 edge-of-box lateral cells, same shape
             "weakness_label":    {"type": "string"},  # i91
+            "level":             {"type": "object"},  # how much: xGA and goals per match, rank, league average, line
             "weakness_strength": {"type": "string"},  # i91: clear | marginal | none
         },
     },
@@ -714,6 +766,7 @@ GET_ZONAL_OPPORTUNITY_SPEC = ToolSpec(
             "team_filter":     {"type": "object"},  # i85–i90: {requested, matched, source, *_teams, fixture_window, fixtures, scheduled_opponents, candidates_per_team}; present when a team scope was given, inferred, or fixture-derived
             "weakness_strength": {"type": "string"},  # i89: clear | marginal | none
             "weakness_label":  {"type": "string"},  # T4b
+            "level":           {"type": "object"},  # how much: xGA and goals per match, rank, league average, line
             "verdict":         {"type": "string"},  # T4b
             "penalty_context": {"type": "object"},  # T4b
             "data_provenance": {"type": "object"},   # i74 season stamp

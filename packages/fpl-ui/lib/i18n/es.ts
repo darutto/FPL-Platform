@@ -570,6 +570,10 @@ export const es = {
 
   // ===== S4c: zones card, the player's Zonas section, the squad pitch =====
   // --- Zones card (where to attack a team). Payload text (verdict, pill, stamp, club note) is the backend's. ---
+  'z.level.xga': 'xG concedido por partido',
+  'z.level.rank': 'Puesto entre {n}',
+  'z.level.avg': 'Media de la liga',
+  'z.level.goals': 'Goles por partido',
   'z.kicker': 'Dónde atacar a',
   'z.legend': 'Cuanto más verde, mayor tu ventaja.',
   'z.avg': '≈ media',

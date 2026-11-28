@@ -1684,6 +1684,12 @@ def _provenance_line(output: dict[str, Any]) -> str | None:
     return str(label) if label else None
 
 
+def _level_lines(output: dict[str, Any]) -> list[str]:
+    """How much the team concedes, in the engine's own words; nothing when the output has no level."""
+    line = (output.get("level") or {}).get("line")
+    return [line] if line else []
+
+
 def _render_get_zonal_weakness(output: dict[str, Any], locale: Locale = DEFAULT_LOCALE) -> str:
     """Render get_zonal_weakness raw_output.  T-zonal.
 
@@ -1699,6 +1705,7 @@ def _render_get_zonal_weakness(output: dict[str, Any], locale: Locale = DEFAULT_
         pen     = output.get("penalty_context", {})
 
         lines = [verdict or f"Lectura zonal de {team}:"]
+        lines += _level_lines(output)
         if weakest:
             lines.append("Zonas más débiles (xGA/partido vs media de la liga):")
             for z in weakest:
@@ -1780,6 +1787,7 @@ def _render_get_zonal_opportunity(output: dict[str, Any], locale: Locale = DEFAU
             # Data too old for player claims: the past-tense verdict and the
             # opponent's zones only, no player list and no "no players" line.
             lines = [output.get("verdict") or f"Lectura zonal de {opponent}:"]
+            lines += _level_lines(output)
             for opp in opportunities:
                 lines.append(f"  {opp.get('zone', '?')} ({opp.get('delta_vs_avg', 0.0):+.3f} vs media)")
             if prov:
@@ -1790,10 +1798,14 @@ def _render_get_zonal_opportunity(output: dict[str, Any], locale: Locale = DEFAU
                 f"{opponent} no concede por encima de la media de la liga en "
                 f"ninguna zona del área — sin oportunidad zonal destacada."
             )
+            if (output.get("level") or {}).get("above_average"):
+                text = output.get("verdict") or text   # never "no problem" for a side that concedes a lot
+            text = "\n".join([text, *_level_lines(output)])
             if fixture_header:
                 text = f"{fixture_header}\n{text}"
             return f"{text}\n{prov}" if prov else text
         lines = [fixture_header or f"Oportunidad zonal contra {opponent}:"]
+        lines += _level_lines(output)
         for opp in opportunities:
             zone    = opp.get("zone", "?")
             delta   = opp.get("delta_vs_avg", 0.0)

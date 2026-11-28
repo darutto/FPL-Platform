@@ -997,6 +997,22 @@ export interface ZonalDataProvenance {
 }
 
 /** zonal_opportunity field — non-null when intent=zonal_opportunity AND outcome=ok */
+/** How much the team on a zonal card concedes: every shot, per match. Rank 1 = concedes most. */
+export interface ZonalLevel {
+  xga_per_game: number;
+  league_avg: number;
+  rank: number;
+  teams: number;
+  matches: number;
+  above_average: boolean;
+  /** "8.º más alto" / "8th highest". */
+  rank_text: string;
+  /** The same facts in one line (the text answer's). */
+  line: string;
+  /** From FPL's scores over the same matches; null when any of them is not found. */
+  goals_per_game: number | null;
+}
+
 export interface DefensiveZonesMeta {
   opponent: string;
   weakness_label: string;
@@ -1033,6 +1049,8 @@ export interface DefensiveZonesMeta {
    * empty on older payloads (the card then draws the box only).
    */
   frontal_zones?: DefensiveZoneCell[];
+  /** Absent/null on older payloads. */
+  level?: ZonalLevel | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1175,6 +1193,8 @@ export interface PlayerZonalFixture {
   is_home: boolean;
   status: 'favorable' | 'neutral' | 'no_data';
   matches: PlayerZonalMatch[];
+  /** How much the rival concedes, in one line; null/absent when unknown. */
+  level_text?: string | null;
 }
 
 /**
