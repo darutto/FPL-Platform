@@ -121,7 +121,7 @@ describe('the zones card', () => {
     expect(strings).toContain('GW5 · BUR visit Tottenham');
     expect(strings).toContain('GW6 · AVL host Tottenham');
     expect(strings.some((s) => /marginal reading/.test(s))).toBe(true);
-    expect(strings.some((s) => /^0\.140 xGA\/match$/.test(s))).toBe(true);
+    expect(strings.some((s) => /^0\.140 xG conceded\/match$/.test(s))).toBe(true);
     expect(strings.some((s) => /^90% of his xG here · 8 shots · open play$/.test(s))).toBe(true);
     expect(strings.some((s) => /^53% of his xG here · 1 shot · set piece$/.test(s))).toBe(true);
     expect(strings.some((s) => /^40% of his xG here · 3 shots · open play \+ set piece$/.test(s))).toBe(true);

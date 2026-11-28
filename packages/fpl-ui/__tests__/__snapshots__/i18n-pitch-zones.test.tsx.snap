@@ -145,6 +145,7 @@ exports[`the squad pitch Spanish: the pitch, with a player selected, is what it 
 exports[`the zones card English: nothing of the interface is left in Spanish 1`] = `
 [
   "#",
+  "% of chances (xG) conceded in each zone vs the league average",
   "+N%",
   "Anthony",
   "Ataca a Tottenham por el centro en la frontal del área — concede un",
@@ -159,7 +160,7 @@ exports[`the zones card English: nothing of the interface is left in Spanish 1`]
   "Inside the box",
   "Left",
   "N",
-  "N xGA/match",
+  "N xG conceded/match",
   "N% of his xG here · N shot · set piece",
   "N% of his xG here · N shots · open play",
   "N% of his xG here · N shots · open play + set piece",
@@ -175,7 +176,6 @@ exports[`the zones card English: nothing of the interface is left in Spanish 1`]
   "XXX · XXX",
   "Zone",
   "[aria-label] Box Left: +N% · Box Centre: ≈ average · Box Right: +N% · Edge Left: +N% · Edge Centre: +N% · Edge Right: ≈ average",
-  "expected goals above an average league side",
   "marginal reading ·",
   "no edge",
   "slight edge",
