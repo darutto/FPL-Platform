@@ -207,6 +207,19 @@ def _notes(result: QueryResult, comparison: Mapping[str, Any] | None, lang: str)
 
 # --------------------------------------------------------------------------------------------- the card's blocks
 
+def _size(value: float, value_range: "tuple[float, float] | None") -> float:
+    """The number a bar is drawn from: the value, or the middle of a range. Never printed as it is."""
+    return round(value if value_range is None else sum(value_range) / 2, 4)
+
+
+def _point(label: str, value: float, value_range: "tuple[float, float] | None") -> dict[str, Any]:
+    """One match of a series. A range also gets the short "≈" text a narrow bar has room for."""
+    point = {"label": label, "value_text": value_text(value, value_range), "size": _size(value, value_range)}
+    if value_range is not None:
+        point["short_text"] = f"≈{sum(value_range) / 2:.2f}"
+    return point
+
+
 def metric_block(name: str, comparison: Any, per_match: bool, lang: str, key: str,
                  per_match_shown: bool = True) -> dict[str, Any]:
     """One statistic of a comparison, labelled: per side its headline, total, per match and every match's value
@@ -218,11 +231,12 @@ def metric_block(name: str, comparison: Any, per_match: bool, lang: str, key: st
         mean_range = None if total_range is None else (total_range[0] / side.n, total_range[1] / side.n)
         total_text = value_text(side.total, total_range)
         mean_text = value_text(side.per_match, mean_range) if per_match_shown else None
+        headline_range = mean_range if per_match else total_range
         sides.append({
             "value_text": mean_text if per_match else total_text, "total_text": total_text,
             "per_match_text": mean_text,
-            "series": [{"label": gameweeks_text([gameweek], lang),
-                        "value_text": value_text(value, None if low == high else (low, high))}
+            "size": _size(side.per_match if per_match else side.total, headline_range),
+            "series": [_point(gameweeks_text([gameweek], lang), value, None if low == high else (low, high))
                        for (gameweek, _), value, (low, high)
                        in zip(side.matches, side.per_match_values, side.per_match_bounds)]})
     label = name if name.startswith("x") else name[:1].upper() + name[1:]

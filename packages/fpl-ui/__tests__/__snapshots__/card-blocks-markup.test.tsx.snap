@@ -2061,7 +2061,7 @@ exports[`query card with a footnote, in the app and in the shared image 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Con SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.82035928143713%;">
+<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.99820003599928%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">1.50</span>
@@ -2089,7 +2089,7 @@ exports[`query card with a footnote, in the app and in the shared image 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Sin SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.5979381443299%;">
+<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.82170542635659%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">0.84</span>
@@ -2335,7 +2335,7 @@ exports[`query card with a footnote, in the app and in the shared image 2`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Con SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.82035928143713%;">
+<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.99820003599928%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">1.50</span>
@@ -2363,7 +2363,7 @@ exports[`query card with a footnote, in the app and in the shared image 2`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Sin SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.5979381443299%;">
+<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.82170542635659%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">0.84</span>
@@ -2601,7 +2601,7 @@ exports[`query card: complete_comparison_before_join 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">With SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 59.880239520958085%;">
+<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 59.998800023999515%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">1</span>
@@ -3185,7 +3185,7 @@ exports[`query card: with_without_attack_es 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Con SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.82035928143713%;">
+<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 89.99820003599928%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">1.50</span>
@@ -3213,7 +3213,7 @@ exports[`query card: with_without_attack_es 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Sin SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.5979381443299%;">
+<span data-testid="query-bar" class="bg-bf-gray/60 block h-full rounded" style="width: 86.82170542635659%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">0.84</span>
@@ -3445,7 +3445,7 @@ exports[`query card: with_without_defence_es 1`] = `
 <div class="gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center">
 <span class="text-[11px] text-bf-gray truncate">Con SubjectAld</span>
 <span aria-hidden="true" class="bg-black/25 h-2 overflow-hidden rounded">
-<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 42.918454935622314%;">
+<span data-testid="query-bar" class="bg-bf-cyan block h-full rounded" style="width: 42.857755110787295%;">
 </span>
 </span>
 <span class="font-display leading-none text-[15px] text-right text-white tracking-tighter">1</span>
