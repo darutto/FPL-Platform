@@ -27,8 +27,8 @@ const DATA: DefensiveZonesMeta = {
 test('the card shows the level with a label on every number, dot decimals', () => {
   render(<DefensiveZonesCard data={DATA} />);
   const level = within(screen.getByTestId('zonal-level'));
-  for (const text of ['2.40', 'xG concedido por partido', '3.º más alto', 'Puesto entre 20', '1.38',
-    'Media de la liga', '1.5', 'Goles por partido']) {
+  for (const text of ['2.40', 'xG concedido por partido (ocasiones)', '3.º más alto', 'Puesto entre 20', '1.38',
+    'Media de la liga', '1.5', 'Goles recibidos por partido']) {
     expect(level.getByText(text)).toBeInTheDocument();
   }
 });

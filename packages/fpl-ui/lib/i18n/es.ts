@@ -570,10 +570,10 @@ export const es = {
 
   // ===== S4c: zones card, the player's Zonas section, the squad pitch =====
   // --- Zones card (where to attack a team). Payload text (verdict, pill, stamp, club note) is the backend's. ---
-  'z.level.xga': 'xG concedido por partido',
+  'z.level.xga': 'xG concedido por partido (ocasiones)',
   'z.level.rank': 'Puesto entre {n}',
   'z.level.avg': 'Media de la liga',
-  'z.level.goals': 'Goles por partido',
+  'z.level.goals': 'Goles recibidos por partido',
   'z.kicker': 'Dónde atacar a',
   'z.legend': 'Cuanto más verde, mayor tu ventaja.',
   'z.avg': '≈ media',
@@ -581,7 +581,7 @@ export const es = {
   'z.edgeBox': 'Frontal del área',
   'z.aria.box': 'Área ',
   'z.aria.edge': 'Frontal ',
-  'z.axis': 'goles esperados por encima de un equipo medio de la liga',
+  'z.axis': '% de ocasiones (xG) concedidas en cada zona frente a la media de la liga',
   'z.who': 'Quién lo explota',
   'z.marginal': 'lectura marginal ·',
   'z.fitTo': 'ajuste a la zona',
@@ -590,7 +590,7 @@ export const es = {
   'z.col.fit': 'Ajuste',
   'z.noExploiters': 'Sin perfiles de jugador que encajen en estas zonas todavía.',
   'z.penalties': 'Penaltis (excluidos):',
-  'z.xgaPerGame': '{value} xGA/partido',
+  'z.xgaPerGame': '{value} xG concedido/partido',
   'z.scope.fixtures': 'rivales de {opponent} hasta la J{gw}',
   'z.scope.inferred': '{matched} · según tu pregunta',
   'z.group.home': 'J{gw} · {team} recibe a {opponent}',

@@ -276,7 +276,7 @@ def test_weakness_verdict_when_not_above_average():
     # Wolves are below/at average everywhere → verdict says exactly that.
     out = get_zonal_weakness("Wolves", store=weakness_store())
     assert all(z["delta_vs_avg"] <= 0 for z in out["weakest_zones"])
-    assert "no concede por encima de la media" in out["verdict"]
+    assert "no concede ocasiones (xG) por encima de la media" in out["verdict"]
 
 
 def test_weakness_team_match_is_case_insensitive():
@@ -1010,7 +1010,7 @@ def test_marginal_weakness_is_framed_as_marginal():
     assert out["weakness_label"] == "Ventaja leve dentro del área"
     v = out["verdict"]
     # Palace concedes more than average in total here: the wording must not read as "no problem".
-    assert v.startswith("Palace concede más que la media, sin zona claramente más débil")
+    assert v.startswith("Palace concede más ocasiones (xG) que la media, sin zona claramente más débil")
     assert "por la izquierda" in v and "ventaja leve" in v
     assert not v.startswith("Ataca a")
     for banned in ("compra", "vende", "ficha"):
@@ -1028,4 +1028,4 @@ def test_clear_weakness_framing_unchanged():
 
 def test_text_tool_verdict_also_marginal():
     out = get_zonal_weakness("Palace", store=_marginal_store())
-    assert out["verdict"].startswith("Palace concede más que la media, sin zona claramente más débil")
+    assert out["verdict"].startswith("Palace concede más ocasiones (xG) que la media, sin zona claramente más débil")

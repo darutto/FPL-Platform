@@ -426,7 +426,7 @@ describe('DefensiveZonesCard', () => {
 
   test('renders penalty footer and no IA badge (origin is the answer outline)', () => {
     render(<DefensiveZonesCard data={palaceMeta} />);
-    expect(screen.getByText('0.140 xGA/partido')).toBeInTheDocument();
+    expect(screen.getByText('0.140 xG concedido/partido')).toBeInTheDocument();
     expect(screen.queryByText('IA activa')).not.toBeInTheDocument();
   });
 

@@ -1707,7 +1707,7 @@ def _render_get_zonal_weakness(output: dict[str, Any], locale: Locale = DEFAULT_
         lines = [verdict or f"Lectura zonal de {team}:"]
         lines += _level_lines(output)
         if weakest:
-            lines.append("Zonas más débiles (xGA/partido vs media de la liga):")
+            lines.append("Zonas más débiles (ocasiones concedidas, xG/partido, vs media de la liga):")
             for z in weakest:
                 zone  = z.get("zone", "?")
                 xga   = z.get("xga_per_game", 0.0)
@@ -1721,7 +1721,7 @@ def _render_get_zonal_weakness(output: dict[str, Any], locale: Locale = DEFAULT_
         pen_pg = pen.get("penalty_xga_per_game")
         if pen_pg is not None:
             lines.append(
-                f"Contexto penaltis (excluidos de las zonas): {pen_pg:.3f} xGA/partido."
+                f"Contexto penaltis (excluidos de las zonas): {pen_pg:.3f} xG concedido por partido."
             )
         prov = _provenance_line(output)
         if prov:
@@ -1795,7 +1795,7 @@ def _render_get_zonal_opportunity(output: dict[str, Any], locale: Locale = DEFAU
             return "\n".join(lines)
         if not opportunities:
             text = (
-                f"{opponent} no concede por encima de la media de la liga en "
+                f"{opponent} no concede ocasiones (xG) por encima de la media de la liga en "
                 f"ninguna zona del área — sin oportunidad zonal destacada."
             )
             if (output.get("level") or {}).get("above_average"):

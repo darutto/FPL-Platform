@@ -90,8 +90,8 @@ def conceded_goals(team):
 
 
 @pytest.mark.parametrize("locale,line", [
-    ("es", "Concede 2.40 xG por partido · el más alto · media 1.38 · 1.5 goles por partido"),
-    ("en", "Concedes 2.40 xG per match · highest · average 1.38 · 1.5 goals per match"),
+    ("es", "Concede 2.40 xG (ocasiones) por partido · el más alto · media 1.38 · 1.5 goles recibidos por partido"),
+    ("en", "Concedes 2.40 xG (chances) per match · highest · average 1.38 · 1.5 goals conceded per match"),
 ])
 def test_the_card_body_says_how_much_in_both_languages(locale, line):
     level = card(weakness("Eastport", locale))["level"]
@@ -102,7 +102,7 @@ def test_the_card_body_says_how_much_in_both_languages(locale, line):
     assert level["line"] == line
 
 
-@pytest.mark.parametrize("locale,rank_text", [("es", "4.º más alto"), ("en", "4th highest")])
+@pytest.mark.parametrize("locale,rank_text", [("es", "el más bajo de 4"), ("en", "lowest of 4")])
 def test_a_low_level_team_ranks_last(locale, rank_text):
     level = card(weakness("Northbury", locale))["level"]
     assert (level["rank"], level["above_average"], level["rank_text"]) == (4, False, rank_text)
@@ -130,9 +130,9 @@ def test_goals_come_from_the_matches_in_the_shot_store_only():
 
 
 @pytest.mark.parametrize("locale,verdict,label,banned", [
-    ("es", "Eastport concede más que la media, sin zona claramente más débil", "Sin zona preferida",
+    ("es", "Eastport concede más ocasiones (xG) que la media, sin zona claramente más débil", "Sin zona preferida",
      "no concede"),
-    ("en", "Eastport concede more than average", "No preferred zone", "do not concede"),
+    ("en", "Eastport concede more chances (xG) than average", "No preferred zone", "do not concede"),
 ])
 def test_a_flat_leaky_defence_never_reads_as_no_problem(monkeypatch, locale, verdict, label, banned):
     # no zone is clearly above average for anyone: force the card's own "none" reading
@@ -140,10 +140,10 @@ def test_a_flat_leaky_defence_never_reads_as_no_problem(monkeypatch, locale, ver
     body = card(weakness("Eastport", locale))
     assert banned not in body["verdict"] and body["weakness_label"] == label
     assert body["verdict"].startswith("Eastport concede")
-    assert ("más que la media" if locale == "es" else "more than average") in body["verdict"]
+    assert ("más ocasiones (xG) que la media" if locale == "es" else "more chances (xG) than average") in body["verdict"]
 
 
-@pytest.mark.parametrize("locale,says", [("es", "no concede por encima"), ("en", "do not concede above")])
+@pytest.mark.parametrize("locale,says", [("es", "no concede ocasiones (xG) por encima"), ("en", "do not concede above-average chances (xG)")])
 def test_a_flat_tight_defence_keeps_the_old_words(monkeypatch, locale, says):
     monkeypatch.setattr(zw, "weakness_strength", lambda _w: "none")
     assert says in card(weakness("Northbury", locale))["verdict"]
@@ -157,7 +157,7 @@ def test_both_weak_readings_have_a_high_level_wording(monkeypatch, strength, pas
     for locale in ("es", "en"):
         high = zw._opportunity_verdict("Eastport", weakest, locale, past, True)
         low = zw._opportunity_verdict("Eastport", weakest, locale, past, False)
-        assert high != low and ("más que la media" in high or "more than average" in high)
+        assert high != low and ("más ocasiones (xG) que la media" in high or "more chances (xG) than average" in high)
 
 
 @pytest.mark.parametrize("tool_name", ["get_zonal_weakness", "get_zonal_opportunity"])
@@ -169,6 +169,16 @@ def test_the_text_answer_carries_the_line(tool_name):
     assert raw["level"]["goals_per_game"] is not None
     assert raw["level"]["line"] in render(tool_name, raw)
     assert card(raw)["level"]["line"] == raw["level"]["line"]
+
+
+@pytest.mark.parametrize("rank,es,en", [
+    (1, "el más alto", "highest"), (8, "8.º más alto", "8th highest"), (10, "10.º más alto", "10th highest"),
+    (11, "10.º más bajo", "10th lowest"), (19, "2.º más bajo", "2nd lowest"), (20, "el más bajo de 20", "lowest of 20"),
+])
+def test_the_rank_is_counted_from_the_nearer_end(rank, es, en):
+    levels = {f"club{i}": {"xga": float(100 - i), "matches": 6} for i in range(1, 21)}
+    for locale, text in (("es", es), ("en", en)):
+        assert zw.team_level(levels, f"club{rank}", locale)["rank_text"] == text
 
 
 def test_old_data_says_it_in_the_past():

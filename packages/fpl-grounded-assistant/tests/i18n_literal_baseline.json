@@ -48,16 +48,15 @@
   "(próximas",
   "Datos tácticos (zonales) no disponibles en este despliegue.",
   "Datos tácticos o calendario no disponibles en este despliegue.",
-  "Dónde genera su xG:",
   "Evaluado para la",
   "No encontré ningún equipo que coincida con '",
   "No se pudo determinar la jornada actual.",
   "Varios jugadores coinciden con '",
-  "Zonas más débiles (xGA/partido vs media de la liga):",
-  "Zonas — partidos de las próximas 3 jornadas (J",
+  "Zonas más débiles (ocasiones concedidas, xG/partido, vs media de la liga):",
   "de portería a cero",
   "jornadas, más fácil primero):",
-  "no concede por encima de la media de la liga en ninguna zona del área — sin oportunidad zonal destac"
+  "no concede ocasiones (xG) por encima de la media de la liga en ninguna zona del área — sin oportunid",
+  "xG concedido por partido."
  ],
  "fpl_server.py": [
   "Has alcanzado tu límite de uso. Por favor actualiza tu plan.",

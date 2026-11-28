@@ -549,12 +549,15 @@ def compute_team_levels(shots: pd.DataFrame) -> dict[str, dict[str, float]]:
             for team, n in matches.items()}
 
 
-def _rank_text(rank: int, locale: Locale) -> str:
-    """``8.º más alto`` / ``8th highest``; 1 is the team that concedes most."""
-    if rank == 1:
-        return t("zonal.rank_first", locale)
-    suffix = "th" if 10 <= rank % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(rank % 10, "th")
-    return t("zonal.rank_nth", locale, n=rank, ordinal=f"{rank}{suffix}")
+def _rank_text(rank: int, from_bottom: int, teams: int, locale: Locale) -> str:
+    """``8.º más alto`` in the top half, ``2.º más bajo`` / ``el más bajo de 20`` below it. *rank* 1 concedes
+    most; *from_bottom* 1 concedes least (counted apart, so ties read right from either end)."""
+    top = rank <= teams // 2
+    place = rank if top else from_bottom
+    if place == 1:
+        return t("zonal.rank_first" if top else "zonal.rank_last", locale, teams=teams)
+    suffix = "th" if 10 <= place % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(place % 10, "th")
+    return t("zonal.rank_nth" if top else "zonal.rank_nth_low", locale, n=place, ordinal=f"{place}{suffix}")
 
 
 def level_line(level: dict[str, Any], locale: Locale = DEFAULT_LOCALE, past: bool = False) -> str:
@@ -574,10 +577,11 @@ def team_level(levels: dict[str, dict[str, float]], team: str, locale: Locale = 
         return None
     average = sum(v["xga"] for v in levels.values()) / len(levels)
     rank = 1 + sum(v["xga"] > mine["xga"] for v in levels.values())
+    from_bottom = 1 + sum(v["xga"] < mine["xga"] for v in levels.values())
     level: dict[str, Any] = {
         "xga_per_game": round(mine["xga"], 2), "league_avg": round(average, 2), "rank": rank,
         "teams": len(levels), "matches": mine["matches"], "above_average": mine["xga"] > average,
-        "goals_per_game": None, "rank_text": _rank_text(rank, locale),
+        "goals_per_game": None, "rank_text": _rank_text(rank, from_bottom, len(levels), locale),
     }
     level["line"] = level_line(level, locale, past)
     return level

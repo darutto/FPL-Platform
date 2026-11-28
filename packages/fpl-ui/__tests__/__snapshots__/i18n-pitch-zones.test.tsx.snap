@@ -192,6 +192,7 @@ exports[`the zones card English: nothing of the interface is left in Spanish 1`]
 exports[`the zones card Spanish: the card is what it was before the dictionary 1`] = `
 [
   "#",
+  "% de ocasiones (xG) concedidas en cada zona frente a la media de la liga",
   "+N%",
   "Ajuste",
   "Anthony",
@@ -212,7 +213,7 @@ exports[`the zones card Spanish: the card is what it was before the dictionary 1
   "JN · XXX visita a Tottenham",
   "Jugador",
   "N",
-  "N xGA/partido",
+  "N xG concedido/partido",
   "N% de su xG aquí · N tiro · balón parado",
   "N% de su xG aquí · N tiros · jugada",
   "N% de su xG aquí · N tiros · jugada + balón parado",
@@ -225,7 +226,6 @@ exports[`the zones card Spanish: the card is what it was before the dictionary 1
   "Zona",
   "[aria-label] Área Izquierda: +N% · Área Centro: ≈ media · Área Derecha: +N% · Frontal Izquierda: +N% · Frontal Centro: +N% · Frontal Derecha: ≈ media",
   "ajuste a la zona",
-  "goles esperados por encima de un equipo medio de la liga",
   "lectura marginal ·",
   "muestra corta",
   "sin ventaja",
@@ -241,6 +241,7 @@ exports[`the zones card Spanish: the card is what it was before the dictionary 1
 exports[`the zones card Spanish: without a frontal band, a clear read and a league-wide table 1`] = `
 [
   "#",
+  "% de ocasiones (xG) concedidas en cada zona frente a la media de la liga",
   "+N%",
   "Ajuste",
   "Ataca a Tottenham por el centro en la frontal del área — concede un",
@@ -253,7 +254,7 @@ exports[`the zones card Spanish: without a frontal band, a clear read and a leag
   "Izquierda",
   "Jugador",
   "N",
-  "N xGA/partido",
+  "N xG concedido/partido",
   "N% de su xG aquí · N tiros · jugada",
   "Penaltis (excluidos):",
   "Quién lo explota",
@@ -263,7 +264,6 @@ exports[`the zones card Spanish: without a frontal band, a clear read and a leag
   "Zona",
   "[aria-label] Izquierda: +N% · Centro: ≈ media · Derecha: +N%",
   "ajuste a la zona",
-  "goles esperados por encima de un equipo medio de la liga",
   "sin ventaja",
   "sobre un equipo medio ahí.",
   "tu mejor zona",

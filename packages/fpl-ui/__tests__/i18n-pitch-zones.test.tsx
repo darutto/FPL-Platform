@@ -111,7 +111,7 @@ describe('the zones card', () => {
     for (const expected of [
       'Where to attack', 'The greener, the bigger your edge.', 'Inside the box', 'Edge of the box',
       'Left', 'Centre', 'Right', 'your best zone', 'slight edge', 'no edge', '≈ average',
-      'expected goals above an average league side', 'Player', 'Zone', 'Fit',
+      '% of chances (xG) conceded in each zone vs the league average', 'Player', 'Zone', 'Fit',
       'Penalties (excluded):', 'small sample',
     ]) {
       expect(strings.some((s) => s.includes(expected))).toBe(true);
