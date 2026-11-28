@@ -20,6 +20,9 @@ no shots), delete that file, both on R2 and locally; it costs its credits again.
 
 A cache that cannot be read or written is an error, never a miss: treating it
 as a miss would pay again.
+
+A ``readonly`` cache (the dry run) never uploads or keeps anything new, and with
+R2 it reads what R2 holds, not a local copy.
 """
 
 from __future__ import annotations
@@ -61,7 +64,9 @@ def _is_missing(exc: Exception) -> bool:
 class RawCache:
     """Kept responses for one season. *r2* is a boto3-like client, or None for local only."""
 
-    def __init__(self, season: str, r2: object | None = None, bucket: str = "", key_base: str = ""):
+    def __init__(self, season: str, r2: object | None = None, bucket: str = "", key_base: str = "",
+                 readonly: bool = False):
+        self.readonly = readonly
         self.dir: Path = source_dir(season, SOURCE_STRIKERAPI) / "raw"
         self.r2, self.bucket, self.key_base = r2, bucket, key_base
 
@@ -85,7 +90,7 @@ class RawCache:
     def get(self, name: str) -> dict | None:
         """The kept envelope ``{fetched_at, tool, request, body}``, or None when never fetched."""
         path = self._path(name)
-        if path.exists():
+        if path.exists() and not (self.readonly and self.r2 is not None):
             if self.r2 is not None and name != _PROBE:
                 self._upload(path)  # heals an earlier upload that failed
         elif self.r2 is None:
@@ -107,6 +112,8 @@ class RawCache:
 
     def put(self, tool: str, request: dict, body: str, fetched_at: datetime) -> None:
         """Keep a response verbatim: local first, then R2 (which must succeed)."""
+        if self.readonly:
+            raise RawCacheError("this cache is read-only")
         path = self._path(raw_name(tool, request, fetched_at.strftime("%Y%m%d")))
         self._write_local(path, json.dumps(
             {"fetched_at": fetched_at.isoformat(), "tool": tool, "request": request, "body": body}))
@@ -115,6 +122,8 @@ class RawCache:
 
     def check_writable(self) -> None:
         """Called before the first paid request: never buy what cannot be kept."""
+        if self.readonly:
+            raise RawCacheError("this cache is read-only")
         path = self._path(_PROBE)
         try:
             self._write_local(path, "{}")

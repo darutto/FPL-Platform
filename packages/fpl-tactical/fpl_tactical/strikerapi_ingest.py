@@ -294,7 +294,9 @@ def fetch_fpl_fixtures(get: Callable[[str], object] = _fpl_get) -> list[FplFixtu
             home=store_name_from_fpl(short[f["team_h"]]),
             away=store_name_from_fpl(short[f["team_a"]]),
             kickoff=datetime.fromisoformat(f["kickoff_time"].replace("Z", "+00:00")),
-            finished=bool(f.get("finished")) and not f.get("finished_provisional", False),
+            # ``finished`` is the final result. FPL sets ``finished_provisional`` at full time and LEAVES it
+            # true afterwards, so it says nothing about whether the result is still provisional.
+            finished=bool(f.get("finished")),
             home_score=f.get("team_h_score"),
             away_score=f.get("team_a_score"),
             own_goals_for_home=own_h,
@@ -332,8 +334,9 @@ def due_fixtures(fixtures: list[FplFixture], stored: pd.DataFrame | None, now: d
 def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime) -> list[str]:
     """Problems that block publishing. Empty list = all checks passed.
 
-    Every due finished match present; both teams have shots; goals per match
-    = FPL's score, own goals taken from FPL's own_goals stat; coordinates in
+    Something to check at all (shots, and at least one due match: with neither,
+    every check below would pass by saying nothing); every due finished match
+    present; both teams have shots; goals per match = FPL's score, own goals taken from FPL's own_goals stat; coordinates in
     range; no duplicate shots.
 
     An FPL score correction after a match was stored changes the expected
@@ -341,10 +344,16 @@ def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime) 
     publishes nothing until a human decides; there is no automatic refetch.
     """
     problems: list[str] = []
+    due = [f for f in fixtures if f.finished and f.due_at <= now]
     by_pair = {_match_pair(g): g for _, g in df.groupby("match_id")}
-    for f in fixtures:
-        if not (f.finished and f.due_at <= now):
-            continue
+    if not len(df):
+        problems.append("the load holds no shots")
+    if not due:
+        problems.append("nothing to check the shots against: no FPL match is finished and due")
+    absent = sum((f.home, f.away) not in by_pair for f in due)
+    if absent:
+        problems.append(f"incomplete load: {absent} of {len(due)} due matches are missing")
+    for f in due:
         g = by_pair.get((f.home, f.away))
         label = f"{f.home}-{f.away} (GW{f.gameweek})"
         if g is None:
@@ -713,6 +722,145 @@ def sync(
                       credits_remaining=client.credits_remaining, canaries=canaries, **base)
 
 
+def _team_file(kept: dict, code: str) -> tuple[datetime, list[dict]]:
+    """When a kept team response was fetched, and that team's shots in it.
+
+    A match is in both teams' calls: each call contributes only the asked team's shots, so a shot can never be
+    taken twice. (The captures hold one side only; a missing side fails validate_store.)
+    """
+    shots = shots_of(parse_data("get_shot_map", kept["body"]))
+    return datetime.fromisoformat(kept["fetched_at"]), [s for s in shots if s.get("team") == code]
+
+
+def _split_due(due: list[FplFixture], sched: dict[str, dict],
+               team_fetched: dict[str, datetime]) -> tuple[set[str], list[str]]:
+    """The due games the team files cover, and those that became due only after a team file was fetched."""
+    pair_ids = _final_pairs(sched)
+    from_teams: set[str] = set()
+    later: list[str] = []
+    for f in due:
+        gid = pair_ids.get((f.home, f.away))
+        if gid is None:
+            continue  # validate_store reports it as missing
+        if f.due_at <= min(team_fetched[f.home], team_fetched[f.away]):
+            from_teams.add(gid)
+        else:
+            later.append(gid)
+    return from_teams, later
+
+
+def _load_frame(team_shots: dict[str, list[dict]], from_teams: set[str], later_shots: list[list[dict]],
+                sched: dict[str, dict], season: str) -> pd.DataFrame:
+    frames = [normalize_shots([s for s in team_shots[n] if str(s.get("game_id")) in from_teams], sched, season)
+              for n in sorted(team_shots)]
+    frames += [normalize_shots(shots, sched, season) for shots in later_shots]
+    return pd.concat([f for f in frames if len(f)] or frames[:1], ignore_index=True)
+
+
+def _check_load(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
+                backup: pd.DataFrame) -> tuple[list[str], dict, dict]:
+    """Every first-load check: what blocks publishing, the canaries, and the flank players to record."""
+    problems = validate_store(df, fixtures, now)
+    overlap = compare_with_backup(df, backup)
+    if overlap["status"] != "ok":
+        problems.append(f"backup canary {overlap['status']}: {overlap}")
+    flank_players = pick_flank_players(backup)
+    flank = flank_canary(df, flank_players)
+    if flank["status"] == "mismatch":
+        problems.append(f"flank canary mismatch: {flank}")
+    return problems, {"backup_overlap": overlap, "known_flank": flank}, flank_players
+
+
+@dataclass
+class DryRunReport:
+    schedule: str                 # where the game list came from
+    due_matches: int
+    matches: int
+    shots: int
+    validation_problems: list[str]
+    canaries: dict
+
+
+def _derived_schedule(team_shots: dict[str, list[dict]], fixtures: list[FplFixture]) -> dict[str, dict]:
+    """A stand-in for ``list_games`` while none is kept (dry run only, never stored): each game id whose shots
+    name two clubs, matched to the FPL fixture of those clubs within a day of the shots' date. Home and away
+    come from FPL here, so they are NOT checked against the source."""
+    seen: dict[str, tuple[set[str], str]] = {}
+    for name, shots in team_shots.items():
+        for s in shots:
+            seen.setdefault(str(s.get("game_id")), (set(), str(s.get("date"))))[0].add(name)
+    out: dict[str, dict] = {}
+    for gid, (clubs, date) in seen.items():
+        try:
+            day = datetime.strptime(date[:10], "%Y-%m-%d").date()
+        except ValueError:
+            raise IngestError(f"shot date {date!r} of game {gid} is not readable") from None
+        for f in fixtures:
+            if {f.home, f.away} == clubs and abs((f.kickoff.date() - day).days) <= 1:
+                out[gid] = {"date": f.kickoff.strftime("%Y-%m-%dT%H:%M:%S"), "kickoff": f.kickoff,
+                            "home": f.home, "away": f.away, "final": True}
+    return out
+
+
+def dry_run_first_load(
+    season: str,
+    fixtures: list[FplFixture],
+    backup: pd.DataFrame,
+    cache: RawCache,
+    now: datetime | None = None,
+    derive_schedule: bool = False,
+) -> DryRunReport:
+    """The first load's checks on KEPT responses only. There is no source client here, and nothing is written.
+
+    Refuses, naming them, when any response the load would read is not kept.
+    """
+    now = now or datetime.now(tz=timezone.utc)
+    check_backup(backup, season)
+    names = sorted({f.home for f in fixtures} | {f.away for f in fixtures})
+    code_of = {v: k for k, v in API_CODE_TO_STORE.items()}
+    due = due_fixtures(fixtures, None, now)
+    if not due:
+        raise SyncRefused("no FPL match is finished and due: nothing to check")
+
+    missing: list[str] = []
+    team_shots: dict[str, list[dict]] = {}
+    team_fetched: dict[str, datetime] = {}
+    for name in names:
+        kept = cache.get(f"team_{code_of[name]}")
+        if kept is None:
+            missing.append(f"team_{code_of[name]}")
+        else:
+            team_fetched[name], team_shots[name] = _team_file(kept, code_of[name])
+
+    sched = _kept_schedule(cache)
+    origin = "kept list_games"
+    uncovered = {(f.home, f.away) for f in due} - set(_final_pairs(sched))
+    if uncovered and derive_schedule:
+        sched = _derived_schedule(team_shots, fixtures)
+        origin = "DERIVED from the kept team files and FPL fixtures (no usable list_games is kept); " \
+                 "home and away are FPL's, not checked against the source"
+    elif uncovered:
+        missing.append(f"list_games (the kept list lacks {len(uncovered)} of {len(due)} due matches)")
+
+    later_shots: list[list[dict]] = []
+    from_teams: set[str] = set()
+    if not missing:
+        from_teams, later = _split_due(due, sched, team_fetched)
+        for gid in later:
+            kept = cache.get(gid)
+            if kept is None:
+                missing.append(f"{gid} (became due after the team files were fetched)")
+            else:
+                later_shots.append(shots_of(parse_data("get_shot_map", kept["body"])))
+    if missing:
+        raise SyncRefused("dry run needs responses that are not kept: " + ", ".join(missing))
+
+    df = _load_frame(team_shots, from_teams, later_shots, sched, season)
+    problems, canaries, _ = _check_load(df, fixtures, now, backup)
+    return DryRunReport(schedule=origin, due_matches=len(due), matches=int(df["match_id"].nunique()),
+                        shots=int(len(df)), validation_problems=problems, canaries=canaries)
+
+
 def load_by_team(
     season: str,
     client: StrikerApiClient,
@@ -740,6 +888,8 @@ def load_by_team(
     code_of = {v: k for k, v in API_CODE_TO_STORE.items()}
     due = due_fixtures(fixtures, None, now)
     due_pairs = {(f.home, f.away) for f in due}
+    if not due:   # before any paid request: with nothing due, no response bought here could be checked
+        raise SyncRefused("no FPL match is finished and due: nothing was fetched")
 
     sched = _kept_schedule(cache)
     need_list = not due_pairs <= set(_final_pairs(sched))
@@ -766,24 +916,9 @@ def load_by_team(
         if kept is None:
             client.shot_map_for_team(code, _api_season(season))
             kept = cache.get(key)
-        team_fetched[name] = datetime.fromisoformat(kept["fetched_at"])
-        # A match is in both teams' calls: each call contributes only the asked
-        # team's shots, so a shot can never be taken twice. (The captures hold
-        # one side only; a missing side fails validate_store.)
-        team_shots[name] = [s for s in shots_of(parse_data("get_shot_map", kept["body"]))
-                            if s.get("team") == code]
+        team_fetched[name], team_shots[name] = _team_file(kept, code)
 
-    pair_ids = _final_pairs(sched)
-    from_teams: set[str] = set()
-    later: list[str] = []  # due now, but not yet due when a team file was fetched
-    for f in due:
-        gid = pair_ids.get((f.home, f.away))
-        if gid is None:
-            continue  # validate_store reports it as missing
-        if f.due_at <= min(team_fetched[f.home], team_fetched[f.away]):
-            from_teams.add(gid)
-        else:
-            later.append(gid)
+    from_teams, later = _split_due(due, sched, team_fetched)
     extra = COST_SHOT_MAP * sum(cache.get(gid) is None for gid in later)
     if not within_ceiling(client.credits_spent, extra, max_credits) or not affordable(
             extra, client.credits_remaining):
@@ -791,21 +926,10 @@ def load_by_team(
             f"{len(later)} matches became due after the team files were fetched and need {extra} more credits; "
             f"raise --max-credits on purpose"
         )
-    frames = [normalize_shots([s for s in team_shots[n] if str(s.get("game_id")) in from_teams], sched, season)
-              for n in names]
-    frames += [normalize_shots(_shots_for_game(client, cache, gid), sched, season) for gid in later]
-    df = pd.concat([f for f in frames if len(f)] or frames[:1], ignore_index=True)
-    problems = validate_store(df, fixtures, now)
-    overlap = compare_with_backup(df, backup)
-    if overlap["status"] != "ok":
-        problems.append(f"backup canary {overlap['status']}: {overlap}")
-    flank_players = pick_flank_players(backup)
-    flank = flank_canary(df, flank_players)
-    if flank["status"] == "mismatch":
-        problems.append(f"flank canary mismatch: {flank}")
+    df = _load_frame(team_shots, from_teams, [_shots_for_game(client, cache, gid) for gid in later], sched, season)
+    problems, canaries, flank_players = _check_load(df, fixtures, now, backup)
     if problems:
         raise ValidationFailed(problems)
-    canaries = {"backup_overlap": overlap, "known_flank": flank}
     write_working_store(df, _build_pointer(df, season, canaries, fixtures, now, flank_players), season)
     return SyncReport(action="synced", due=len(due_pairs), fetched=len(unpaid_teams) + len(later),
                       credits_estimated=cost + extra, credits_spent=client.credits_spent,

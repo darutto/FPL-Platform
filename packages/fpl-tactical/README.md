@@ -83,7 +83,17 @@ One season is one source; the Understat objects on R2 stay untouched as a backup
 - StrikerAPI has no situation field: penalties are labelled from its flag, every other shot has an unknown
   situation, and the zonal side then shows no set-piece/open-play origin.
 - Frame: `x_store = 1 - x_api/2`, `y_store = 1 - y_api` (mirrored).
-- `strikerapi-load` refuses, before spending, a backup of another season or of this source.
+- `strikerapi-load` refuses, before spending, a backup of another season or of this source, and a run with
+  no FPL match finished and due. "Finished" is FPL's `finished`; `finished_provisional` stays true after a
+  result is final.
+- `strikerapi-load --dry-run` runs the first load's checks on kept responses only: no source or FPL request,
+  nothing uploaded or stored (with R2 configured it downloads the kept files from there, never a local copy).
+  `--fpl-dir` is a folder with FPL's `bootstrap-static.json` and `fixtures.json`. It refuses (exit 3),
+  naming them, if a response is not kept; exit 1 if a check fails. `--derive-schedule` stands in for a
+  missing `list_games` using the team files and FPL fixtures (home/away then come from FPL, unchecked).
+
+      python -m fpl_tactical.cli strikerapi-load --season 2026-2027 --dry-run --require-r2 \
+          --fpl-dir <dir> --backup-parquet <understat_shots.parquet> [--derive-schedule]
 - The per-sync flank canary pools only matches no verdict has covered (`flank_pending_matches` in the
   pointer): under 40 known-flank shots it says `not_checked`, and those matches publish unverified.
 - A failed check (goals vs FPL, coverage, duplicates, ranges, flank canaries) publishes nothing; the daily

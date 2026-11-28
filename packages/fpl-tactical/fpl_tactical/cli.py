@@ -8,6 +8,7 @@ Subcommands:
     verify   Print row counts + provenance for a stored season
     strikerapi-sync   Daily: fetch only matches due (>= 36 h past full time) and not stored
     strikerapi-load   One time, explicit: whole season by team (202 credits)
+                      --dry-run: the same checks on kept responses only (no source or FPL request)
     strikerapi-activate   Copy the StrikerAPI working store to the serving paths (local compare)
 
 Usage:
@@ -54,8 +55,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     load.add_argument("--season", default=CURRENT_SEASON)
     load.add_argument("--backup-parquet", required=True,
                       help="the other source's rows for this season; the first-load canary compares against it")
-    load.add_argument("--yes-spend-credits", action="store_true", required=True,
-                      help="required: this command spends 202 of the monthly credits")
+    load.add_argument("--yes-spend-credits", action="store_true",
+                      help="required unless --dry-run: this command spends up to 202 of the monthly credits")
+    load.add_argument("--dry-run", action="store_true",
+                      help="check the kept responses only: no request to the source or FPL, nothing written")
+    load.add_argument("--fpl-dir", help="dry run: folder holding bootstrap-static.json and fixtures.json")
+    load.add_argument("--derive-schedule", action="store_true",
+                      help="dry run: while no usable list_games is kept, derive the game list from the team "
+                           "files and FPL fixtures")
     for cmd in (sync, load):
         cmd.add_argument("--require-r2", action="store_true",
                          help="refuse to run unless paid responses can be kept on R2 (CI)")
@@ -108,6 +115,11 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
     try:
         if args.command == "strikerapi-activate":
             return _activate(args.season)
+        if args.command == "strikerapi-load":
+            if args.dry_run:
+                return _dry_run(args)
+            if not args.yes_spend_credits:
+                raise si.SyncRefused("a first load spends credits: pass --yes-spend-credits (or --dry-run)")
         cache = _raw_cache(args.season, args.require_r2)
         fixtures = si.fetch_fpl_fixtures()
         client = StrikerApiClient()
@@ -134,7 +146,38 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
     return 0
 
 
-def _raw_cache(season: str, require_r2: bool):
+def _dry_run_now():
+    from datetime import datetime, timezone
+
+    return datetime.now(tz=timezone.utc)
+
+
+def _dry_run(args: argparse.Namespace) -> int:
+    """Exit 0 when every check passes, 1 when one fails, 3 (via SyncRefused) when something is missing."""
+    import dataclasses
+    from pathlib import Path
+
+    import pandas as pd
+
+    from fpl_tactical import strikerapi_ingest as si
+
+    if not args.fpl_dir:
+        raise si.SyncRefused("a dry run makes no FPL request: pass --fpl-dir with bootstrap-static.json "
+                             "and fixtures.json")
+
+    def saved(url: str) -> object:
+        name = url.rstrip("/").rsplit("/", 1)[1] + ".json"
+        return json.loads((Path(args.fpl_dir) / name).read_text(encoding="utf-8"))
+
+    report = si.dry_run_first_load(
+        args.season, si.fetch_fpl_fixtures(saved), pd.read_parquet(args.backup_parquet),
+        _raw_cache(args.season, args.require_r2, readonly=True), now=_dry_run_now(),
+        derive_schedule=args.derive_schedule)
+    print(json.dumps(dataclasses.asdict(report), indent=2, default=str))
+    return 1 if report.validation_problems else 0
+
+
+def _raw_cache(season: str, require_r2: bool, readonly: bool = False):
     """Paid responses go to R2 when it is configured; otherwise local only (a developer machine)."""
     from fpl_tactical.publish import strikerapi_raw_location
     from fpl_tactical.strikerapi_raw import RawCache, RawCacheError
@@ -145,8 +188,8 @@ def _raw_cache(season: str, require_r2: bool):
         if require_r2:
             raise RawCacheError(f"paid responses cannot be kept on R2: {exc}") from None
         print(f"raw responses are kept on this machine only ({exc})", file=sys.stderr)
-        return RawCache(season)
-    return RawCache(season, r2, bucket, key_base)
+        return RawCache(season, readonly=readonly)
+    return RawCache(season, r2, bucket, key_base, readonly)
 
 
 def _activate(season: str) -> int:
