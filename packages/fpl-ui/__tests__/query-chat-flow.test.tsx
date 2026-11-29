@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  *
- * Query answers in the chat: the request a typed message, a tapped pill and "Not this" really send.
+ * Query answers in the chat: the request a typed message, a tapped chip and "Not this" really send.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -136,10 +136,29 @@ test('"Not this" focuses the composer, and only the next typed message says so',
   expect(sent(2).query_context).toEqual({ spec: SPEC, not_this: false });
 });
 
-test('a tap sends the typed spec verbatim, its label as the bubble, and no context', async () => {
+test('a tap edits the card in place: no bubble, no chat request, and the follow-up carries the new spec', async () => {
   const user = await openQueryAnswer();
+  const edited = { ...BODY.query!, spec: NEXT, chips: [], notes: ['edited card'] };
+  const fetchMock = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      v: 1, kind: 'query', card: edited, final_text: 'x', outcome: 'ok', supported: true, review_passed: true,
+    }),
+  });
+  global.fetch = fetchMock as unknown as typeof fetch;
+  const scrollTo = jest.fn();
+  screen.getByTestId('conversation-scroll').scrollTo = scrollTo;
   await user.click(screen.getByRole('button', { name: 'Server chip' }));
+  await screen.findByText('edited card');
+  expect(scrollTo).not.toHaveBeenCalled();
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(sessionAsk).not.toHaveBeenCalled();
+  expect(screen.getAllByTestId('query-card')).toHaveLength(1);
+  expect(screen.queryByText('Server chip')).toBeNull();
+  const [url, init] = fetchMock.mock.calls[0];
+  expect(url).toBe('/api/fpl-card');
+  expect(JSON.parse(init.body)).toEqual({ v: 1, kind: 'query', spec: NEXT, locale: BODY.query!.lang });
+  await sendText(user, 'next');
   await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
-  expect(sent(1)).toMatchObject({ question: 'Server chip', query_spec: NEXT, web_search_requested: false });
-  expect(sent(1)).not.toHaveProperty('query_context');
+  expect(sent(1).query_context).toEqual({ spec: NEXT, not_this: false });
 });

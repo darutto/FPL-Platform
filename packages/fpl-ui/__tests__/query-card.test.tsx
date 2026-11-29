@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import IntentRenderer from '../components/chat/IntentRenderer';
@@ -36,7 +36,7 @@ function answer(name: string, over: Partial<QueryBlock> = {}): AskResponse {
 const COMPARE = 'complete_comparison_before_join';
 const REFUSALS = ['needs_clarification', 'unsupported_constraint', 'data_unavailable', 'unreadable_call'];
 
-function show(response: AskResponse, actions: QueryActions | null = { pick: jest.fn(), correct: jest.fn() }) {
+function show(response: AskResponse, actions: QueryActions | null = { edit: jest.fn().mockResolvedValue(undefined), correct: jest.fn() }) {
   const card = <IntentRenderer response={response} />;
   render(actions ? <QueryActionsProvider value={actions}>{card}</QueryActionsProvider> : card);
   return actions;
@@ -85,13 +85,15 @@ describe.each(NAMES)('%s', (name) => {
     expect(card).not.toHaveTextContent(/Showing:|Muestro:/);
   });
 
-  test('every chip sends its typed spec with its label', () => {
+  test('every chip edits the card with its typed spec', async () => {
     const actions = show(answer(name))!;
     for (const chip of query.chips) {
-      fireEvent.click(screen.getByRole('button', { name: chip.label }));
-      expect(actions.pick).toHaveBeenLastCalledWith(chip.spec, chip.label);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: chip.label }));
+      });
+      expect(actions.edit).toHaveBeenLastCalledWith(expect.anything(), { spec: chip.spec });
     }
-    expect(actions.pick).toHaveBeenCalledTimes(query.chips.length);
+    expect(actions.edit).toHaveBeenCalledTimes(query.chips.length);
   });
 
   test('"Not this" is offered exactly when there is a spec and a reading to correct', () => {
@@ -214,12 +216,41 @@ test('the part a tap changed is marked', () => {
   expect(marked).toEqual(['window']);
 });
 
-test('the reading parts are plain text, even one the server marks editable', () => {
-  expect(BODIES.complete_list_en.query!.reading!.parts.some((p) => p.editable)).toBe(true);
-  show(answer('complete_list_en'));
-  const reading = screen.getByTestId('query-reading');
-  expect(within(reading).queryByRole('button')).toBeNull();
-  expect(reading).not.toHaveTextContent('▾');
+const windowPart = () => BODIES.complete_list_en.query!.reading!.parts.find((p) => p.kind === 'window')!;
+
+async function tapFirstWindowOption() {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(windowPart().label.slice(0, 6)) }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: windowPart().alternatives[0].label }));
+  });
+}
+
+test('a reading pill edits the card with its tap on the current spec', async () => {
+  const response = answer('complete_list_en');
+  const actions = show(response)!;
+  await tapFirstWindowOption();
+  const option = windowPart().alternatives[0];
+  expect(option.tap).toBeDefined();
+  expect(actions.edit).toHaveBeenCalledWith(response.query, { spec: response.query!.spec, tap: option.tap });
+});
+
+test('while a card loads it is busy and takes no second edit', async () => {
+  let finish!: () => void;
+  const edit = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  show(answer('complete_list_en'), { edit, correct: jest.fn() });
+  await tapFirstWindowOption();
+  expect(screen.getByTestId('query-card')).toHaveAttribute('aria-busy', 'true');
+  await tapFirstWindowOption();
+  expect(edit).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  expect(screen.getByTestId('query-card')).not.toHaveAttribute('aria-busy');
+});
+
+test('a failed edit keeps the card and says so', async () => {
+  show(answer('complete_list_en'), { edit: jest.fn().mockRejectedValue(new Error('422')), correct: jest.fn() });
+  await tapFirstWindowOption();
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  expect(screen.getByRole('table')).toBeInTheDocument();
 });
 
 test('"Not this" hands over to the composer', () => {
@@ -235,7 +266,7 @@ test.each(NAMES)('%s: outside the chat nothing is tappable', (name) => {
 
 test('the share image drawn inside the chat has no taps either', () => {
   render(
-    <QueryActionsProvider value={{ pick: jest.fn(), correct: jest.fn() }}>
+    <QueryActionsProvider value={{ edit: jest.fn().mockResolvedValue(undefined), correct: jest.fn() }}>
       <ShareCard question="q" response={answer('needs_clarification')} appUrl="https://example.test" cta="cta" />
     </QueryActionsProvider>,
   );

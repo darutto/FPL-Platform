@@ -10,7 +10,7 @@
  * `useChatAsk()` returns null: a card must then render nothing tappable.
  */
 import { createContext, useContext, type ReactNode } from 'react';
-import type { QuerySpecDict } from './types';
+import type { QueryBlock, QueryCardChange } from './types';
 
 export type ChatAsk = (question: string) => void;
 
@@ -26,8 +26,8 @@ export function useChatAsk(): ChatAsk | null {
 
 /** What a query card can do in the chat. Same rule as above: no provider, nothing tappable. */
 export interface QueryActions {
-  /** Re-run a typed spec. `label` fills the user's bubble; it is never read as a question. */
-  pick: (spec: QuerySpecDict, label: string) => void;
+  /** Edit `card` in place (no chat message). Rejects when it could not: the card stays as it was. */
+  edit: (card: QueryBlock, change: QueryCardChange) => Promise<void>;
   /** "Not this": put the cursor in the composer for the correction. */
   correct: () => void;
 }

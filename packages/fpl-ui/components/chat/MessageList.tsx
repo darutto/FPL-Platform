@@ -56,6 +56,8 @@ export interface Message {
   /** World Cup backend response — populated on successful WcChatShell turns.
    *  Used by WcIntentRenderer to select and supply the structured card. */
   wcResponse?: WcAskResponse;
+  /** How many times a tap has replaced this message's card in place. */
+  cardEdits?: number;
 }
 
 import TeamChip from './TeamChip';
@@ -102,9 +104,17 @@ export default function MessageList({
   const listRef = useRef<HTMLDivElement>(null);
   const shareQuestionByAssistantId = assistantShareQuestionMap(messages);
 
+  const cardEdits = messages.reduce((sum, m) => sum + (m.cardEdits ?? 0), 0);
+  const seenCardEdits = useRef(cardEdits);
+
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
+    // A card edited in place must not move the conversation.
+    if (seenCardEdits.current !== cardEdits) {
+      seenCardEdits.current = cardEdits;
+      return;
+    }
 
     // Keep autoscroll scoped to the conversation viewport. scrollIntoView()
     // also scrolls overflow-hidden ancestors, which can move the SwipePager
@@ -115,7 +125,7 @@ export default function MessageList({
       // jsdom and older browser shims may not expose scrollTo().
       list.scrollTop = list.scrollHeight;
     }
-  }, [messages, loading]);
+  }, [messages, loading, cardEdits]);
 
   const lastId = messages[messages.length - 1]?.id;
 

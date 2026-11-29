@@ -703,6 +703,7 @@ export const en: typeof es = {
 
   // --- Query card (the answer's own words come from the server) ---
   'query.notThis': 'Not this',
+  'query.retry': 'Couldn\u2019t update. Tap again.',
   'query.total': 'Total',
   'query.midpoint': 'middle of the range',
   'query.perMatch': 'Per match',

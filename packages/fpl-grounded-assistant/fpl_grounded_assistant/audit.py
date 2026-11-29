@@ -177,6 +177,8 @@ class AuditEntry:
     # POST /card (a card without a chat turn): which card, and how long it took.
     card_kind: str | None = None
     latency_ms: int | None = None
+    # The reading pill a query-card tap changed (an enum, never its value).
+    corrected_part: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -322,6 +324,8 @@ def write_audit_entry(entry: AuditEntry, log_dir: str | None = None) -> None:
     if entry.card_kind is not None:
         entry_dict["card_kind"] = entry.card_kind
         entry_dict["latency_ms"] = entry.latency_ms
+    if entry.corrected_part is not None:
+        entry_dict["corrected_part"] = entry.corrected_part
 
     line = json.dumps(entry_dict, ensure_ascii=False, separators=(",", ":"))
 
@@ -417,6 +421,7 @@ def make_audit_entry(
     player_lookup_diverted: str | None = None,
     card_kind: str | None = None,
     latency_ms: int | None = None,
+    corrected_part: str | None = None,
 ) -> AuditEntry:
     """Convenience factory for building an AuditEntry from ask_v2() output.
 
@@ -462,4 +467,5 @@ def make_audit_entry(
         player_lookup_diverted=player_lookup_diverted,
         card_kind=card_kind,
         latency_ms=latency_ms,
+        corrected_part=corrected_part,
     )

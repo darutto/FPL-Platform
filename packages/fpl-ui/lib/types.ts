@@ -209,12 +209,7 @@ export interface AskRequest {
    * WEB_SEARCH_TIERS allowlist — see lib/tiers.ts QUOTA_BUCKETS.webSearch.
    */
   web_search_requested?: boolean;
-  /**
-   * A tapped query pill or chip: its typed spec, sent back exactly as received. `question` then only fills
-   * the user's bubble.
-   */
-  query_spec?: QuerySpecDict | null;
-  /** On a typed message right after a query answer (lib/query-context.ts); never sent with `query_spec`. */
+  /** On a typed message right after a query answer (lib/query-context.ts). */
   query_context?: QueryContext;
   /**
    * The connected user's FPL team (entry) id, when a team is linked (i39).
@@ -1479,9 +1474,34 @@ export interface PositionPitchMeta {
 /** A typed query spec. Opaque to the UI: a tap sends it back exactly as received. */
 export type QuerySpecDict = Record<string, unknown>;
 
+/** What one option changes; `POST /card` applies it to the card's spec. */
+export interface QueryTap {
+  part: string;
+  value: unknown;
+}
+
 export interface QueryReadingAlternative {
   label: string;
   spec: QuerySpecDict;
+  /** On a reading pill's options. A clarify chip has none: its `spec` is run as it is. */
+  tap?: QueryTap;
+}
+
+/** An edit of a query card: its spec with a tap to apply, or a chip's whole spec. */
+export interface QueryCardChange {
+  spec: QuerySpecDict;
+  tap?: QueryTap;
+}
+
+/** `POST /card` kind `query`: the edited card and the fields of the answer that go with it. */
+export interface QueryCardBody {
+  v: number;
+  kind: 'query';
+  card: QueryBlock;
+  final_text: string;
+  outcome: Outcome;
+  supported: boolean;
+  review_passed: boolean;
 }
 
 export interface QueryReadingPart {

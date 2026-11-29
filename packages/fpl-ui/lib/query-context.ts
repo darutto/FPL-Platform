@@ -3,7 +3,7 @@
  *
  * The chat posts plain turns to the stateless /ask, so the last query's spec travels with the client. Only
  * the immediately preceding assistant message counts: any other answer in between clears it. A tapped pill or
- * chip sends none, because its `query_spec` is already the whole question.
+ * chip is not a message (lib/query-card.ts): it only changes the spec that card holds.
  */
 import type { AskResponse, QueryContext } from './types';
 

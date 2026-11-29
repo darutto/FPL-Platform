@@ -2239,7 +2239,8 @@ def card_endpoint(req: card_route.CardRequest, request: Request) -> dict[str, An
 
     def audit(outcome: str) -> None:
         card_route.audit_card(user_id=user_id, tier=tier, kind=req.kind, outcome=outcome,
-                              latency_ms=int((time.monotonic() - started) * 1000), locale=locale)
+                              latency_ms=int((time.monotonic() - started) * 1000), locale=locale,
+                              corrected_part=req.tap.part if req.tap is not None else None)
 
     if not _CARD_LIMIT.allow(user_id):
         audit("rate_limited")
@@ -2249,6 +2250,9 @@ def card_endpoint(req: card_route.CardRequest, request: Request) -> dict[str, An
         raise HTTPException(status_code=503, detail="not ready")
     try:
         body = card_route.build_card(req, bootstrap, locale)
+    except card_route.QuerySpecError:
+        audit("bad_spec")                             # the card on screen stays as it was
+        raise HTTPException(status_code=422, detail="bad_spec") from None
     except Exception:
         _LOG.exception("card build failed")
         audit("error")
