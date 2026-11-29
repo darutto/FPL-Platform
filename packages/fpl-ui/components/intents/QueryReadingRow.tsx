@@ -64,7 +64,6 @@ export default function QueryReadingRow({ reading, onPick, changed = [] }: Props
                 >
                   {part.braked && <span aria-hidden="true">⚠</span>}
                   <span>{part.label}</span>
-                  <span aria-hidden="true" className="text-[9px] opacity-70">▾</span>
                 </button>
               ) : (
                 <span className={sentence ? (isChanged ? CHANGED : undefined) : `${SEGMENT} inline-flex items-center gap-1 ${tone}`}>

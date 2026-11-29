@@ -902,18 +902,22 @@
         "value_text": "1",
         "total_text": "3",
         "per_match_text": "1",
+        "size": 1.0,
         "series": [
          {
           "label": "GW2",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "GW3",
-          "value_text": "3"
+          "value_text": "3",
+          "size": 3.0
          },
          {
           "label": "GW8",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          }
         ]
        },
@@ -921,18 +925,22 @@
         "value_text": "1.67",
         "total_text": "5",
         "per_match_text": "1.67",
+        "size": 1.6667,
         "series": [
          {
           "label": "GW4",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          },
          {
           "label": "GW5",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          },
          {
           "label": "GW6",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          }
         ]
        }
@@ -1159,22 +1167,27 @@
         "value_text": "1.50",
         "total_text": "6",
         "per_match_text": "1.50",
+        "size": 1.5,
         "series": [
          {
           "label": "J1",
-          "value_text": "3"
+          "value_text": "3",
+          "size": 3.0
          },
          {
           "label": "J2",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J3",
-          "value_text": "3"
+          "value_text": "3",
+          "size": 3.0
          },
          {
           "label": "J8",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          }
         ]
        },
@@ -1182,18 +1195,22 @@
         "value_text": "1.67",
         "total_text": "5",
         "per_match_text": "1.67",
+        "size": 1.6667,
         "series": [
          {
           "label": "J4",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          },
          {
           "label": "J5",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          },
          {
           "label": "J6",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          }
         ]
        }
@@ -1209,22 +1226,28 @@
         "value_text": "0.92–1.02",
         "total_text": "3.67–4.07",
         "per_match_text": "0.92–1.02",
+        "size": 0.9675,
         "series": [
          {
           "label": "J1",
-          "value_text": "0.68"
+          "value_text": "0.68",
+          "size": 0.68
          },
          {
           "label": "J2",
-          "value_text": "0.42–0.82"
+          "value_text": "0.42–0.82",
+          "size": 0.62,
+          "short_text": "≈0.62"
          },
          {
           "label": "J3",
-          "value_text": "0.94"
+          "value_text": "0.94",
+          "size": 0.94
          },
          {
           "label": "J8",
-          "value_text": "1.63"
+          "value_text": "1.63",
+          "size": 1.63
          }
         ]
        },
@@ -1232,18 +1255,22 @@
         "value_text": "0.84",
         "total_text": "2.52",
         "per_match_text": "0.84",
+        "size": 0.84,
         "series": [
          {
           "label": "J4",
-          "value_text": "0.63"
+          "value_text": "0.63",
+          "size": 0.63
          },
          {
           "label": "J5",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          },
          {
           "label": "J6",
-          "value_text": "0.89"
+          "value_text": "0.89",
+          "size": 0.89
          }
         ]
        }
@@ -1470,22 +1497,27 @@
         "value_text": "1",
         "total_text": "4",
         "per_match_text": "1",
+        "size": 1.0,
         "series": [
          {
           "label": "J1",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          },
          {
           "label": "J2",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J3",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          },
          {
           "label": "J8",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          }
         ]
        },
@@ -1493,18 +1525,22 @@
         "value_text": "2.33",
         "total_text": "7",
         "per_match_text": "2.33",
+        "size": 2.3333,
         "series": [
          {
           "label": "J4",
-          "value_text": "3"
+          "value_text": "3",
+          "size": 3.0
          },
          {
           "label": "J5",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          },
          {
           "label": "J6",
-          "value_text": "2"
+          "value_text": "2",
+          "size": 2.0
          }
         ]
        }
@@ -1520,22 +1556,27 @@
         "value_text": "1.60",
         "total_text": "6.40",
         "per_match_text": "1.60",
+        "size": 1.6,
         "series": [
          {
           "label": "J1",
-          "value_text": "1.99"
+          "value_text": "1.99",
+          "size": 1.99
          },
          {
           "label": "J2",
-          "value_text": "1.22"
+          "value_text": "1.22",
+          "size": 1.22
          },
          {
           "label": "J3",
-          "value_text": "1.31"
+          "value_text": "1.31",
+          "size": 1.31
          },
          {
           "label": "J8",
-          "value_text": "1.88"
+          "value_text": "1.88",
+          "size": 1.88
          }
         ]
        },
@@ -1543,18 +1584,22 @@
         "value_text": "1.42",
         "total_text": "4.26",
         "per_match_text": "1.42",
+        "size": 1.42,
         "series": [
          {
           "label": "J4",
-          "value_text": "1.91"
+          "value_text": "1.91",
+          "size": 1.91
          },
          {
           "label": "J5",
-          "value_text": "0.83"
+          "value_text": "0.83",
+          "size": 0.83
          },
          {
           "label": "J6",
-          "value_text": "1.52"
+          "value_text": "1.52",
+          "size": 1.52
          }
         ]
        }
@@ -1570,22 +1615,27 @@
         "value_text": "1",
         "total_text": "1",
         "per_match_text": null,
+        "size": 1.0,
         "series": [
          {
           "label": "J1",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J2",
-          "value_text": "1"
+          "value_text": "1",
+          "size": 1.0
          },
          {
           "label": "J3",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J8",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          }
         ]
        },
@@ -1593,18 +1643,22 @@
         "value_text": "0",
         "total_text": "0",
         "per_match_text": null,
+        "size": 0.0,
         "series": [
          {
           "label": "J4",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J5",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          },
          {
           "label": "J6",
-          "value_text": "0"
+          "value_text": "0",
+          "size": 0.0
          }
         ]
        }

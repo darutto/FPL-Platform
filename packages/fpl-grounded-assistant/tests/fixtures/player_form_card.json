@@ -1,0 +1,206 @@
+{
+ "es": {
+  "accent": "turquoise",
+  "title": "FORMA RECIENTE",
+  "subtitle": "Testman · ALD · MID",
+  "hero": {
+   "value": "10",
+   "label": "PUNTOS · 3 JOR",
+   "tone": "good"
+  },
+  "pills": [
+   {
+    "label": "0 G",
+    "tone": "neutral"
+   },
+   {
+    "label": "0 A",
+    "tone": "neutral"
+   }
+  ],
+  "columns": [
+   {
+    "header": "JOR",
+    "align": "left",
+    "kind": "text"
+   },
+   {
+    "header": "MIN",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "G",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "A",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "BON",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "PTS",
+    "align": "right",
+    "kind": "mono"
+   }
+  ],
+  "rows": [
+   [
+    "GW8",
+    "90",
+    "0",
+    "0",
+    "0",
+    "2"
+   ],
+   [
+    "GW7",
+    "90",
+    "0",
+    "0",
+    "0",
+    "9"
+   ],
+   [
+    "GW6",
+    "90",
+    "0",
+    "0",
+    "0",
+    "-1"
+   ]
+  ],
+  "footer": null,
+  "involvement_compare": null,
+  "position_pitch": null,
+  "match_bars": {
+   "label": "Puntos por partido",
+   "points": [
+    {
+     "label": "GW6",
+     "value_text": "-1",
+     "size": -1
+    },
+    {
+     "label": "GW7",
+     "value_text": "9",
+     "size": 9
+    },
+    {
+     "label": "GW8",
+     "value_text": "2",
+     "size": 2
+    }
+   ]
+  },
+  "badge_tones": null
+ },
+ "en": {
+  "accent": "turquoise",
+  "title": "RECENT FORM",
+  "subtitle": "Testman · ALD · MID",
+  "hero": {
+   "value": "10",
+   "label": "POINTS · 3 GW",
+   "tone": "good"
+  },
+  "pills": [
+   {
+    "label": "0 G",
+    "tone": "neutral"
+   },
+   {
+    "label": "0 A",
+    "tone": "neutral"
+   }
+  ],
+  "columns": [
+   {
+    "header": "GW",
+    "align": "left",
+    "kind": "text"
+   },
+   {
+    "header": "MIN",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "G",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "A",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "BON",
+    "align": "right",
+    "kind": "mono"
+   },
+   {
+    "header": "PTS",
+    "align": "right",
+    "kind": "mono"
+   }
+  ],
+  "rows": [
+   [
+    "GW8",
+    "90",
+    "0",
+    "0",
+    "0",
+    "2"
+   ],
+   [
+    "GW7",
+    "90",
+    "0",
+    "0",
+    "0",
+    "9"
+   ],
+   [
+    "GW6",
+    "90",
+    "0",
+    "0",
+    "0",
+    "-1"
+   ]
+  ],
+  "footer": null,
+  "involvement_compare": null,
+  "position_pitch": null,
+  "match_bars": {
+   "label": "Points per match",
+   "points": [
+    {
+     "label": "GW6",
+     "value_text": "-1",
+     "size": -1
+    },
+    {
+     "label": "GW7",
+     "value_text": "9",
+     "size": 9
+    },
+    {
+     "label": "GW8",
+     "value_text": "2",
+     "size": 2
+    }
+   ]
+  },
+  "badge_tones": null
+ }
+}
