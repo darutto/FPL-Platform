@@ -134,6 +134,15 @@ def _column(header: str, align: str = "left", kind: str = "text") -> dict[str, s
     return {"header": header, "align": align, "kind": kind}
 
 
+def _value_decimals(spec: QuerySpec, result: QueryResult) -> int:
+    """Two, as everywhere; three for a whole zone xG column when two different values would print the same: a
+    small area's per-match figures sit too close together."""
+    if cat.METRICS[spec.metric].group != "zone":
+        return 2
+    values = {row.value for row in result.rows}
+    return 3 if len({value_text(value) for value in values}) < len(values) else 2
+
+
 def _table(spec: QuerySpec, result: QueryResult, reading: Mapping[str, Any], lang: str) -> dict[str, Any]:
     words = TEXT[lang]
     team = spec.grain == "team"
@@ -155,7 +164,8 @@ def _table(spec: QuerySpec, result: QueryResult, reading: Mapping[str, Any], lan
     if cat.METRICS[spec.metric].unit == "percent":      # signed: above or below the league average
         cells.append(lambda r: WORDS[lang]["percent"].format(n=f"{r.value:+.0f}"))
     else:
-        cells.append(lambda r: value_text(r.value, r.value_range))
+        decimals = _value_decimals(spec, result)
+        cells.append(lambda r: value_text(r.value, r.value_range, decimals))
     if team:
         columns.append(_column(words["matches"], "right", "mono"))
         cells.append(lambda r: str(r.matches))

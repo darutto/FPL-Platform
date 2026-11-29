@@ -217,3 +217,21 @@ def test_the_wire_offers_the_metrics_the_filter_and_the_attackers_frame():
     assert "zone" in filters["field"]["enum"]
     assert "left and right are the ATTACKER's" in filters["value"]["description"]
     assert all(area in filters["value"]["description"] for area in cat.ZONE_AREAS)
+
+
+@pytest.mark.parametrize("values,printed", [
+    ((0.044, 0.041, 0.036), ["0.044", "0.041", "0.036"]),       # two of them would both read 0.04
+    ((0.31, 0.24, 0.12), ["0.31", "0.24", "0.12"]),
+    ((0.04, 0.04, 0.02), ["0.04", "0.04", "0.02"]),             # a true tie needs no third decimal
+])
+def test_a_zone_column_takes_a_third_decimal_only_to_tell_values_apart(values, printed):
+    from types import SimpleNamespace
+
+    from fpl_grounded_assistant import query_contract
+    from fpl_grounded_assistant.query_reading import value_text
+
+    spec = parse_spec({"metric": METRIC, "grain": "team",
+                       "filters": [{"field": "zone", "op": "eq", "value": "box_centre"}]})
+    result = SimpleNamespace(rows=[SimpleNamespace(value=value) for value in values])
+    decimals = query_contract._value_decimals(spec, result)
+    assert [value_text(value, None, decimals) for value in values] == printed
