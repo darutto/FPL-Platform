@@ -18,6 +18,7 @@ ALL_IDS = VOCAB["additive"] + VOCAB["snapshot_season_only"] + VOCAB["team"]
 #: Added after the freeze (the zone ranking), appended after everything frozen. Not yet covered by a probe.
 ZONE_IDS = ["team_zone_xg_conceded", "team_zone_xg_conceded_vs_avg"]
 ADDED_FILTERS = ["zone"]
+NPXG_IDS = ["non_penalty_expected_goals"]
 SET_PIECE_ORDERS = ("penalties_order", "direct_freekicks_order", "corners_and_indirect_freekicks_order")
 
 
@@ -45,7 +46,8 @@ def test_fixture_is_the_frozen_vocabulary():
 
 
 def test_every_vocabulary_id_has_a_row_in_vocabulary_order():
-    assert list(cat.METRICS) == ALL_IDS + ZONE_IDS
+    assert list(cat.METRICS) == ALL_IDS + ZONE_IDS + NPXG_IDS
+    assert list(cat.metric_ids("npxg")) == NPXG_IDS
     assert list(cat.metric_ids("zone")) == ZONE_IDS
     assert [len(cat.metric_ids(g)) for g in ("additive", "snapshot", "team")] == [27, 9, 5]
     for group, key in (("additive", "additive"), ("snapshot", "snapshot_season_only"), ("team", "team")):

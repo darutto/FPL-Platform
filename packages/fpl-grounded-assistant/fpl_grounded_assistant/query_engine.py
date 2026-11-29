@@ -126,6 +126,8 @@ class QueryResult:
     rows: tuple[Row, ...] = ()
     tied_omitted: int = 0                                 # rows tied with the last one shown, left out
     data_stamp: str | None = None                         # zone metrics: how old the shot store is, in words
+    penalties_through: int | None = None                  # npxG: the gameweek the shot store reaches
+    left_out: int = 0                                     # npxG: players who may have taken an unmatched penalty
     comparison: Comparison | None = None
     cross_check: str = "not_applicable"                   # team xG: agree | range | unavailable
     revisions: Mapping[int, str] = field(default_factory=dict)
@@ -198,6 +200,9 @@ class ZoneData:
     data_gw: int | None
     stamp: str
     team_ids: Mapping[str, int]
+    #: For penalties: the gameweek of a shot's date, and the strict store-name -> FPL element resolver.
+    gameweek_of: Any = None
+    element_of: Any = None
 
 
 def needed_gameweeks(spec: QuerySpec, bootstrap: Mapping[str, Any]) -> tuple[int, ...]:
@@ -510,7 +515,51 @@ def _snapshot_list(run: _Run) -> dict[str, Any]:
     return {"rows": rows, "tied_omitted": omitted, "min_minutes": floor, "gameweeks": finished}
 
 
-def _player_list(run: _Run) -> dict[str, Any]:
+#: The metric that needs the shot store beside the gameweek data.
+NON_PENALTY_XG = "non_penalty_expected_goals"
+#: A player can only have taken an unmatched penalty if his FPL xG that week holds one: at least the store's penalty
+#: xG less this (FPL values a penalty a little below the store).
+UNMATCHED_PENALTY_MARGIN = 0.1
+
+
+def _penalties(run: _Run, zones: ZoneData | None, gameweeks: Iterable[int]) -> tuple[dict, set[int]]:
+    """({(element, gameweek): xG of his penalties}, players left out) over *gameweeks*. Stops when the shot store
+    does not hold every finished match of one of them: penalties are never subtracted for part of a window."""
+    from fpl_grounded_assistant import zonal_weakness as zw  # noqa: PLC0415
+
+    if zones is None or zones.gameweek_of is None:
+        raise _Stop(DATA_UNAVAILABLE, "zones_unavailable")
+    wanted = sorted(set(gameweeks))
+    shots = zones.shots
+    weeks = [zones.gameweek_of(str(d)) for d in shots["date"]]
+    stored: dict[int, set] = {}
+    for week, match in zip(weeks, shots["match_id"]):
+        stored.setdefault(week, set()).add(match)
+    uncovered = tuple(gw for gw in wanted if len(stored.get(gw, ())) < sum(
+        f.get("team_h_score") is not None for f in run.batch.gameweeks[gw].fixtures))
+    if uncovered:
+        raise _Stop(DATA_UNAVAILABLE, "penalties_not_covered", missing_gameweeks=uncovered)
+    taken: dict[tuple[int, int], float] = {}
+    left_out: set[int] = set()
+    penalty = (shots["situation"] == zw.PENALTY_SITUATION).tolist()
+    for week, is_penalty, shot in zip(weeks, penalty, shots.itertuples(index=False)):
+        if not is_penalty or week not in wanted:
+            continue
+        element = zones.element_of(str(shot.player))
+        if element is not None:
+            key = (int(element["id"]), week)
+            taken[key] = taken.get(key, 0.0) + float(shot.xg)
+            continue
+        club = zones.team_ids.get(str(shot.shooting_team))
+        if club is None:
+            raise _Stop(DATA_UNAVAILABLE, "zones_unavailable")
+        rows = run.batch.gameweeks[week].rows
+        left_out |= {i for i, e in run.elements.items() if int(e["team"]) == club and i in rows
+                     and float(rows[i]["expected_goals"]) >= float(shot.xg) - UNMATCHED_PENALTY_MARGIN}
+    return taken, left_out
+
+
+def _player_list(run: _Run, zones: ZoneData | None = None) -> dict[str, Any]:
     spec = run.spec
     candidates = _static_candidates(run)
     run.load_matches(needed_gameweeks(spec, run.bootstrap))
@@ -528,11 +577,15 @@ def _player_list(run: _Run) -> dict[str, Any]:
     floor = cat.minutes_floor(spec.metric, spec.operator, spec.order, floor_basis)
     uses_minutes = (floor > 0 or spec.operator == "per_90" or has_player_set
                     or any(f.field == "minutes_in_window" for f in spec.filters))
-    run.require_metrics(metrics + (["minutes"] if uses_minutes else []))
+    non_penalty = spec.metric == NON_PENALTY_XG
+    run.require_metrics((["expected_goals"] if non_penalty else metrics) + (["minutes"] if uses_minutes else []))
+    penalties, left_out = _penalties(run, zones, gameweeks) if non_penalty else ({}, set())
 
     window = set(gameweeks)
     ranked, cut_in_half = [], set()
     for element_id in candidates:
+        if element_id in left_out:
+            continue
         team = int(run.elements[element_id]["team"])
         sums = [0.0] * len(metrics)
         minutes = appearances = 0
@@ -545,6 +598,9 @@ def _player_list(run: _Run) -> dict[str, Any]:
             row = data.rows.get(element_id)
             if row is None:
                 continue
+            if non_penalty:                       # the store's penalty xG is not FPL's to the cent: never below 0
+                row = dict(row, **{NON_PENALTY_XG: max(
+                    float(row["expected_goals"]) - penalties.get((element_id, gw), 0.0), 0.0)})
             if whole_gameweeks or (inside and inside == mine):
                 for i, metric in enumerate(metrics):
                     sums[i] += float(row[metric])
@@ -573,7 +629,8 @@ def _player_list(run: _Run) -> dict[str, Any]:
     if cut_in_half:
         raise _Stop(DATA_UNAVAILABLE, "double_gameweek_split", missing_gameweeks=tuple(sorted(cut_in_half)))
     rows, omitted = _cut(_ordered(ranked, spec.order), spec.top_n)
-    return {"rows": rows, "tied_omitted": omitted, "min_minutes": floor, "gameweeks": gameweeks}
+    second_source = {"penalties_through": zones.data_gw, "left_out": len(left_out)} if non_penalty else {}
+    return {**second_source, "rows": rows, "tied_omitted": omitted, "min_minutes": floor, "gameweeks": gameweeks}
 
 
 # -------------------------------------------------------------------------------------------------- team rows
@@ -746,7 +803,7 @@ def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None,
         elif spec.grain == "team":
             out = _team_list(run)
         else:
-            out = _player_list(run)
+            out = _player_list(run, zones)
     except _Stop as stop:
         extra = dict(stop.extra)
         if not (snapshot or zonal):           # a refusal still says which window it was about

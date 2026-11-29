@@ -1,5 +1,5 @@
 {
- "source": "query-layer probe, round 4 freeze (FROZEN.json); wire re-recorded for the zone ranking (2 team_zone_ metrics, the zone filter, a filter description line and the flank_or_shots narrowing): NOT yet covered by a probe",
+ "source": "query-layer probe, round 4 freeze (FROZEN.json); wire re-recorded for the zone ranking (2 team_zone_ metrics, the zone filter, a filter description line and the flank_or_shots narrowing; then the metric id non_penalty_expected_goals): NOT yet covered by a probe",
  "query_tool_wire": {
   "type": "function",
   "name": "query",
@@ -56,7 +56,8 @@
         "team_expected_goals_conceded",
         "team_clean_sheets",
         "team_zone_xg_conceded",
-        "team_zone_xg_conceded_vs_avg"
+        "team_zone_xg_conceded_vs_avg",
+        "non_penalty_expected_goals"
        ]
       },
       "quote": {
@@ -124,7 +125,8 @@
         "team_expected_goals_conceded",
         "team_clean_sheets",
         "team_zone_xg_conceded",
-        "team_zone_xg_conceded_vs_avg"
+        "team_zone_xg_conceded_vs_avg",
+        "non_penalty_expected_goals"
        ]
       }
      },
@@ -181,7 +183,8 @@
         "team_expected_goals_conceded",
         "team_clean_sheets",
         "team_zone_xg_conceded",
-        "team_zone_xg_conceded_vs_avg"
+        "team_zone_xg_conceded_vs_avg",
+        "non_penalty_expected_goals"
        ]
       }
      },
@@ -526,7 +529,7 @@
   },
   "strict": false
  },
- "query_tool_wire_sha256_16": "775e17cc540c270e",
+ "query_tool_wire_sha256_16": "be402e72b95f0b02",
  "override_block": "RANKING-BY-METRIC OVERRIDE (highest tool-routing priority):\n  - Any request to rank, order, list, total or compare players OR teams BY a named metric/statistic,\n    over a season, one gameweek, the last N gameweeks, a range, since a date, with filters (position,\n    price, club, ownership) or WITH vs WITHOUT a player (two sets of matches)\n    → call query FIRST and as the ONLY tool. Fill only what the user stated, each with its quote.\n  - Never choose another tool from keyword overlap in the metric (for example, do\n    not choose a gameweek tool because the requested metric mentions gameweek/jornada).\n  - If the metric is unfamiliar or no listed id means it, do not pick the nearest id: report it in\n    not_expressible or ambiguous. Do not synthesize a ranking from other data or fail silently.\n",
  "prompt_replacements": [
   [

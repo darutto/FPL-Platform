@@ -56,6 +56,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "set_pieces": {"penalties": "penales", "direct_freekicks": "tiros libres directos", "corners": "córners"},
         "taker": "Primer lanzador de {names}", "not_taker": "No es primer lanzador de {names}",
         "or": " o ", "of": " o de ",
+        "penalties": "Penaltis restados según el almacén de tiros", "through": " (hasta J{gw})",
         "not_checked": "Sumas sin comprobar", "unavailable": "No disponible: {names}", "unused": "Sin usar: {name}",
         "kinds": {
             "season_only_metric": "ese dato solo existe a día de hoy", "player_venue": "local o visitante por jugador",
@@ -87,6 +88,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "set_pieces": {"penalties": "penalty", "direct_freekicks": "direct free kick", "corners": "corner"},
         "taker": "First {names} taker", "not_taker": "Not first {names} taker",
         "or": " or ", "of": " or ",
+        "penalties": "Penalties subtracted from the shot store", "through": " (to GW{gw})",
         "not_checked": "Totals not checked yet", "unavailable": "Not available: {names}", "unused": "Not used: {name}",
         "kinds": {
             "season_only_metric": "that figure only exists as of today", "player_venue": "home or away by player",
@@ -452,6 +454,10 @@ def _parts(spec: QuerySpec, lang: str, names: _Names, result: QueryResult | None
     if result is not None and result.min_minutes > 0:
         # Not editable: the floor is the engine's rule, and a spec can only ask for more minutes, never fewer.
         parts.append(_part("floor", words["floor"].format(n=result.min_minutes), result.min_minutes))
+    if spec.metric == "non_penalty_expected_goals":         # a second source: said on the line, with its reach
+        through = result.penalties_through if result is not None else None
+        label = words["penalties"] + (words["through"].format(gw=through) if through else "")
+        parts.append(_part("source", label, through))
     if result is not None and result.sum_check == "not_checked":
         parts.append(_part("note", words["not_checked"], "not_checked"))
     return parts

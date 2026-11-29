@@ -5,7 +5,8 @@ reading-line renderer read the same rows, so none of them can hold a list of its
 
 Row fields: ``id`` (what a spec names), ``group`` (additive = summed per gameweek; snapshot = today's value,
 season only; team = derived per club; zone = per club from the tactical shot store, season only, always per
-match), ``field`` (the source field), ``unit``, ``default_order``, ``floor``
+match); npxg = a player's FPL xG less the xG of his penalties in the tactical shot store, per gameweek),
+``field`` (the source field), ``unit``, ``default_order``, ``floor``
 (minutes floor rule, see :func:`minutes_floor`), ``name`` (ES/EN, mid-sentence form, used in compounds such
 as "goles − xG") and ``desc`` / ``asc`` (ES/EN full phrase for a plain ranking in that direction).
 

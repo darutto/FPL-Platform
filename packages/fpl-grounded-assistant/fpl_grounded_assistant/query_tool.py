@@ -116,7 +116,7 @@ def run_spec(spec: Any, bootstrap: dict[str, Any], lang: str, unused: tuple[str,
     wanted = needed_gameweeks(spec, bootstrap)
     cache = bootstrap.get(CACHE_KEY) or (default_cache() if wanted else None)
     batch = cache.load(wanted, bootstrap) if wanted else None
-    zones = _zone_data(bootstrap, lang) if cat.METRICS[spec.metric].group == "zone" else None
+    zones = _zone_data(bootstrap, lang) if cat.METRICS[spec.metric].group in ("zone", "npxg") else None
     return contract.build(spec, run_query(spec, bootstrap, batch, zones), bootstrap, lang, unused=unused)
 
 
@@ -131,7 +131,10 @@ def _zone_data(bootstrap: dict[str, Any], lang: str) -> ZoneData | None:
         return None
     stamp = zw._provenance_for(store, zonal._live_season(bootstrap), lang, zw.gw_events_of(bootstrap))
     ids = {zonal._team_to_store_name(team): int(team["id"]) for team in bootstrap.get("teams") or []}
-    return ZoneData(shots, stamp.get("data_through_gw"), str(stamp.get("label") or ""), ids)
+    events = zw.gw_events_of(bootstrap) or []
+    return ZoneData(shots, stamp.get("data_through_gw"), str(stamp.get("label") or ""), ids,
+                    gameweek_of=lambda day: zw._gw_of_date(day, events),
+                    element_of=lambda name: zonal.resolve_store_player(name, bootstrap))
 
 
 QUERY_SPEC = ToolSpec(name=QUERY_TOOL_NAME, description=QUERY_DESCRIPTION, parameters=QUERY_PARAMETERS,
