@@ -1,0 +1,5 @@
+node_modules/
+out/
+# Local only: real app captures (may show personal data) and licensed audio.
+public/clip-*/
+public/assets/sfx/
