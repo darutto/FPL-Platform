@@ -71,7 +71,7 @@ from fpl_grounded_assistant.find_players import (
 )
 
 # Re-use the element-summary fetch helper (circuit guard, bootstrap injection).
-from fpl_grounded_assistant.player_form import _fetch_element_summary
+from fpl_grounded_assistant.player_form import _fetch_element_summary, played_history
 
 
 # ---------------------------------------------------------------------------
@@ -437,7 +437,7 @@ def get_player_history(
     # ------------------------------------------------------------------
     # 4. Extract and slice history
     # ------------------------------------------------------------------
-    raw_history: list[dict[str, Any]] = elem_summary.get("history", []) or []
+    raw_history: list[dict[str, Any]] = played_history(elem_summary)
 
     # Take the last last_n_gws entries (most recent), then reverse to most-recent-first.
     tail = raw_history[-last_n_gws:] if raw_history else []

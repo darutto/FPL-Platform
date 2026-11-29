@@ -559,3 +559,17 @@ def test_team_xg_of_a_double_against_a_double_is_unavailable_not_estimated():
                 per[fixture] = min(per[fixture], 89)
     result = run({"metric": "team_expected_goals", "match_set": [pred("gw", 6)]}, bootstrap, batch)
     assert (result.state, result.reason, result.rows) == (DATA_UNAVAILABLE, "team_xg_unmeasured", ())
+
+
+def test_a_gameweek_in_progress_does_not_rank_a_club_still_to_play_as_zero():
+    bootstrap, batch = world()
+    home = batch.gameweeks[3].fixtures[0]
+    waiting = {home["team_h"], home["team_a"]}
+    home["team_h_score"] = home["team_a_score"] = None
+    for element_id, minutes in list(batch.gameweeks[3].fixture_minutes.items()):
+        if home["id"] in minutes:
+            del batch.gameweeks[3].fixture_minutes[element_id], batch.gameweeks[3].rows[element_id]
+    result = run({"metric": "total_points", "match_set": [pred("gw", 3)], "top_n": 20, "order": "asc"},
+                 bootstrap, batch)
+    codes = {t["short_name"] for t in bootstrap["teams"] if t["id"] in waiting}
+    assert result.rows and not codes & {r.club for r in result.rows}

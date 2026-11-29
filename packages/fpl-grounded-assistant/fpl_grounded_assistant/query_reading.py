@@ -39,7 +39,7 @@ MINUTES_CHOICES = (90, 180, 270, 450)
 
 WORDS: dict[str, dict[str, Any]] = {
     "es": {
-        "teams": "Equipos", "gw": "J", "and_gw": "J", "season": "Temporada", "today": "Hoy",
+        "teams": "Equipos", "gw": "J", "and_gw": "J", "season": "Toda la temporada", "today": "Hoy",
         "last": "Últimas {n}", "last_one": "Última", "since": "Desde {date}",
         "months": ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"),
         "provisional": "(provisional)",
@@ -70,7 +70,7 @@ WORDS: dict[str, dict[str, Any]] = {
         },
     },
     "en": {
-        "teams": "Teams", "gw": "GW", "and_gw": "", "season": "Season", "today": "Today",
+        "teams": "Teams", "gw": "GW", "and_gw": "", "season": "Whole season", "today": "Today",
         "last": "Last {n}", "last_one": "Last 1", "since": "Since {date}",
         "months": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
         "provisional": "(provisional)",
@@ -381,9 +381,11 @@ def _comparison_parts(spec: QuerySpec, lang: str, names: _Names, result: QueryRe
                                      same_as=first_with if p.pred == "player_absent" and len(pieces) == 0 else None))
             if index == 0 and p.pred == "player_played_60":
                 first_with = names.player(p.value)[0]
-        label = ", ".join(pieces) or WORDS[lang]["season"]
+        label = ", ".join(pieces)
         if comparison is not None:
-            label += f": {gameweeks_text(comparison.sides[index].gameweeks, lang)}"
+            held = gameweeks_text(comparison.sides[index].gameweeks, lang)
+            label = f"{label}: {held}" if label else held
+        label = label or WORDS[lang]["season"]
         if result is not None and result.provisional:
             label += f" {WORDS[lang]['provisional']}"
         parts.append(_part(kind, label, [p.to_dict() for p in preds]))
@@ -418,7 +420,8 @@ def _parts(spec: QuerySpec, lang: str, names: _Names, result: QueryResult | None
         if snapshot and window.pred == "season":
             label, with_range = words["today"], False
         if with_range and result is not None and result.gameweeks:
-            label += f" ({gameweeks_text(result.gameweeks, lang)})"
+            held = gameweeks_text(result.gameweeks, lang)  # the season goes by its gameweeks alone
+            label = held if window.pred == "season" else f"{label} ({held})"
         if result is not None and result.provisional:
             label += f" {words['provisional']}"
         choices = [] if snapshot or zonal else _window_choices(spec, lang)

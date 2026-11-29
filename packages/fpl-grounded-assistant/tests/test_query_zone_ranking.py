@@ -92,7 +92,7 @@ def test_the_question_gets_a_ranking_without_naming_a_club(server, monkeypatch, 
 def test_the_reading_line_names_the_area_the_attackers_frame_and_the_data(server, monkeypatch, store):
     block = served_query(server, monkeypatch, LEO, zone_call())["query"]
     text = block["reading"]["text"]
-    for part in ("Equipos", "Más ocasiones concedidas (xG por partido)", "Banda izquierda del atacante", "Temporada"):
+    for part in ("Equipos", "Más ocasiones concedidas (xG por partido)", "Banda izquierda del atacante", "J"):
         assert part in text
     assert "Sin penaltis." in block["notes"]
     stamp = zw._provenance_for(store, None, "es", zw.gw_events_of(served()[0]))

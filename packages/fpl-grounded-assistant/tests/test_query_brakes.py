@@ -357,3 +357,18 @@ def test_the_raw_text_survives_an_intent_hint_rewrite_on_ask(seen, monkeypatch):
         headers={"X-User-Id": "qb-ask"})
     assert response.status_code == 200
     assert seen == [(REWRITE, TYPED)]
+
+
+@pytest.mark.parametrize("raw,asked,kept", [
+    ("¿qué defensa concede más goles?", 1, 10),
+    ("who has scored the most?", 3, 10),
+    ("dame los 3 máximos goleadores", 3, 3),
+    ("the top five scorers", 5, 5),
+    ("solo el 1 con más goles", 1, 1),
+    ("goleadores de la J1", 1, 10),
+    ("", 3, 3),
+])
+def test_a_short_list_only_when_the_user_typed_the_number(raw, asked, kept):
+    from fpl_grounded_assistant.query_brakes import _stated_top_n
+    spec = parse_spec({"metric": "goals_scored", "top_n": asked})
+    assert _stated_top_n(spec, raw).top_n == kept
