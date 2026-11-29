@@ -51,7 +51,9 @@ def build_query_parameters() -> tuple[str, dict[str, Any]]:
         "[club eq 'Team T'], match_set [player_played_60 'Player A'], compare_to [player_absent 'Player A']. Example periods: 'goals in GW1-5 "
         "against GW6-10' = shape comparison, match_set [gw_range [1,5]], compare_to [gw_range [6,10]]. For "
         "player_played_60 and player_absent the quote is just the player's name. "
-        "Unsupported-kind ids: " + ", ".join(cat.UNSUPPORTED_KINDS) + "."
+        "Unsupported-kind ids: " + ", ".join(cat.UNSUPPORTED_KINDS) + ". "
+        "flank_or_shots is only for a PLAYER's flank, or shot data the catalogue lacks. What a team or defence "
+        "concedes from an area is never flank_or_shots: use the team_zone_ metrics with the zone filter."
     )
     preds = {"type": "object", "properties": {
         "pred": {"type": "string", "enum": list(cat.PREDICATES)},

@@ -128,6 +128,38 @@ def test_the_right_flank_ranks_the_other_way(server, monkeypatch, store):
     assert block["table"]["rows"][0][0] == clubs()[0]["name"]
 
 
+@pytest.mark.parametrize("quote", ["por la banda izquierda", ["banda", "izquierda"], "defensa concede por la izquierda"])
+def test_the_area_filed_as_flank_or_shots_too_does_not_stop_the_ranking(server, monkeypatch, store, quote):
+    call = zone_call(not_expressible=[{"kind": "flank_or_shots", "quote": quote}])
+    block = served_query(server, monkeypatch, LEO, call)["query"]
+    assert block["state"] == "complete" and block["table"]["rows"], block["message"]
+    assert any(p["kind"] == "unused" for p in block["reading"]["parts"])
+
+
+@pytest.mark.parametrize("quote", ["tiros por la banda izquierda", "de cabeza por la izquierda", ""])
+def test_a_report_about_shots_still_stops_it(server, monkeypatch, store, quote):
+    call = zone_call(not_expressible=[{"kind": "flank_or_shots", "quote": quote}])
+    block = served_query(server, monkeypatch, LEO, call)["query"]
+    assert (block["state"], block["reason"], block["table"]) == ("unsupported_constraint", "flank_or_shots", None)
+
+
+def test_any_other_kind_beside_a_zone_ranking_still_stops_it(server, monkeypatch, store):
+    call = zone_call(not_expressible=[{"kind": "opponent", "quote": "por la banda izquierda"}])
+    assert served_query(server, monkeypatch, LEO, call)["query"]["state"] == "unsupported_constraint"
+
+
+def test_a_players_flank_is_still_unsupported(server, monkeypatch, store):
+    call = {"metric": v("goals_scored", "goles"),
+            "not_expressible": [{"kind": "flank_or_shots", "quote": "por la banda izquierda"}]}
+    block = served_query(server, monkeypatch, "goles por la banda izquierda", call)["query"]
+    assert (block["state"], block["table"]) == ("unsupported_constraint", None)
+
+
+def test_the_description_says_what_flank_or_shots_is_for():
+    text = query_tool.QUERY_DESCRIPTION
+    assert "flank_or_shots is only for a PLAYER's flank" in text and "use the team_zone_ metrics" in text
+
+
 def test_a_window_is_refused_as_season_only(server, monkeypatch, store):
     call = zone_call(match_set=[{"pred": "last_n", "value": 3, "quote": "últimas 3"}])
     block = served_query(server, monkeypatch, LEO + " en las últimas 3", call)["query"]

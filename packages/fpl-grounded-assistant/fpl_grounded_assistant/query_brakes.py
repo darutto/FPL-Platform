@@ -416,6 +416,27 @@ DEFENCE_WORDS = frozenset(("defensa defensivo defensiva defensivamente defence d
                            "contra porteria porterias cero clean sheet sheets xgc").split())
 
 
+#: Words that only name an area of the pitch (accent-folded). Shots, headers or crosses are not in it: they ask for
+#: data the zone ranking does not hold.
+AREA_WORDS = frozenset(("banda bandas lado costado carril zona zonas izquierda derecha izquierdo derecho centro "
+                        "central area frontal borde atacante flank flanks side wing channel zone zones left right "
+                        "centre center box edge attacker attackers por desde down from through".split()))
+#: Words around an area in a question about which teams concede from it.
+_AREA_QUESTION_WORDS = frozenset(("que cual cuales equipo equipos defensas peor peores mas menos ocasion ocasiones "
+                                  "which what team teams defences defenses worst most fewest more fewer chance "
+                                  "chances concede concedes".split()))
+
+
+def _names_only_the_area(item: Mapping[str, Any]) -> bool:
+    """``flank_or_shots`` filed about the very area a zone ranking already applies."""
+    if item["kind"] != "flank_or_shots":
+        return False
+    quote = item.get("quote")
+    text = " ".join(map(str, quote)) if isinstance(quote, list) else str(quote or "")
+    said = {w.text for w in _words(text)}
+    return bool(said) and said <= AREA_WORDS | _AREA_QUESTION_WORDS | DEFENCE_WORDS | FILLER_WORDS
+
+
 def _restricts_nothing(item: Mapping[str, Any]) -> bool:
     """Whether a report can sit unused beside a comparison without changing which matches or players it covers.
     Only ``single_value``, and ``player_attribute`` or ``result`` whose quote holds no word that could be a filter
@@ -443,8 +464,11 @@ def apply_brakes(spec: QuerySpec, raw_text: str, bootstrap: Mapping[str, Any], t
     # A comparison the engine can run is not cancelled by a report that restricts nothing: the reading line says
     # it was left unused. A kind with any restricting item brakes, as do code's own findings.
     unused: tuple[str, ...] = ()
-    if spec.shape == "comparison" and not unsupported_reasons(spec):
-        held = {str(i["kind"]) for i in not_expressible if not _restricts_nothing(i)}
+    # A zone ranking has one such case of its own: the area it applies, reported as ``flank_or_shots``.
+    zonal = cat.METRICS[spec.metric].group == "zone"
+    if (spec.shape == "comparison" or zonal) and not unsupported_reasons(spec):
+        idle = _names_only_the_area if zonal else _restricts_nothing
+        held = {str(i["kind"]) for i in not_expressible if not idle(i)}
         unused = tuple(dict.fromkeys(str(i["kind"]) for i in not_expressible if str(i["kind"]) not in held))
     words = _words(raw_text)
 
