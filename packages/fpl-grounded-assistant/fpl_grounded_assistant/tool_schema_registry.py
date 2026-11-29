@@ -444,8 +444,9 @@ GET_DIFFERENTIAL_PICKS_SCHEMA = ToolSchema(
 GET_PLAYER_FORM_SCHEMA = ToolSchema(
     name="get_player_form",
     description=(
-        "Player GW history: minutes/goals/assists/bonus/points for last N GWs. "
-        "Use for recent-form or last-games queries."
+        "Player GW history: minutes/goals/assists/bonus/points for last N finished GWs. "
+        "Use for recent-form or last-games queries. It measures recent points only: describe what the run "
+        "shows, framed as the opportunity, never as a verdict to sell or drop the player."
     ),
     parameters={
         "type": "object",

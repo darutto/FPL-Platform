@@ -393,6 +393,24 @@ def _fetch_element_summary(
     return summary
 
 
+def played_history(summary: "dict[str, Any] | None") -> list[dict[str, Any]]:
+    """``history`` without the matches that have not finished.
+
+    FPL adds a row for the open gameweek's match before it is played, all zeros and with no score; during the
+    match the row holds partial figures. Neither is a game the player has played. A row is out when its score
+    is null, or when ``fixtures`` (the summary's pending matches) still lists its match as not finished. Rows
+    from sources without those keys (the owned store, test injections) are kept.
+    """
+    summary = summary or {}
+    pending = {f.get("id") for f in summary.get("fixtures") or []
+               if not (f.get("finished") or f.get("finished_provisional"))}
+    return [
+        row for row in summary.get("history") or []
+        if not (("team_h_score" in row and row["team_h_score"] is None)
+                or (row.get("fixture") is not None and row["fixture"] in pending))
+    ]
+
+
 def _position_label(element_type: int) -> str:
     _MAP = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
     return _MAP.get(element_type, "UNK")
@@ -534,7 +552,7 @@ def get_player_form(
             "query": str(query),
         }
 
-    raw_history: list[dict] = elem_summary.get("history", [])
+    raw_history: list[dict] = played_history(elem_summary)
 
     # Take the last n_games entries (most recent), then reverse to get
     # most-recent-first ordering.

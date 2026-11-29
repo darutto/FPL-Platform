@@ -67,8 +67,8 @@ AMENDMENT_4 = [
     ("goals_above_xg",
      {"metric": "goals_scored", "operator": "minus", "metric_minus": "expected_goals"},
      {"gameweeks": tuple(range(1, 13))},
-     "Goles − xG · Temporada (J1–J12) · Todas las posiciones",
-     "Goals − xG · Season (GW1–12) · All positions"),
+     "Goles − xG · J1–J12 · Todas las posiciones",
+     "Goals − xG · GW1–12 · All positions"),
     ("fewest_conceded_at_home",
      {"metric": "team_goals_conceded", "order": "asc", "match_set": [pred("last_n", 6), pred("venue", "home")]},
      {"gameweeks": tuple(range(7, 13))},
@@ -104,14 +104,14 @@ FAMILIES = [
     ("team_plus_asc",
      {"metric": "team_goals", "operator": "plus", "metric_plus": "team_clean_sheets", "order": "asc"},
      {"gameweeks": (1, 2)},
-     "Equipos · Goles + porterías a cero (menor primero) · Temporada (J1–J2)",
-     "Teams · Goals + clean sheets (lowest first) · Season (GW1–2)"),
+     "Equipos · Goles + porterías a cero (menor primero) · J1–J2",
+     "Teams · Goals + clean sheets (lowest first) · GW1–2"),
     ("trap_player_list_with_club",
      {"metric": "assists", "operator": "per_million", "match_set": [pred("player_absent", "Semenyo")],
       "filters": [flt("position", "not", "GKP")]},
      {"gameweeks": (1, 2), "players": SEMENYO_RUN["players"]},
-     "Asistencias por millón (precio actual) · Temporada (J1–J2) · Sin Semenyo (BOU, 0′) · Excepto porteros",
-     "Assists per £m (current price) · Season (GW1–2) · Without Semenyo (BOU, 0′) · Except goalkeepers"),
+     "Asistencias por millón (precio actual) · J1–J2 · Sin Semenyo (BOU, 0′) · Excepto porteros",
+     "Assists per £m (current price) · GW1–2 · Without Semenyo (BOU, 0′) · Except goalkeepers"),
 ]
 
 
@@ -314,7 +314,7 @@ def test_the_choices_are_the_amendments_and_change_one_thing():
                                    flt("price", "le", 7)]})
     block = render_reading(spec, "es")
     window = _part(block, "window")["alternatives"]
-    assert [c["label"] for c in window] == ["Últimas 3", "Últimas 10", "Temporada"]
+    assert [c["label"] for c in window] == ["Últimas 3", "Últimas 10", "Toda la temporada"]
     assert all(pred("player_absent", "Alfa") in c["spec"]["match_set"] for c in window)
     assert window[-1]["spec"]["match_set"] == [pred("player_absent", "Alfa")]
     assert all(c["spec"]["filters"] == spec.to_dict()["filters"] for c in window)

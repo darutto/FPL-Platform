@@ -75,6 +75,7 @@ from fpl_tool_runner.specs import ToolSpec
 
 from .get_my_squad import _FPL_TO_BACKEND_CHIP, _GW_MAX, _GW_MIN
 from .find_players import _position_label, _safe_int, _team_short
+from .player_form import played_history
 
 _LOG = logging.getLogger(__name__)
 
@@ -417,7 +418,7 @@ def _team_fixture_counts(gw: int) -> "dict[int, int] | None":
 def _fetch_histories(ids: list[int]) -> dict[int, list[dict[str, Any]]]:
     def one(eid: int) -> "tuple[int, list[dict[str, Any]] | None]":
         try:
-            return eid, list(get_element_summary(eid).get("history") or [])
+            return eid, played_history(get_element_summary(eid))
         except Exception:  # noqa: BLE001 -- historical stories simply drop for this player
             return eid, None
 

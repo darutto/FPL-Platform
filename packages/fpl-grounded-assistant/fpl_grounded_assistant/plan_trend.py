@@ -23,6 +23,8 @@ import math
 from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any
 
+from .player_form import played_history
+
 #: Element-summary calls per plan.
 MAX_FETCHES: int = 5
 #: One deadline for all the parallel fetches, seconds.
@@ -87,7 +89,7 @@ def assess_trend(summary: dict[str, Any] | None, *, hard_fixtures: int) -> dict[
     history = summary.get("history") if isinstance(summary, dict) else None
     if not isinstance(history, list):
         return result
-    rows = sorted((h for h in history if isinstance(h, dict)), key=lambda h: _num(h.get("round")))
+    rows = sorted((h for h in played_history(summary) if isinstance(h, dict)), key=lambda h: _num(h.get("round")))
     result["status"] = "insufficient"
     window = rows[-STARTS_WINDOW:]
     if window:
