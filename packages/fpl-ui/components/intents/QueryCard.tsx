@@ -10,6 +10,10 @@
  */
 import FootNote from '@/components/blocks/FootNote';
 import HeroStat from '@/components/blocks/HeroStat';
+import MatchBars from '@/components/blocks/MatchBars';
+import MetricTitle from '@/components/blocks/MetricTitle';
+import PairedBars from '@/components/blocks/PairedBars';
+import { barScale } from '@/components/blocks/tones';
 import type { QueryBlock, QueryComparison, QueryComparisonMetric } from '@/lib/types';
 import { ACCENT_HEX, CARD_ACCENT, CARD_BASE } from '@/lib/theme';
 import { FingerprintWaves } from './CardOrnaments';
@@ -99,66 +103,8 @@ export default function QueryCard({ data }: { data: QueryBlock }) {
   );
 }
 
-/** A figure as sent: one number, or "low–high" where two measures differ. `mid` only sizes bars and chips. */
-export function readFigure(text: string): { mid: number; range: boolean } | null {
-  const ends = text.split('–').map((end) => (end.trim() === '' ? NaN : Number(end)));
-  if (ends.length > 2 || ends.some((end) => !Number.isFinite(end))) return null;
-  return { mid: (ends[0] + ends[ends.length - 1]) / 2, range: ends.length === 2 };
-}
-
-const share = (text: string, top: number) => {
-  const figure = readFigure(text);
-  return figure == null || top <= 0 ? 0 : Math.max(0, Math.min(100, (100 * figure.mid) / top));
-};
-const highest = (texts: string[]) => Math.max(0, ...texts.map((text) => readFigure(text)?.mid ?? 0));
-
-// The two sets, told apart without judging either: no green or red.
-const SIDE_BAR = ['bg-bf-cyan', 'bg-bf-gray/60'] as const;
-
-/**
- * The difference at a glance: two bars per statistic on one scale. Only per-match figures are paired, since a
- * count over sets of different sizes would compare nothing.
- */
-function PairedBars({ data }: { data: QueryComparison }) {
-  const t = useT();
-  const metrics = data.metrics.filter((metric) => metric.headline === 'per_match');
-  if (metrics.length === 0) return null;
-  return (
-    <div data-testid="query-bars" className="space-y-3 rounded-lg border border-white/10 bg-white/[0.04] p-2.5">
-      {metrics.map((metric) => {
-        const top = highest(metric.sides.map((side) => side.value_text));
-        return (
-          <div key={metric.key} data-metric={metric.key} className="space-y-1.5">
-            <MetricTitle label={metric.label} unit={t('query.perMatch')} />
-            {metric.sides.map((side, i) => (
-              <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
-                <span className="truncate text-[11px] text-bf-gray">{data.sides[i].title}</span>
-                <span aria-hidden="true" className="h-2 overflow-hidden rounded bg-black/25">
-                  <span
-                    data-testid="query-bar"
-                    className={`block h-full rounded ${SIDE_BAR[i]}`}
-                    style={{ width: `${share(side.value_text, top)}%` }}
-                  />
-                </span>
-                <span className="text-right font-display text-[15px] leading-none tracking-tighter text-white">
-                  {side.value_text}
-                </span>
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function MetricTitle({ label, unit }: { label: string; unit: string }) {
-  return (
-    <h4 className="text-[11px] font-extrabold uppercase tracking-wide text-bf-cyan">
-      {label} <span className="text-bf-gray">· {unit.toLowerCase()}</span>
-    </h4>
-  );
-}
+// The two sets, told apart without judging either.
+const SIDE_TONE = ['cyan', 'gray'] as const;
 
 /**
  * The two sets of matches side by side, in the order asked: [match_set, compare_to]. Each column is
@@ -166,9 +112,27 @@ function MetricTitle({ label, unit }: { label: string; unit: string }) {
  * name and unit, GenericCard's hero number, the other figure, and a small bar per match under its gameweek.
  */
 function Comparison({ data }: { data: QueryComparison }) {
+  const t = useT();
   return (
     <div role="group" aria-label={data.metric_header} className="space-y-2.5">
-      <PairedBars data={data} />
+      <PairedBars
+        testId="query-bars"
+        barTestId="query-bar"
+        // Only per-match figures are paired: a count over sets of different sizes would compare nothing.
+        rows={data.metrics
+          .filter((metric) => metric.headline === 'per_match')
+          .map((metric) => ({
+            key: metric.key,
+            label: metric.label,
+            unit: t('query.perMatch'),
+            items: metric.sides.map((side, i) => ({
+              label: data.sides[i].title,
+              text: side.value_text,
+              size: side.size,
+              tone: SIDE_TONE[i],
+            })),
+          }))}
+      />
       <div className="grid grid-cols-2 gap-2.5">
         {data.sides.map((side, i) => (
           <section
@@ -201,8 +165,8 @@ function MetricBlock({ metric, side }: { metric: QueryComparisonMetric; side: nu
     ? [t('query.total'), figures.total_text]
     : [t('query.perMatch'), figures.per_match_text];
   // One scale for both columns, so a bar means the same on each side.
-  const top = highest(metric.sides.flatMap((s) => s.series.map((match) => match.value_text)));
-  const ranges = figures.series.filter((match) => readFigure(match.value_text)?.range);
+  const top = barScale(metric.sides.flatMap((s) => s.series.map((match) => match.size)));
+  const ranges = figures.series.filter((match) => match.short_text != null);
   return (
     <div data-testid="query-metric" data-metric={metric.key} className="space-y-1.5 border-t border-white/10 pt-2">
       <MetricTitle label={metric.label} unit={perMatch ? t('query.perMatch') : t('query.total')} />
@@ -212,29 +176,17 @@ function MetricBlock({ metric, side }: { metric: QueryComparisonMetric; side: nu
         toneClass="text-white"
         secondary={other != null ? { label: otherLabel, value: other } : null}
       />
-      <ul aria-label={metric.label} className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1">
-        {figures.series.map((match, i) => {
-          const figure = readFigure(match.value_text);
-          return (
-            <li
-              key={i}
-              title={figure?.range ? `${match.label}: ${match.value_text}` : undefined}
-              className="flex flex-col items-center gap-1"
-            >
-              <span className="whitespace-nowrap font-display text-[11px] leading-none tracking-tighter text-white">
-                {figure?.range ? `≈${figure.mid.toFixed(2)}` : match.value_text}
-              </span>
-              <span aria-hidden="true" className="flex h-6 w-full items-end justify-center border-b border-white/15">
-                <span
-                  className={`block w-3 rounded-t-sm ${SIDE_BAR[side]}`}
-                  style={{ height: `${share(match.value_text, top)}%` }}
-                />
-              </span>
-              <span className="text-[9px] font-bold uppercase leading-none text-bf-gray">{match.label}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <MatchBars
+        label={metric.label}
+        scaleMax={top}
+        tone={SIDE_TONE[side]}
+        points={figures.series.map((match) => ({
+          label: match.label,
+          text: match.value_text,
+          size: match.size,
+          shortText: match.short_text,
+        }))}
+      />
       {/* A tooltip does not exist on a phone, so each range is also written out. */}
       {ranges.length > 0 && (
         <p data-testid="query-ranges" className="text-[10px] leading-snug text-bf-gray/70">

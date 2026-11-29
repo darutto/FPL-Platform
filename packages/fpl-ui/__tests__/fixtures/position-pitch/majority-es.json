@@ -2,6 +2,7 @@
   "final_text": "Lectura.",
   "generic_card": {
     "accent": "turquoise",
+    "match_bars": null,
     "badge_tones": null,
     "columns": [
       {
