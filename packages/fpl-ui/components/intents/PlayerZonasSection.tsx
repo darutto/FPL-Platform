@@ -20,6 +20,7 @@
  * rival («Quién del BHA explota al HUL ›», Leo 2026-11-13) when a row is a
  * favourable matchup and the answer has a chat to send it to.
  */
+import type { ReactNode } from 'react';
 import type { PlayerSignal, PlayerZonalFixture, PlayerZonalOutlookMeta } from '@/lib/types';
 import { useChatAsk } from '@/lib/chat-ask';
 import { SignalPill } from './PlayerSignals';
@@ -40,6 +41,12 @@ interface Props {
   zoneLink?: PlayerSignal | null;
   /** Inside PlayerZonesView, which draws the divider above its switch. */
   embedded?: boolean;
+  /**
+   * The shots view's layers (PlayerZonesView). Present = one frame for both views: the pitch box always drawn at
+   * `frameHeight`, and the side column holding both contents in one cell (the hidden one invisible), so switching
+   * changes only what is on the pitch and beside it; header, verdict, rows and stamp stay where they are.
+   */
+  shotLayer?: { show: boolean; pitch: ReactNode; side: ReactNode; frameHeight: number };
 }
 
 /** Whether the section draws at all: data too old for matchup claims comes as the profile only (no rows, no verdict). */
@@ -47,7 +54,7 @@ export function hasZonasSection(zonal: PlayerZonalOutlookMeta): boolean {
   return zonal.zones.length > 0 && (zonal.fixtures.length > 0 || zonal.verdict_kind === 'profile');
 }
 
-export default function PlayerZonasSection({ zonal, zoneLink = null, embedded = false }: Props) {
+export default function PlayerZonasSection({ zonal, zoneLink = null, embedded = false, shotLayer }: Props) {
   const t = useT();
   const { locale } = useLocale();
   const ask = useChatAsk();
@@ -96,12 +103,35 @@ export default function PlayerZonasSection({ zonal, zoneLink = null, embedded = 
       )}
 
       <div className="flex flex-col gap-3 min-[481px]:flex-row min-[481px]:items-start">
-        {hasPitch && (
+        {(hasPitch || shotLayer) && (
           <div className="w-full min-[481px]:w-[220px] min-[481px]:flex-shrink-0" data-testid="player-zonas-pitch-wrap">
-            <PlayerZonesPitch zones={zonal.zones} fixtures={zonal.fixtures} />
+            {shotLayer?.show ? (
+              shotLayer.pitch
+            ) : (
+              <PlayerZonesPitch
+                zones={zonal.zones}
+                fixtures={zonal.fixtures}
+                viewHeight={shotLayer?.frameHeight}
+                allowEmpty={shotLayer != null}
+              />
+            )}
           </div>
         )}
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="grid min-w-0 flex-1" data-testid="player-zonas-side">
+        {shotLayer && (
+          <div
+            className={`col-start-1 row-start-1 space-y-1.5 ${shotLayer.show ? '' : 'invisible'}`}
+            aria-hidden={!shotLayer.show}
+            data-testid="player-zonas-side-shots"
+          >
+            {shotLayer.side}
+          </div>
+        )}
+        <div
+          className={`min-w-0 space-y-1.5 ${shotLayer ? `col-start-1 row-start-1 ${shotLayer.show ? 'invisible' : ''}` : ''}`}
+          aria-hidden={shotLayer?.show || undefined}
+          data-testid="player-zonas-side-zones"
+        >
           <div className="flex flex-wrap gap-1.5" data-testid="player-zonas-chips">
             {zonal.zones.map((z) => (
               <span
@@ -117,6 +147,7 @@ export default function PlayerZonasSection({ zonal, zoneLink = null, embedded = 
               {t('pz.legend')}
             </p>
           )}
+        </div>
         </div>
       </div>
 

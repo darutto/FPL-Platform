@@ -255,14 +255,55 @@ describe('team shot-map card', () => {
 describe('player zonal card: the shots view', () => {
   const res = favourable as unknown as AskResponse;
 
-  test('starts on the zones and switches to one dot per shot', () => {
+  test('starts on the zones and switches the pitch layer to one dot per shot', () => {
     render(<IntentRenderer response={res} />);
-    expect(screen.getByTestId('player-zonas')).toBeInTheDocument();
-    expect(screen.queryByTestId('shot-map')).toBeNull();
+    expect(screen.getByTestId('player-zones-pitch')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('shot-dot')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
-    expect(screen.queryByTestId('player-zonas')).toBeNull();
+    expect(screen.queryByTestId('player-zones-pitch')).toBeNull();
     expect(screen.getAllByTestId('shot-dot')).toHaveLength(res.player_zonal!.shots!.length);
     expect(screen.getByTestId('zonal-provenance')).toBeInTheDocument();
+  });
+
+  /** The pitch box, its drawing's frame, and everything around it, as the DOM fixes them (jsdom has no layout). */
+  const frame = () => {
+    const wrap = screen.getByTestId('player-zonas-pitch-wrap');
+    const svg = wrap.querySelector('svg')!;
+    const section = screen.getByTestId('player-zonas');
+    return {
+      wrapClass: wrap.className,
+      wrapIndex: Array.from(wrap.parentElement!.children).indexOf(wrap),
+      viewBox: svg.getAttribute('viewBox'),
+      svgClass: svg.getAttribute('class'),
+      // what sits above and below the pitch row: same blocks, same order
+      blocks: Array.from(section.children).map((el) => el.getAttribute('data-testid') ?? el.tagName),
+      sideCells: Array.from(screen.getByTestId('player-zonas-side').children).map((el) => el.getAttribute('data-testid')),
+    };
+  };
+
+  test('both views draw in the same pitch box and the same frame; only the layer and the visible side change', () => {
+    render(<IntentRenderer response={res} />);
+    const zones = frame();
+    expect(zones.viewBox).toBe('0 0 360 346');
+    const zoneRows = screen.getAllByTestId('player-zonas-row').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
+    expect(frame()).toEqual(zones);
+    // the rows under the pitch stay where they were
+    expect(screen.getAllByTestId('player-zonas-row')).toHaveLength(zoneRows);
+    // the side column keeps both contents in one cell; only which one shows changes
+    expect(screen.getByTestId('player-zonas-side-zones')).toHaveClass('invisible');
+    expect(screen.getByTestId('player-zonas-side-shots')).not.toHaveClass('invisible');
+    fireEvent.click(screen.getByRole('button', { name: 'Zonas' }));
+    expect(frame()).toEqual(zones);
+    expect(screen.getByTestId('player-zonas-side-shots')).toHaveClass('invisible');
+    expect(screen.getByTestId('player-zonas-side-zones')).not.toHaveClass('invisible');
+  });
+
+  test('the switches are the same elements in both views, so the reserved side does not resize', () => {
+    render(<IntentRenderer response={res} />);
+    const before = screen.getAllByTestId('shot-type').map((b) => b.outerHTML);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
+    expect(screen.getAllByTestId('shot-type').map((b) => b.outerHTML)).toEqual(before);
   });
 
   test('his dots carry the same hover words and type switches', () => {
@@ -291,7 +332,8 @@ describe('player zonal card: the shots view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
     rerender(copy(true));
     const shared = within(screen.getByTestId('copy'));
-    expect(shared.getByTestId('player-zonal-shots')).toBeInTheDocument();
+    expect(shared.getByTestId('player-zones-view')).toHaveAttribute('data-view', 'shots');
+    expect(shared.getAllByTestId('shot-dot')).toHaveLength(res.player_zonal!.shots!.length);
     expect(shared.queryByRole('button', { name: 'Tiros' })).toBeNull();
   });
 
@@ -302,10 +344,10 @@ describe('player zonal card: the shots view', () => {
       shots: res.player_zonal!.shots,
     };
     render(<PlayerCard data={snapshot} />);
-    expect(screen.getByTestId('player-zonas')).toBeInTheDocument();
+    const zones = frame();
     fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
-    expect(screen.queryByTestId('player-zonas')).toBeNull();
     expect(screen.getAllByTestId('shot-dot')).toHaveLength(res.player_zonal!.shots!.length);
+    expect(frame()).toEqual(zones);
   });
 
   test('the player card without shots keeps its Zonas section as it was', () => {
