@@ -3,12 +3,14 @@
     team_shot_map(team_id, bootstrap, locale) -> the team card, or None when the store has nothing for the club
     player_shots(store_player)                -> the dots of one store profile
 
-A dot is ``{x, y, xg, outcome}`` in the STORE frame (x grows toward the goal; y grows toward the attacker's
-LEFT, see ``zonal_weakness``). The UI draws it; nothing here flips an axis.
+A dot is ``{x, y, xg, outcome, player, minute, opponent_short}`` in the STORE frame (x grows toward the goal;
+y grows toward the attacker's LEFT, see ``zonal_weakness``). The UI draws it; nothing here flips an axis.
+``outcome`` is one of goal / on_target / off_target (woodwork included) / blocked.
 
-Licensed data: dots carry no name, minute or match, so the payload is a picture's coordinates and not a shot
-table. Penalties are shots and are included (and counted). Own goals are not the club's shots and are left out.
-A row with a missing coordinate or xG fails the whole map: totals are never partial.
+Licensed data (StrikerAPI terms checked 2026-11-29): the browser may receive the fields a dot's hover shows
+(player, minute, opponent, xG, outcome), so a dot carries them. The payload stays one card's shots: there is no
+season-wide shot route and no export. Penalties are shots and are included (and counted). Own goals are not the
+club's shots and are left out. A row with a missing coordinate or xG fails the whole map: totals are never partial.
 """
 from __future__ import annotations
 
@@ -32,8 +34,11 @@ STORE_KEY = "_shot_store"
 
 OUTCOME_GOAL = "goal"
 OUTCOME_ON_TARGET = "on_target"
-OUTCOME_OTHER = "other"
-_OUTCOMES = {"Goal": OUTCOME_GOAL, "Saved Shot": OUTCOME_ON_TARGET}
+OUTCOME_OFF_TARGET = "off_target"
+OUTCOME_BLOCKED = "blocked"
+#: The store's result vocabulary (fpl_tactical RESULT_MAP). Hitting the woodwork is off target.
+_OUTCOMES = {"Goal": OUTCOME_GOAL, "Saved Shot": OUTCOME_ON_TARGET, "Missed Shot": OUTCOME_OFF_TARGET,
+             "Shot On Post": OUTCOME_OFF_TARGET, "Blocked Shot": OUTCOME_BLOCKED}
 _OWN_GOAL = "OwnGoal"
 
 # The whole input only: a shot-map phrase around a club, with the season / xG tail the suggested question has.
@@ -58,14 +63,26 @@ def shot_map_club(text: str, bootstrap: Mapping[str, Any]) -> dict[str, Any] | N
     return None
 
 
+def _minute(value: Any) -> int | None:
+    try:
+        minute = float(value)
+    except (TypeError, ValueError):
+        return None
+    return int(minute) if math.isfinite(minute) else None
+
+
 def _dots(shots: pd.DataFrame) -> list[dict[str, Any]]:
     out = []
     for row in shots.itertuples(index=False):
         x, y, xg = float(row.x), float(row.y), float(row.xg)
         if not all(math.isfinite(v) for v in (x, y, xg)):
             raise ValueError("shot row without coordinates or xG")
-        out.append({"x": round(x, 3), "y": round(y, 3), "xg": round(xg, 2),
-                    "outcome": _OUTCOMES.get(row.result, OUTCOME_OTHER)})
+        outcome = _OUTCOMES.get(row.result)
+        if outcome is None:
+            raise ValueError(f"shot result outside the store vocabulary: {row.result!r}")
+        out.append({"x": round(x, 3), "y": round(y, 3), "xg": round(xg, 2), "outcome": outcome,
+                    "player": str(row.player), "minute": _minute(getattr(row, "minute", None)),
+                    "opponent_short": _short(str(row.conceding_team))})
     return out
 
 

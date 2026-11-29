@@ -1,27 +1,45 @@
+'use client';
+
 /**
- * ShotMap — one dot per shot on the half pitch: area follows xG, colour says goal / on target / other.
+ * ShotMap — one dot per shot on the half pitch: area follows xG, colour says the shot's type.
  *
  * Shared card block: props are data, no question logic. A block draws the strings it is given; sizes arrive as
  * numbers and only set geometry. It never reads a figure out of a string, picks wording or looks at which
- * question was asked. Dots only: it never writes a shot's figures out.
+ * question was asked. A shot's words (`tip`) show only while its dot is hovered, focused or tapped.
+ *
+ * Types: goal (green), on target (gold), off target and blocked (neutral; blocked is a dashed ring). The legend
+ * doubles as the switches that hide or show each type; the card owns that choice (`hidden` / `onToggle`).
+ * Hiding a type only stops drawing its dots: no figure on the card depends on it. Without `onToggle` (the share
+ * image) the legend is plain and lists only the types drawn.
  *
  * `frame="attack"`: the shooter faces the goal at the top and the shooter's left is the viewer's left, the
  * frame of every zone view. Coordinates are the shot store's: x grows toward the goal, y toward the
  * shooter's LEFT (so a high y is drawn on the left).
  */
+import { useState, type MouseEvent, type PointerEvent } from 'react';
 import { ACCENT_HEX } from '@/lib/theme';
+import type { ShotOutcome } from '@/lib/types';
 import { PitchLines } from '@/components/intents/PitchGeometry';
 
-export type ShotOutcome = 'goal' | 'on_target' | 'other';
+export type { ShotOutcome };
 
 export interface Shot {
   x: number;
   y: number;
   xg: number;
   outcome: ShotOutcome;
-  minute?: number;
-  /** The dot's tooltip, as given. */
-  label?: string;
+  /** What the dot's hover / tap shows, line by line, as given (the first line is set in bold). */
+  tip?: string[];
+}
+
+export interface ShotLegend {
+  goal: string;
+  onTarget: string;
+  offTarget: string;
+  blocked: string;
+  size: string;
+  /** Names the group of type switches. */
+  types: string;
 }
 
 interface Props {
@@ -29,9 +47,13 @@ interface Props {
   frame: 'attack';
   /** Names the drawing for screen readers. */
   label: string;
-  legend: { goal: string; onTarget: string; other: string; size: string };
+  legend: ShotLegend;
   /** Indices of the shots to keep bright; the rest fade. */
   highlight?: number[];
+  /** Types not drawn. */
+  hidden?: readonly ShotOutcome[];
+  /** Present = the legend entries are switches. */
+  onToggle?: (outcome: ShotOutcome) => void;
 }
 
 const VIEW_W = 360;
@@ -62,50 +84,134 @@ export function shotRadius(xg: number): number {
   return Math.max(3, 13 * Math.sqrt(Math.min(Math.max(xg, 0), 1)));
 }
 
-const STYLE: Record<ShotOutcome, { fill: string; fillOpacity: number; stroke: string }> = {
-  goal: { fill: ACCENT_HEX.gold, fillOpacity: 0.95, stroke: ACCENT_HEX.gold },
-  on_target: { fill: ACCENT_HEX.turquoise, fillOpacity: 0.5, stroke: ACCENT_HEX.turquoise },
-  other: { fill: ACCENT_HEX.gray, fillOpacity: 0.12, stroke: ACCENT_HEX.gray },
-};
-/** Drawing order: goals on top. */
-const ORDER: ShotOutcome[] = ['other', 'on_target', 'goal'];
+type DotStyle = { fill: string; fillOpacity: number; stroke: string; strokeDasharray?: string };
 
-export default function ShotMap({ shots, label, legend, highlight }: Props) {
+export const SHOT_STYLE: Record<ShotOutcome, DotStyle> = {
+  goal: { fill: ACCENT_HEX.turquoise, fillOpacity: 0.9, stroke: ACCENT_HEX.turquoise },
+  on_target: { fill: ACCENT_HEX.gold, fillOpacity: 0.7, stroke: ACCENT_HEX.gold },
+  off_target: { fill: ACCENT_HEX.gray, fillOpacity: 0.15, stroke: ACCENT_HEX.gray },
+  blocked: { fill: ACCENT_HEX.gray, fillOpacity: 0.05, stroke: ACCENT_HEX.gray, strokeDasharray: '2 2' },
+};
+/** Legend order; drawing order is its reverse, so goals sit on top. */
+const TYPES: ShotOutcome[] = ['goal', 'on_target', 'off_target', 'blocked'];
+const DRAW_ORDER = [...TYPES].reverse();
+
+function Swatch({ outcome }: { outcome: ShotOutcome }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 10 10" className="h-2.5 w-2.5">
+      <circle cx="5" cy="5" r="4" {...SHOT_STYLE[outcome]} strokeWidth={1.2} />
+    </svg>
+  );
+}
+
+export default function ShotMap({ shots, label, legend, highlight, hidden = [], onToggle }: Props) {
+  const [active, setActive] = useState<number | null>(null);
+  const names: Record<ShotOutcome, string> = {
+    goal: legend.goal, on_target: legend.onTarget, off_target: legend.offTarget, blocked: legend.blocked,
+  };
+  const present = TYPES.filter((type) => shots.some((shot) => shot.outcome === type));
+  const listed = onToggle ? present : present.filter((type) => !hidden.includes(type));
   const drawn = shots
     .map((shot, index) => ({ shot, index }))
-    .sort((a, b) => ORDER.indexOf(a.shot.outcome) - ORDER.indexOf(b.shot.outcome));
-  const names: Record<ShotOutcome, string> = { goal: legend.goal, on_target: legend.onTarget, other: legend.other };
+    .filter(({ shot }) => !hidden.includes(shot.outcome))
+    .sort((a, b) => DRAW_ORDER.indexOf(a.shot.outcome) - DRAW_ORDER.indexOf(b.shot.outcome));
+  const shown = drawn.find(({ index }) => index === active);
+  const tip = shown?.shot.tip;
+
+  const tipStyle = (() => {
+    if (!shown) return undefined;
+    const { cx, cy } = shotPoint(shown.shot.x, shown.shot.y);
+    const r = shotRadius(shown.shot.xg) + 4;
+    const below = cy < 70;
+    return {
+      left: `${Math.min(Math.max((cx / VIEW_W) * 100, 18), 82)}%`,
+      top: `${(cy / VIEW_H) * 100}%`,
+      transform: below ? `translate(-50%, ${r}px)` : `translate(-50%, calc(-100% - ${r}px))`,
+    };
+  })();
+
   return (
     <figure className="space-y-1.5" data-testid="shot-map">
-      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block h-auto w-full" role="img" aria-label={label}>
-        {/* the edge-of-box band, as on the player zones pitch */}
-        <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="1.5" strokeDasharray="4 5" />
-        <PitchLines />
-        {drawn.map(({ shot, index }) => (
-          <circle
-            key={index}
-            data-testid="shot-dot"
-            data-outcome={shot.outcome}
-            {...shotPoint(shot.x, shot.y)}
-            r={shotRadius(shot.xg)}
-            {...STYLE[shot.outcome]}
-            strokeWidth={1.2}
-            opacity={highlight == null || highlight.includes(index) ? 1 : 0.2}
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+          className="block h-auto w-full"
+          role="img"
+          aria-label={label}
+          onClick={() => setActive(null)}
+        >
+          {/* the edge-of-box band, as on the player zones pitch */}
+          <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="1.5" strokeDasharray="4 5" />
+          <PitchLines />
+          {drawn.map(({ shot, index }) => (
+            <circle
+              key={index}
+              data-testid="shot-dot"
+              data-outcome={shot.outcome}
+              {...shotPoint(shot.x, shot.y)}
+              r={shotRadius(shot.xg)}
+              {...SHOT_STYLE[shot.outcome]}
+              strokeWidth={index === active ? 2.2 : 1.2}
+              opacity={highlight == null || highlight.includes(index) ? 1 : 0.2}
+              className={shot.tip ? 'cursor-pointer outline-none' : undefined}
+              {...(shot.tip && {
+                tabIndex: 0,
+                onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') setActive(index); },
+                onPointerLeave: (e: PointerEvent) => { if (e.pointerType === 'mouse') setActive(null); },
+                onFocus: () => setActive(index),
+                onBlur: () => setActive((current) => (current === index ? null : current)),
+                onClick: (e: MouseEvent) => {
+                  e.stopPropagation();
+                  setActive((current) => (current === index ? null : index));
+                },
+              })}
+            />
+          ))}
+        </svg>
+        {tip && tipStyle && (
+          <div
+            data-testid="shot-tip"
+            role="status"
+            style={tipStyle}
+            className="pointer-events-none absolute z-20 whitespace-nowrap rounded-md border border-white/15 bg-black/85 px-2 py-1 text-[11px] leading-snug text-bf-text shadow-lg"
           >
-            {shot.label != null && <title>{shot.label}</title>}
-          </circle>
-        ))}
-      </svg>
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-bf-gray">
-        {[...ORDER].reverse().map((outcome) => (
-          <span key={outcome} className="inline-flex items-center gap-1">
-            <svg aria-hidden="true" viewBox="0 0 10 10" className="h-2.5 w-2.5">
-              <circle cx="5" cy="5" r="4" {...STYLE[outcome]} strokeWidth={1.2} />
-            </svg>
-            {names[outcome]}
+            {tip.map((line, i) => (
+              <span key={i} className={`block ${i === 0 ? 'font-extrabold text-white' : ''}`}>{line}</span>
+            ))}
+          </div>
+        )}
+      </div>
+      <figcaption className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-bf-gray">
+        {onToggle ? (
+          <span role="group" aria-label={legend.types} className="contents">
+            {listed.map((type) => {
+              const on = !hidden.includes(type);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={on}
+                  data-testid="shot-type"
+                  onClick={() => onToggle(type)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition-colors ${
+                    on ? 'border-white/15 text-bf-text' : 'border-white/5 text-bf-gray/60 line-through'
+                  }`}
+                >
+                  <Swatch outcome={type} />
+                  {names[type]}
+                </button>
+              );
+            })}
           </span>
-        ))}
-        <span>{legend.size}</span>
+        ) : (
+          listed.map((type) => (
+            <span key={type} className="inline-flex items-center gap-1 px-1">
+              <Swatch outcome={type} />
+              {names[type]}
+            </span>
+          ))
+        )}
+        <span className="ml-1">{legend.size}</span>
       </figcaption>
     </figure>
   );

@@ -45,31 +45,52 @@
     "x": 0.9,
     "y": 0.25,
     "xg": 0.3,
-    "outcome": "goal"
+    "outcome": "goal",
+    "player": "Right Sider",
+    "minute": 23,
+    "opponent_short": "Birch City"
    },
    {
     "x": 0.88,
     "y": 0.75,
     "xg": 0.12,
-    "outcome": "on_target"
+    "outcome": "on_target",
+    "player": "Left Sider",
+    "minute": 10,
+    "opponent_short": "Birch City"
    },
    {
     "x": 0.885,
     "y": 0.5,
     "xg": 0.76,
-    "outcome": "goal"
+    "outcome": "goal",
+    "player": "Taker",
+    "minute": 10,
+    "opponent_short": "Birch City"
    },
    {
     "x": 0.72,
     "y": 0.55,
     "xg": 0.04,
-    "outcome": "other"
+    "outcome": "off_target",
+    "player": "Taker",
+    "minute": 10,
+    "opponent_short": "Birch City"
+   },
+   {
+    "x": 0.78,
+    "y": 0.6,
+    "xg": 0.03,
+    "outcome": "blocked",
+    "player": "Left Sider",
+    "minute": 10,
+    "opponent_short": "Birch City"
    }
   ],
   "totals": {
-   "shots": 4,
+   "shots": 5,
    "goals": 2,
-   "xg": 1.22,
+   "xg": 1.25,
    "penalties": 1
   },
   "matches": [
@@ -77,9 +98,9 @@
     "gameweek": 3,
     "opponent_short": "Birch City",
     "is_home": true,
-    "shots": 4,
+    "shots": 5,
     "goals": 2,
-    "xg": 1.22
+    "xg": 1.25
    },
    {
     "gameweek": 4,

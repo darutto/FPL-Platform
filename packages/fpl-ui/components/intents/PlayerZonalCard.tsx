@@ -16,9 +16,9 @@ import ShotMap from '@/components/blocks/ShotMap';
 import FootNote from '@/components/blocks/FootNote';
 import ProvenanceStamp from '@/components/blocks/ProvenanceStamp';
 import PillSwitcher from '@/components/chat/PillSwitcher';
-import { useZonalView, type ZonalView } from '@/lib/card-view';
+import { useHiddenShotTypes, useZonalView, type ZonalView } from '@/lib/card-view';
 import { useSharedImage } from '@/lib/chat-ask';
-import { useShotLegend } from '@/lib/shot-legend';
+import { useShotLegend, useShots } from '@/lib/shot-legend';
 import { useT } from '@/lib/i18n/LocaleProvider';
 
 interface Props {
@@ -29,6 +29,8 @@ export default function PlayerZonalCard({ data }: Props) {
   const { web_name, team_short, position, zonal, signals, shots = [] } = data;
   const t = useT();
   const legend = useShotLegend();
+  const dots = useShots(shots);
+  const [hidden, toggle] = useHiddenShotTypes();
   const [chosen, setView] = useZonalView();
   const sharedImage = useSharedImage();
   const view: ZonalView = shots.length > 0 ? chosen : 'zones';
@@ -59,7 +61,14 @@ export default function PlayerZonalCard({ data }: Props) {
           <PlayerZonasSection zonal={zonal} zoneLink={signals?.find((s) => s.kind === 'zone') ?? null} />
         ) : (
           <div className="space-y-2 border-t border-white/10 pt-2.5" data-testid="player-zonal-shots">
-            <ShotMap shots={shots} frame="attack" label={t('sm.playerAria', { n: shots.length })} legend={legend} />
+            <ShotMap
+              shots={dots}
+              frame="attack"
+              label={t('sm.playerAria', { n: shots.length })}
+              legend={legend}
+              hidden={hidden}
+              onToggle={sharedImage ? undefined : toggle}
+            />
             <FootNote lines={[t('sm.playerNote')]} />
             {zonal.data_provenance && (
               <div className="[&>p]:mb-0">

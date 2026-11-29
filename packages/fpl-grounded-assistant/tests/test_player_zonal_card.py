@@ -302,11 +302,12 @@ def test_the_prompt_says_what_the_card_already_shows():
     assert "get_player_zonal_outlook:" in rule
 
 
-def test_the_card_carries_that_players_shots_as_bare_dots_the_model_never_reads():
+def test_the_card_carries_that_players_shots_as_dots_the_model_never_reads():
     raw = run_tool(TOOL, {"player": "Palmer"}, _bootstrap())
     rows = base.store_df()
     mine = rows[rows["player"] == raw["player"]]
     shots = raw["card"]["shots"]
     assert len(shots) == len(mine) > 0
-    assert all(set(d) == {"x", "y", "xg", "outcome"} for d in shots)
+    assert all(set(d) == {"x", "y", "xg", "outcome", "player", "minute", "opponent_short"} for d in shots)
+    assert {d["player"] for d in shots} == {raw["player"]}
     assert "card" in orch_mod._MODEL_HIDDEN_FIELDS[TOOL]

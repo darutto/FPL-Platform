@@ -1222,12 +1222,18 @@ export interface PlayerZonalCardMeta {
   shots?: ShotDot[];
 }
 
-/** One shot as a dot, in the shot store's frame. Source: shot_map.py. */
+export type ShotOutcome = 'goal' | 'on_target' | 'off_target' | 'blocked';
+
+/** One shot as a dot, in the shot store's frame, with what its hover shows. Source: shot_map.py. */
 export interface ShotDot {
   x: number;
   y: number;
   xg: number;
-  outcome: 'goal' | 'on_target' | 'other';
+  outcome: ShotOutcome;
+  player: string;
+  /** null when the store has no minute for it. */
+  minute: number | null;
+  opponent_short: string;
 }
 
 export interface ShotTotals {

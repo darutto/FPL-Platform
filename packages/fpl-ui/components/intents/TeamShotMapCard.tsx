@@ -2,7 +2,8 @@
  * TeamShotMapCard — one club's shots in the stored data (shot_map.py). Rendered for intent 'team_shot_map'.
  *
  * Look: nothing here is its own style. Shell and header follow TeamCard; the figures, the strip and the footer
- * are the shared blocks. The shots appear only as dots.
+ * are the shared blocks. The shots appear only as dots; a dot's words show on hover / tap. The type switches
+ * only hide dots: the figures above and the strips below never change.
  */
 import ShotMap from '@/components/blocks/ShotMap';
 import StatGrid from '@/components/blocks/StatGrid';
@@ -14,7 +15,9 @@ import { barScale } from '@/components/blocks/tones';
 import type { TeamShotMapBody } from '@/lib/types';
 import { ACCENT_HEX, CARD_ACCENT, CARD_BASE } from '@/lib/theme';
 import { useT } from '@/lib/i18n/LocaleProvider';
-import { useShotLegend } from '@/lib/shot-legend';
+import { useShotLegend, useShots } from '@/lib/shot-legend';
+import { useHiddenShotTypes } from '@/lib/card-view';
+import { useSharedImage } from '@/lib/chat-ask';
 import { FingerprintWaves } from './CardOrnaments';
 
 const ACCENT = 'turquoise' as const;
@@ -23,6 +26,9 @@ export default function TeamShotMapCard({ data }: { data: TeamShotMapBody }) {
   const t = useT();
   const legend = useShotLegend();
   const { team, shots, totals, matches, data_provenance: provenance } = data;
+  const dots = useShots(shots);
+  const [hidden, toggle] = useHiddenShotTypes();
+  const sharedImage = useSharedImage();
   const xg = totals.xg.toFixed(2);
   // One scale for both strips, so a match's goals and xG compare by height.
   const scaleMax = barScale(matches.flatMap((m) => [m.goals, m.xg]));
@@ -50,10 +56,12 @@ export default function TeamShotMapCard({ data }: { data: TeamShotMapBody }) {
         />
 
         <ShotMap
-          shots={shots}
+          shots={dots}
           frame="attack"
           label={t('sm.aria', { shots: totals.shots, goals: totals.goals, xg })}
           legend={legend}
+          hidden={hidden}
+          onToggle={sharedImage ? undefined : toggle}
         />
 
         {matches.length > 0 && (
