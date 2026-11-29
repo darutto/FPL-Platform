@@ -59,7 +59,8 @@ import {
 } from '@/lib/defensive-zones';
 import { PitchLines, ZONE_X, ZONE_WIDTH, ZONE_CENTER_X } from './PitchGeometry';
 import { useLocale, useT } from '@/lib/i18n/LocaleProvider';
-import { translate } from '@/lib/i18n/dictionary';
+import { translate, type DictKey } from '@/lib/i18n/dictionary';
+import { es } from '@/lib/i18n/es';
 import type { Locale } from '@/lib/i18n/locale';
 
 /** Frontal band under the box, in SVG units (same geometry as PlayerZonesPitch). */
@@ -283,6 +284,14 @@ export default function DefensiveZonesCard({ data }: Props) {
                 <span className="text-center">{t('z.col.zone')}</span>
                 <span className="text-right">{t('z.col.fit')}</span>
               </div>
+              {data.fit_legend && (
+                <div
+                  data-testid="zonal-fit-legend"
+                  className="border-b border-white/[0.06] px-3 py-1.5 text-[10px] leading-snug text-bf-gray/60"
+                >
+                  {data.fit_legend}
+                </div>
+              )}
               {fixtureGroups ? (
                 fixtureGroups.map((group) => (
                   <div key={`${group.gameweek}-${group.teamShort}`}>
@@ -397,6 +406,13 @@ function ZoneLabels({ zones, caption }: { zones: DefensiveZoneCell[]; caption: s
   );
 }
 
+/** 'juega de extremo' beside the FPL position, in the player card's own words; '' without a played role. */
+function playedPosition(played: ZonalExploiter['played_position'], t: ReturnType<typeof useT>): string {
+  if (!played) return '';
+  const key = played.role ? `concl.position.role.${played.role}` : `concl.position.line.${played.line}`;
+  return key in es ? t(key as DictKey).toLowerCase() : '';
+}
+
 function ExploiterRow({
   exploiter,
   striped,
@@ -410,13 +426,18 @@ function ExploiterRow({
   const level = levelForZone(exploiter.zone, data.zones, data.frontal_zones ?? []);
   const numberClass = LEVEL_TEXT_CLASS[level];
   const opacity = rankOpacity(exploiter.rank);
-  const sub = exploiterSub(exploiter.team_short, exploiter.position, exploiter.club_note, locale);
+  const t = useT();
+  const played = playedPosition(exploiter.played_position, t);
+  const base = exploiterSub(exploiter.team_short, exploiter.position, exploiter.club_note, locale);
+  const sub = [base, played].filter(Boolean).join(' · ');
+  const thin = exploiter.sample === 'thin';
 
   return (
     <div
+      data-testid="zonal-exploiter"
       className={`grid grid-cols-[1.4rem_1fr_auto_auto] items-center gap-3 px-3 py-2 ${
         striped ? 'bg-white/[0.035]' : ''
-      }`}
+      }${thin ? ' opacity-60' : ''}`}
     >
       <span
         className={`text-[15px] font-black leading-none tracking-[-0.5px] ${numberClass}`}

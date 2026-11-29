@@ -122,9 +122,9 @@ describe('the zones card', () => {
     expect(strings).toContain('GW6 · AVL host Tottenham');
     expect(strings.some((s) => /marginal reading/.test(s))).toBe(true);
     expect(strings.some((s) => /^0\.140 xG conceded\/match$/.test(s))).toBe(true);
-    expect(strings.some((s) => /^90% of his xG here · 8 shots · open play$/.test(s))).toBe(true);
-    expect(strings.some((s) => /^53% of his xG here · 1 shot · set piece$/.test(s))).toBe(true);
-    expect(strings.some((s) => /^40% of his xG here · 3 shots · open play \+ set piece$/.test(s))).toBe(true);
+    expect(strings.some((s) => /^90% of his xG here · 8 shots in this zone · open play$/.test(s))).toBe(true);
+    expect(strings.some((s) => /^53% of his xG here · 1 shot in this zone · set piece$/.test(s))).toBe(true);
+    expect(strings.some((s) => /^40% of his xG here · 3 shots in this zone · open play \+ set piece$/.test(s))).toBe(true);
     // positions and zone pills in English
     expect(strings).toContain('BRE (antes en BUR) · MID');
     expect(strings).toContain('AVL · GKP');

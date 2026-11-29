@@ -236,6 +236,8 @@ def _enrich_exploiters(
     keep the store name as ``web_name``, ``position: ""`` and the store
     club; a player is never dropped and a club is never invented.
     """
+    from .player_signals import position_fact  # noqa: PLC0415
+
     locale = bootstrap_locale(bootstrap)
     short_by_id = _team_short_by_id(bootstrap)
     out: list[dict[str, Any]] = []
@@ -251,6 +253,9 @@ def _enrich_exploiters(
         else:
             e["web_name"] = str(e.get("player", ""))
             e["position"] = ""
+        # The licensed lineups' role, under the player card's own rule: only when the line he mostly starts on is
+        # not his FPL one. None otherwise, and the row says FPL's position alone.
+        e["played_position"] = position_fact(el, bootstrap) if el is not None else None
         if current_short:
             e["team_short"] = current_short
             e["club_source"] = "bootstrap"
@@ -761,6 +766,7 @@ GET_ZONAL_OPPORTUNITY_SPEC = ToolSpec(
             "opportunities":   {"type": "array"},
             "zones":           {"type": "array"},   # T4b: 3 in-box lateral cells
             "frontal_zones":   {"type": "array"},   # 3 edge-of-box lateral cells, same shape
+            "fit_legend":      {"type": "string"},  # what fit_score means and the small-sample rule, in words
             "exploiters":      {"type": "array"},   # T4b: ranked zone-fit table; i90 adds gameweek/is_home/fixtures under fixture scope; i75: team_short is the CURRENT club, club_source ∈ bootstrap|store, club_note "antes en X" | null
             "exploiters_withheld": {"type": "boolean"},   # true when the data is 4+ GWs old: no player list, the card drops the section
             "team_filter":     {"type": "object"},  # i85–i90: {requested, matched, source, *_teams, fixture_window, fixtures, scheduled_opponents, candidates_per_team}; present when a team scope was given, inferred, or fixture-derived

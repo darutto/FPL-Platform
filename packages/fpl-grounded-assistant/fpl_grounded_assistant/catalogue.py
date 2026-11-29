@@ -1937,6 +1937,9 @@ _CATALOGUE: dict[str, dict[Locale, str]] = {
     "zonal.verdict_multi": {
         "en": "Attack {team} {parts} — they concede more chances (xG) than the league average there.",
         "es": "Ataca a {team} {parts} — concede más ocasiones (xG) que la media de la liga ahí."},
+    "zonal.fit_legend": {
+        "en": "Fit 0-10: how much of his shooting is in the rival's weak zone × his volume × how much the rival concedes there (vs the average). Fewer than {min} shots in the zone: small sample, listed last with no score.",
+        "es": "Encaje 0-10: cuánto remata en la zona débil del rival × su volumen × cuánto concede el rival ahí (frente a la media). Con menos de {min} tiros en la zona: muestra pequeña, al final y sin puntaje."},
     "zonal.and": {"en": " and ", "es": " y "},
     # How much a team concedes (every shot), beside where. Rank 1 = concedes most.
     "zonal.level": {

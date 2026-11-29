@@ -172,6 +172,10 @@ OPPORTUNITY_WARM_MIN_PCT: float = 1.0
 #: within one answer — never comparable across questions.
 FIT_SCORE_MAX: float = 10.0
 
+#: A row needs this many of the player's shots IN the ranked zone. Below it the share and the score rest on too few
+#: shots to compare: the row goes last, is marked ``sample: "thin"`` and carries no ``fit_score``.
+MIN_ZONE_SHOTS: int = 5
+
 #: Max exploiters returned for the card table (across all weak zones).
 TOP_EXPLOITERS: int = 5
 
@@ -877,6 +881,10 @@ def compute_player_zone_shares(
     return out
 
 
+def _fit_legend(locale: Locale) -> str:
+    return t("zonal.fit_legend", locale, min=MIN_ZONE_SHOTS)
+
+
 def _origin_label(set_piece_share: float) -> str:
     """``set_piece`` / ``open_play`` / ``mixed`` from a zone's set-piece share."""
     if set_piece_share >= ORIGIN_SET_PIECE_SHARE:
@@ -1109,18 +1117,18 @@ def get_zonal_opportunity(
             continue  # only zones genuinely above league average
         zone = zone_row["zone"]
         candidates = [
-            (info["zone_share"][zone] * info["total_xg"], player)
+            (info["zone_shots"][zone] < MIN_ZONE_SHOTS, info["zone_share"][zone] * info["total_xg"], player)
             for player, info in shares.items()
             if player not in excluded_players
             and info["zone_share"][zone] >= share_threshold
             and info["zone_share"][zone] > 0
         ]
-        candidates.sort(key=lambda pair: (-pair[0], pair[1]))
+        candidates.sort(key=lambda c: (c[0], -c[1], c[2]))
         opportunities.append(
             {
                 "zone": zone,
                 "delta_vs_avg": zone_row["delta_vs_avg"],
-                "players": [player for _, player in candidates[:TOP_PLAYERS_PER_ZONE]],
+                "players": [c[2] for c in candidates[:TOP_PLAYERS_PER_ZONE]],
             }
         )
 
@@ -1137,6 +1145,10 @@ def get_zonal_opportunity(
     # zone (raw = zone_share × total_xg × max(pct, 0)/100, see FIT_SCORE_MAX
     # docs). Ties break alphabetically for determinism.
     raw_by_player: dict[str, tuple[float, str, str]] = {}
+
+    def _small(player: str, zone: str) -> bool:
+        return shares[player]["zone_shots"][zone] < MIN_ZONE_SHOTS
+
     for zone_row in weakness["weakest_zones"]:
         if zone_row["delta_vs_avg"] <= 0:
             continue
@@ -1151,9 +1163,10 @@ def get_zonal_opportunity(
                 continue
             raw = share * info["total_xg"] * weight
             prev = raw_by_player.get(player)
-            if prev is None or raw > prev[0]:
+            # His best zone, a zone with enough shots before any with too few.
+            if prev is None or (not _small(player, zone), raw) > (not _small(player, prev[1]), prev[0]):
                 raw_by_player[player] = (raw, zone, info["team"])
-    sorted_all = sorted(raw_by_player.items(), key=lambda kv: (-kv[1][0], kv[0]))
+    sorted_all = sorted(raw_by_player.items(), key=lambda kv: (_small(kv[0], kv[1][1]), -kv[1][0], kv[0]))
     candidates_per_team: dict[str, int] | None = None
     # i90: fixture-derived scope always uses the per-team cap (even a lone
     # scheduled opponent is "that team's players," not a global top-5), on
@@ -1180,7 +1193,8 @@ def get_zonal_opportunity(
     else:
         # 0-1 teams: identical to pre-i90 behaviour (pinned byte-identical).
         ranked = sorted_all[:TOP_EXPLOITERS]
-    max_raw = ranked[0][1][0] if ranked else 0.0
+    # 10.0 is the best row that has a score; a thin row never sets the scale.
+    max_raw = max((raw for player, (raw, zone, _t) in ranked if not _small(player, zone)), default=0.0)
     exploiters = []
     for i, (player, (raw, zone, team_name)) in enumerate(ranked):
         row: dict[str, Any] = {
@@ -1188,13 +1202,14 @@ def get_zonal_opportunity(
             "player": player,
             "team": team_name,
             "zone": zone,
-            "fit_score": round(FIT_SCORE_MAX * raw / max_raw, 1) if max_raw > 0 else 0.0,
+            "fit_score": None if _small(player, zone)
+            else (round(FIT_SCORE_MAX * raw / max_raw, 1) if max_raw > 0 else 0.0),
             # Per-player evidence behind the score, so a thin sample is
             # visible rather than hidden behind a gate (matters most when
             # team-scoped, where the gates are relaxed on purpose).
             "n_shots": shares[player]["n_shots"],
             "zone_share": round(shares[player]["zone_share"][zone], 3),
-            "sample": "thin" if shares[player]["n_shots"] < MIN_PLAYER_SHOTS else "ok",
+            "sample": "thin" if _small(player, zone) else "ok",
             # i88: why this player fits THIS zone -- how many of their shots
             # were struck there, and whether that xG came from open play or
             # set pieces. A row can be a real fit and still be "two corner
@@ -1228,6 +1243,8 @@ def get_zonal_opportunity(
         "opportunities": opportunities,
         "zones": zones_out,
         "exploiters": exploiters,
+        # What the score is, in the card's own words, so the prose explains it the same way.
+        "fit_legend": _fit_legend(locale),
         "frontal_zones": card_fields["frontal_zones"],
         "weakness_label": card_fields["weakness_label"],
         "verdict": _opportunity_verdict(matched, weakness["weakest_zones"], locale, past,

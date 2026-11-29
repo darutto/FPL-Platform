@@ -903,8 +903,10 @@ export interface ZonalExploiter {
   position: string;
   /** Engine zone key, e.g. 'in-box / left' (attacker frame). */
   zone: string;
-  /** 0–10 zone-fit heuristic — relative within this answer only. */
-  fit_score: number;
+  /** 0–10 zone-fit heuristic — relative within this answer only. Null on a thin row (too few shots to score). */
+  fit_score: number | null;
+  /** The role the licensed lineups show, only when it is not the player's FPL line. */
+  played_position?: { role?: string; line?: string; starts: number; games: number } | null;
   /**
    * i87/i88 evidence behind the score. All optional so responses from API
    * deployments predating them still type-check; the row just omits them.
@@ -1034,6 +1036,8 @@ export interface DefensiveZonesMeta {
    * read, not a strong one. Absent on pre-i89 payloads.
    */
   weakness_strength?: 'clear' | 'marginal' | 'none' | null;
+  /** What the fit column means, in the backend's words. */
+  fit_legend?: string | null;
   /**
    * i91: `false` for a "zonas débiles de X" turn with no players/exploiting
    * asked about — the card renders the pitch view WITHOUT the "Quién lo
