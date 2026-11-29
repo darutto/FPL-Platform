@@ -1674,6 +1674,7 @@ GET_ZONAL_OPPORTUNITY_SCHEMA = ToolSchema(
         "players to exploit each zone, from owned shot data. Opportunity "
         "signal only — never buy/sell advice."
         " In the answer, call xG figures chances (xG; in Spanish «ocasiones (xG)»), never goals; only level.goals_per_game is goals."
+        " Explain fit_score only as fit_legend says it; a row with sample=thin has too few shots in the zone to score; zone_shots counts shots in that zone."
     ),
     parameters={
         "type": "object",

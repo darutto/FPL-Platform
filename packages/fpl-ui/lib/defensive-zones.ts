@@ -122,9 +122,9 @@ export function isAverageZone(pctOverAvg: number): boolean {
   return pctOverAvg < 0.5;
 }
 
-/** Ajuste column: one decimal, e.g. '8.7'. */
-export function formatFit(fit: number): string {
-  return fit.toFixed(1);
+/** Fit column: one decimal, e.g. '8.7'; a dash for a row too thin to score. */
+export function formatFit(fit: number | null): string {
+  return fit == null ? '—' : fit.toFixed(1);
 }
 
 /** Footer penalty value, e.g. '0.140'. */

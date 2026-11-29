@@ -613,10 +613,9 @@ class Exploiter:
     team_short: str
     position:   str
     zone:       str
-    fit_score:  float
+    fit_score:  float | None  #: None on a thin row: too few shots to score
     #: i87: the evidence behind the score. ``sample`` is ``thin`` when the
-    #: player has fewer than the league-wide MIN_PLAYER_SHOTS -- possible
-    #: only on a team-scoped answer, where the gates are relaxed on purpose.
+    #: player has fewer than MIN_ZONE_SHOTS shots in the ranked zone.
     #: Defaulted so pre-i87 fixtures/serialisers still build.
     n_shots:    int | None = None
     zone_share: float | None = None
@@ -640,6 +639,8 @@ class Exploiter:
     #: pre-i75 payloads (no such keys) still project.
     club_source: str | None = None
     club_note:   str | None = None
+    #: The licensed lineups' role (``player_signals.position_fact``), only when it is not his FPL line.
+    played_position: "dict[str, Any] | None" = None
 
 
 @dataclass(frozen=True)
@@ -745,6 +746,8 @@ class DefensiveZonesMeta:
     frontal_zones:         tuple[ZoneCell, ...] = ()
     #: Null on payloads without it (older ones).
     level:                 "ZonalLevel | None" = None
+    #: What the «Encaje» column means, in the backend's words; None when the card has no table.
+    fit_legend:            "str | None" = None
 
 
 # ---------------------------------------------------------------------------
@@ -2033,7 +2036,7 @@ def _extract_zonal_opportunity_meta(ro: "dict[str, Any]") -> "DefensiveZonesMeta
                     team_short = e.get("team_short", ""),
                     position   = e.get("position", ""),
                     zone       = e["zone"],
-                    fit_score  = float(e["fit_score"]),
+                    fit_score  = None if e["fit_score"] is None else float(e["fit_score"]),
                     n_shots    = e.get("n_shots"),
                     zone_share = e.get("zone_share"),
                     sample     = e.get("sample"),
@@ -2044,6 +2047,7 @@ def _extract_zonal_opportunity_meta(ro: "dict[str, Any]") -> "DefensiveZonesMeta
                     is_home         = e.get("is_home"),
                     club_source     = e.get("club_source"),
                     club_note       = e.get("club_note"),
+                    played_position = e.get("played_position"),
                 )
                 for e in (ro.get("exploiters") or [])
             ),
@@ -2055,6 +2059,7 @@ def _extract_zonal_opportunity_meta(ro: "dict[str, Any]") -> "DefensiveZonesMeta
             team_filter    = _extract_team_filter(ro.get("team_filter")),
             weakness_strength = ro.get("weakness_strength"),
             has_exploiters = has_exploiters,
+            fit_legend     = ro.get("fit_legend") if has_exploiters else None,
             level          = _extract_zonal_level(ro.get("level")),
             frontal_zones  = tuple(
                 ZoneCell(

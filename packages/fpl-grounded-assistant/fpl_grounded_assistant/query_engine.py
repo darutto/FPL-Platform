@@ -125,6 +125,7 @@ class QueryResult:
     clubs: Mapping[str, str] = field(default_factory=dict)                   # as written -> short code
     rows: tuple[Row, ...] = ()
     tied_omitted: int = 0                                 # rows tied with the last one shown, left out
+    data_stamp: str | None = None                         # zone metrics: how old the shot store is, in words
     comparison: Comparison | None = None
     cross_check: str = "not_applicable"                   # team xG: agree | range | unavailable
     revisions: Mapping[int, str] = field(default_factory=dict)
@@ -188,9 +189,22 @@ def _sets(spec: QuerySpec) -> list[tuple[Predicate, ...]]:
     return [spec.match_set] + ([spec.compare_to] if spec.compare_to is not None else [])
 
 
+@dataclass(frozen=True)
+class ZoneData:
+    """The tactical shot store, already read: the rows, the gameweek its newest shot belongs to (None when
+    unknowable), its stamp as the zonal cards word it, and the bridge from a store club name to an FPL team id."""
+
+    shots: Any
+    data_gw: int | None
+    stamp: str
+    team_ids: Mapping[str, int]
+
+
 def needed_gameweeks(spec: QuerySpec, bootstrap: Mapping[str, Any]) -> tuple[int, ...]:
     """The gameweeks :func:`run_query` reads; empty for today's-value metrics and unsupported specs."""
     if unsupported_reasons(spec) or cat.METRICS[spec.metric].group == "snapshot":
+        return ()
+    if cat.METRICS[spec.metric].group == "zone":              # read from the shot store, not FPL gameweeks
         return ()
     return tuple(sorted({gw for s in _sets(spec) for gw in _window_gameweeks(s, bootstrap)}))
 
@@ -615,6 +629,36 @@ def _team_list(run: _Run) -> dict[str, Any]:
     return {"rows": rows, "tied_omitted": omitted, "gameweeks": gameweeks}
 
 
+def _zone_list(run: _Run, zones: ZoneData | None) -> dict[str, Any]:
+    """Every club by what it concedes in one area, per match, through the zonal engine's own profiles (its
+    zones, penalties excluded)."""
+    from fpl_grounded_assistant import zonal_weakness as zw  # noqa: PLC0415
+
+    spec = run.spec
+    if zones is None:
+        raise _Stop(DATA_UNAVAILABLE, "zones_unavailable")
+    clubs = run.club_filters()
+    area = cat.ZONE_AREAS[next(f.value for f in spec.filters if f.field == "zone")]
+    profiles = zw.compute_team_zone_profiles(zones.shots)
+    league = zw.compute_league_baseline(profiles)
+    baseline = sum(league[z] for z in area)
+    ranked = []
+    for name, cells in profiles.items():
+        team = zones.team_ids.get(name)
+        if team is None:                                      # a league with a club missing is not a ranking
+            raise _Stop(DATA_UNAVAILABLE, "zones_unavailable")
+        if not all(_in_set(team, op, ids) for op, ids in clubs):
+            continue
+        games = cells[area[0]]["games"]
+        per_match = sum(cells[z]["xga"] for z in area) / games
+        value = zw._pct_over_avg(per_match, baseline) if spec.metric.endswith("_vs_avg") else per_match
+        ranked.append(Row(id=team, name=str(run.teams[team]["name"]), club=run.code(team), value=_rounded(value),
+                          matches=games))
+    rows, omitted = _cut(_ordered(ranked, spec.order), spec.top_n)
+    gameweeks = tuple(range(1, zones.data_gw + 1)) if zones.data_gw else ()
+    return {"rows": rows, "tied_omitted": omitted, "gameweeks": gameweeks, "data_stamp": zones.stamp}
+
+
 def _side(run: _Run, matches: list[_Match], gameweeks: tuple[int, ...]) -> Side:
     values = [run.team_values(m) for m in matches]
     total = sum(v[0] for v in values)
@@ -683,15 +727,19 @@ def _sum_check(spec: QuerySpec, batch: Any, used: tuple[int, ...]) -> str:
     # "failed" with a complete answer: only metrics this answer does not use failed
     return "not_checked" if getattr(batch, "invariant", "not_checked") == "not_checked" else "passed"
 
-def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None) -> QueryResult:
+def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None,
+              zones: ZoneData | None = None) -> QueryResult:
     """Execute *spec*. Raises ValueError only for a ``since_date`` still without a year."""
     reasons = unsupported_reasons(spec)
     if reasons:
         return QueryResult(UNSUPPORTED, spec, reason=reasons[0], unsupported=reasons)
     run = _Run(spec, bootstrap, batch)
     snapshot = cat.METRICS[spec.metric].group == "snapshot"
+    zonal = cat.METRICS[spec.metric].group == "zone"
     try:
-        if snapshot:
+        if zonal:
+            out = _zone_list(run, zones)
+        elif snapshot:
             out = _snapshot_list(run)
         elif spec.shape == "comparison":
             out = _comparison(run)
@@ -701,7 +749,7 @@ def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None) 
             out = _player_list(run)
     except _Stop as stop:
         extra = dict(stop.extra)
-        if not snapshot:                      # a refusal still says which window it was about
+        if not (snapshot or zonal):           # a refusal still says which window it was about
             extra.setdefault("gameweeks", _window_gameweeks(spec.match_set, bootstrap))
         return QueryResult(stop.state, spec, reason=stop.reason, players=run.players, clubs=run.clubs, **extra)
     used = () if snapshot else needed_gameweeks(spec, bootstrap)
