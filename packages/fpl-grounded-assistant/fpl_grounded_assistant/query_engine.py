@@ -531,6 +531,8 @@ def _player_list(run: _Run) -> dict[str, Any]:
     run.require_metrics(metrics + (["minutes"] if uses_minutes else []))
 
     window = set(gameweeks)
+    pending = {int(fx[side]) for gw in window for fx in run.batch.gameweeks[gw].fixtures
+               if fx.get("team_h_score") is None for side in ("team_h", "team_a")}
     ranked, cut_in_half = [], set()
     for element_id in candidates:
         team = int(run.elements[element_id]["team"])
@@ -551,6 +553,8 @@ def _player_list(run: _Run) -> dict[str, Any]:
                 minutes += int(row.get("minutes", 0))
             elif inside and any(row[m] for m in metrics + ["minutes"]):
                 cut_in_half.add(gw)
+        if not (appearances or minutes) and team in pending and not any(m.team == team for m in chosen):
+            continue                                      # his club's match is still to be played: not a zero
         if not _minute_filters_pass(spec, minutes, floor):
             continue
         value = sums[0]

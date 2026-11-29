@@ -58,6 +58,12 @@ gross hall heaven hill honest king little long lucky mark may mills mount noble 
 rice rose shepherd slater smith steele stones tel timber walker ward white will wood woodman wright young
 """.split())
 
+#: Row counts as people type them. "un" / "una" are left out: in "¿qué defensa...?" they count nothing.
+_NUMBER_WORDS = {w: n for words in (
+    "dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince",
+    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen",
+) for n, w in enumerate(words.split(), start=2)}
+
 _MAX_NAME_WORDS = 4
 _TOKEN = re.compile(r"[^\W_]+")
 
@@ -452,6 +458,16 @@ def _restricts_nothing(item: Mapping[str, Any]) -> bool:
     return bool(said) and said <= FILLER_WORDS | GENERAL_WORDS | GOALS_WORDS | XG_WORDS | DEFENCE_WORDS
 
 
+def _stated_top_n(spec: QuerySpec, raw_text: str) -> QuerySpec:
+    """A list shorter than the default only when the user typed that number: a "which team...?" question gets
+    the ranking with its leader first, not the leader alone."""
+    default = cat.DEFAULTS["top_n"]
+    if not raw_text or spec.top_n >= default:
+        return spec
+    stated = {int(w.text) if w.text.isdecimal() else _NUMBER_WORDS.get(w.text) for w in _words(raw_text)}
+    return spec if spec.top_n in stated else replace(spec, top_n=default)
+
+
 def apply_brakes(spec: QuerySpec, raw_text: str, bootstrap: Mapping[str, Any], today: dt.date, lang: str,
                  not_expressible: Iterable[Mapping[str, Any]] = (),
                  ambiguous: Iterable[Mapping[str, Any]] = ()) -> BrakeResult:
@@ -460,7 +476,7 @@ def apply_brakes(spec: QuerySpec, raw_text: str, bootstrap: Mapping[str, Any], t
     unknown = [i.get("kind") for i in not_expressible if i.get("kind") not in cat.UNSUPPORTED_KINDS]
     if unknown:
         raise ValueError("not_expressible has a kind outside the vocabulary")
-    spec, date_problem = assign_years(spec, raw_text, bootstrap, today)
+    spec, date_problem = assign_years(_stated_top_n(spec, raw_text), raw_text, bootstrap, today)
     # A comparison the engine can run is not cancelled by a report that restricts nothing: the reading line says
     # it was left unused. A kind with any restricting item brakes, as do code's own findings.
     unused: tuple[str, ...] = ()

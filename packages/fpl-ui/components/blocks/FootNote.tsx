@@ -23,7 +23,7 @@ interface Props {
 }
 
 const RULE_TOP = 'border-t border-white/10';
-const TYPE = 'text-[11px] text-bf-gray/70';
+const TYPE = 'text-[12px] text-bf-gray/70';
 
 export default function FootNote({ lines, hideInShare, inset, preLine, stacked, testId }: Props) {
   const sharedImage = useSharedImage();

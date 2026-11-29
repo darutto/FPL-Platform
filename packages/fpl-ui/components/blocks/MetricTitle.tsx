@@ -7,7 +7,7 @@
  */
 export default function MetricTitle({ label, unit }: { label: string; unit?: string }) {
   return (
-    <h4 className="text-[11px] font-extrabold uppercase tracking-wide text-bf-cyan">
+    <h4 className="text-[12px] font-extrabold uppercase tracking-wide text-bf-cyan">
       {label} {unit != null && <span className="text-bf-gray">· {unit.toLowerCase()}</span>}
     </h4>
   );

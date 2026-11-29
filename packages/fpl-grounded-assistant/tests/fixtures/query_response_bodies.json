@@ -128,7 +128,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -476,7 +476,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -1678,7 +1678,7 @@
   }
  },
  "needs_clarification": {
-  "final_text": "Muestro: Equipos · Más goles · Temporada (J1–J8) · ⚠ Sin Subject (0′)\n¿A qué jugador te refieres con «Subject»?",
+  "final_text": "Muestro: Equipos · Más goles · J1–J8 · ⚠ Sin Subject (0′)\n¿A qué jugador te refieres con «Subject»?",
   "outcome": "needs_clarification",
   "supported": false,
   "intent": "query",
@@ -1768,7 +1768,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada (J1–J8)",
+      "label": "J1–J8",
       "value": {
        "pred": "season",
        "value": true
@@ -1859,7 +1859,7 @@
       "braked": true
      }
     ],
-    "text": "Equipos · Más goles · Temporada (J1–J8) · ⚠ Sin Subject (0′)",
+    "text": "Equipos · Más goles · J1–J8 · ⚠ Sin Subject (0′)",
     "lang": "es"
    },
    "table": null,
@@ -1969,7 +1969,7 @@
   }
  },
  "unsupported_constraint": {
-  "final_text": "Showing: Most points · Season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time\nI can't work that out yet: ownership at the time. I only have today's ownership.",
+  "final_text": "Showing: Most points · Whole season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time\nI can't work that out yet: ownership at the time. I only have today's ownership.",
   "outcome": "unsupported_constraint",
   "supported": false,
   "intent": "query",
@@ -2057,7 +2057,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -2364,7 +2364,7 @@
       "braked": true
      }
     ],
-    "text": "Most points · Season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time",
+    "text": "Most points · Whole season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time",
     "lang": "en"
    },
    "table": null,
@@ -2557,7 +2557,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",

@@ -104,7 +104,7 @@ export default function DefensiveZonesCard({ data }: Props) {
         {/* Header — kicker + team, opportunity pill */}
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <div className="min-w-0 flex flex-col gap-0.5">
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.13em] text-bf-turquoise whitespace-nowrap">
+            <span className="text-[12px] font-extrabold uppercase tracking-[0.13em] text-bf-turquoise whitespace-nowrap">
               {t('z.kicker')}
             </span>
             <span className="block truncate text-base font-black tracking-tight text-bf-text">
@@ -112,7 +112,7 @@ export default function DefensiveZonesCard({ data }: Props) {
             </span>
           </div>
           <span
-            className={`${PILL_BASE} flex-shrink-0 text-[10px] font-extrabold ${headerPillClass(data.weakness_strength)} whitespace-nowrap`}
+            className={`${PILL_BASE} flex-shrink-0 text-[12px] font-extrabold ${headerPillClass(data.weakness_strength)} whitespace-nowrap`}
           >
             {weakness_label}
           </span>
@@ -247,7 +247,7 @@ export default function DefensiveZonesCard({ data }: Props) {
         {/* Per-zone labels + opportunity pills (the % lives in the box now) */}
         <ZoneLabels zones={zones} caption={hasFrontal ? t('z.insideBox') : null} />
         {hasFrontal && <ZoneLabels zones={frontal} caption={t('z.edgeBox')} />}
-        <div className="mb-4 text-center text-[10.5px] text-bf-gray/50">
+        <div className="mb-4 text-center text-[12px] text-bf-gray/50">
           {t('z.axis')}
         </div>
 
@@ -258,7 +258,7 @@ export default function DefensiveZonesCard({ data }: Props) {
           exploiters.length > 0 ? (
             <div className="mb-4 overflow-hidden rounded-[10px] border border-white/[0.08]">
               <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.02] px-3 py-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-bf-text">
+                <span className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-bf-text">
                   {t('z.who')}
                   {scope && (
                     <span
@@ -269,7 +269,7 @@ export default function DefensiveZonesCard({ data }: Props) {
                     </span>
                   )}
                 </span>
-                <span className="text-[10.5px] text-bf-gray/60">
+                <span className="text-[12px] text-bf-gray/60">
                   {data.weakness_strength === 'marginal' ? (
                     <span data-testid="zonal-marginal" className="text-bf-gold">
                       {t('z.marginal')}{' '}
@@ -278,7 +278,7 @@ export default function DefensiveZonesCard({ data }: Props) {
                   {t('z.fitTo')}
                 </span>
               </div>
-              <div className="grid grid-cols-[1.4rem_1fr_auto_auto] gap-3 border-b border-white/[0.06] px-3 py-1.5 text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-bf-gray/60">
+              <div className="grid grid-cols-[1.4rem_1fr_auto_auto] gap-3 border-b border-white/[0.06] px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-bf-gray/60">
                 <span>#</span>
                 <span>{t('z.col.player')}</span>
                 <span className="text-center">{t('z.col.zone')}</span>
@@ -287,7 +287,7 @@ export default function DefensiveZonesCard({ data }: Props) {
               {data.fit_legend && (
                 <div
                   data-testid="zonal-fit-legend"
-                  className="border-b border-white/[0.06] px-3 py-1.5 text-[10px] leading-snug text-bf-gray/60"
+                  className="border-b border-white/[0.06] px-3 py-1.5 text-[12px] leading-snug text-bf-gray/60"
                 >
                   {data.fit_legend}
                 </div>
@@ -297,7 +297,7 @@ export default function DefensiveZonesCard({ data }: Props) {
                   <div key={`${group.gameweek}-${group.teamShort}`}>
                     <div
                       data-testid="zonal-fixture-group"
-                      className="border-b border-white/[0.06] bg-white/[0.015] px-3 py-1.5 text-[10.5px] font-bold text-bf-gray/70"
+                      className="border-b border-white/[0.06] bg-white/[0.015] px-3 py-1.5 text-[12px] font-bold text-bf-gray/70"
                     >
                       {fixtureGroupLabel(group.gameweek, group.teamShort, group.isHome, opponent, locale)}
                     </div>
@@ -315,7 +315,7 @@ export default function DefensiveZonesCard({ data }: Props) {
           ) : (
             <div
               data-testid="zonal-no-exploiters"
-              className="mb-4 rounded-[10px] border border-white/[0.08] px-3 py-2.5 text-[11px] text-bf-gray/60"
+              className="mb-4 rounded-[10px] border border-white/[0.08] px-3 py-2.5 text-[12px] text-bf-gray/60"
             >
               {t('z.noExploiters')}
             </div>
@@ -325,7 +325,7 @@ export default function DefensiveZonesCard({ data }: Props) {
         {/* Footer — penalty context. `ai_active` is always true on the wire
             and no longer drives a badge (origin is the answer outline). */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.07] pt-3.5">
-          <span className="text-[11px] text-bf-gray/60">
+          <span className="text-[12px] text-bf-gray/60">
             {t('z.penalties')}{' '}
             <span className="font-bold text-bf-gray">
               {t('z.xgaPerGame', { value: formatPenalty(data.penalty_xga_per_game) })}
@@ -379,7 +379,7 @@ function ZoneLabels({ zones, caption }: { zones: DefensiveZoneCell[]; caption: s
   return (
     <>
       {caption && (
-        <div className="mt-2 text-center text-[10px] font-bold uppercase tracking-[0.1em] text-bf-gray/50">
+        <div className="mt-2 text-center text-[12px] font-bold uppercase tracking-[0.1em] text-bf-gray/50">
           {caption}
         </div>
       )}
@@ -390,12 +390,12 @@ function ZoneLabels({ zones, caption }: { zones: DefensiveZoneCell[]; caption: s
             className="flex flex-col items-center gap-1.5 text-center"
           >
             <span
-              className={`text-[10.5px] font-extrabold uppercase tracking-[0.08em] ${LEVEL_TEXT_CLASS[zone.opportunity_level]}`}
+              className={`text-[12px] font-extrabold uppercase tracking-[0.08em] ${LEVEL_TEXT_CLASS[zone.opportunity_level]}`}
             >
               {lateralLabel(zone.lateral, locale)}
             </span>
             <span
-              className={`${PILL_BASE} text-[10px] font-extrabold whitespace-nowrap ${LEVEL_PILL_CLASS[zone.opportunity_level]}`}
+              className={`${PILL_BASE} text-[12px] font-extrabold whitespace-nowrap ${LEVEL_PILL_CLASS[zone.opportunity_level]}`}
             >
               {levelPillLabel(zone.opportunity_level, locale)}
             </span>
@@ -448,13 +448,13 @@ function ExploiterRow({
       <span className="min-w-0">
         <span className="block truncate">
           <strong className="font-bold text-white">{exploiter.web_name}</strong>
-          {sub && <span className="ml-1 text-[11px] text-bf-gray">{sub}</span>}
+          {sub && <span className="ml-1 text-[12px] text-bf-gray">{sub}</span>}
         </span>
         <EvidenceLine exploiter={exploiter} />
       </span>
       <span className="text-center">
         <span
-          className={`${PILL_BASE} text-[10px] font-extrabold whitespace-nowrap ${LEVEL_PILL_CLASS[level]}`}
+          className={`${PILL_BASE} text-[12px] font-extrabold whitespace-nowrap ${LEVEL_PILL_CLASS[level]}`}
         >
           {zonePillLabel(exploiter.zone, locale)}
         </span>
@@ -563,13 +563,13 @@ function EvidenceLine({ exploiter }: { exploiter: ZonalExploiter }) {
       data-testid="zonal-evidence"
       data-origin={exploiter.origin ?? undefined}
       data-sample={exploiter.sample ?? undefined}
-      className={`mt-0.5 block truncate text-[10px] ${
+      className={`mt-0.5 block text-[12px] leading-snug ${
         setPiece ? 'text-bf-gold' : 'text-bf-gray/60'
       }`}
     >
       {parts.join(' · ')}
       {exploiter.sample === 'thin' && (
-        <span className="ml-1.5 rounded-full border border-bf-gold/40 px-1.5 py-px text-[9px] font-bold uppercase tracking-[0.06em] text-bf-gold">
+        <span className="ml-1.5 rounded-full border border-bf-gold/40 px-1.5 py-px text-[12px] font-bold uppercase tracking-[0.06em] text-bf-gold">
           {t('z.ev.thin')}
         </span>
       )}

@@ -99,7 +99,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -415,7 +415,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -804,7 +804,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -1248,7 +1248,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -1770,7 +1770,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada (J1–J12)",
+      "label": "J1–J12",
       "value": {
        "pred": "season",
        "value": true
@@ -1954,7 +1954,7 @@
       "braked": false
      }
     ],
-    "text": "Goles − xG · Temporada (J1–J12) · Todas las posiciones",
+    "text": "Goles − xG · J1–J12 · Todas las posiciones",
     "lang": "es"
    },
    "en": {
@@ -1974,7 +1974,7 @@
      },
      {
       "kind": "window",
-      "label": "Season (GW1–12)",
+      "label": "GW1–12",
       "value": {
        "pred": "season",
        "value": true
@@ -2158,7 +2158,7 @@
       "braked": false
      }
     ],
-    "text": "Goals − xG · Season (GW1–12) · All positions",
+    "text": "Goals − xG · GW1–12 · All positions",
     "lang": "en"
    }
   }
@@ -2288,7 +2288,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -2425,7 +2425,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -2686,7 +2686,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -3425,7 +3425,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -4462,7 +4462,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -4677,7 +4677,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -4997,7 +4997,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada (J1–J2)",
+      "label": "J1–J2",
       "value": {
        "pred": "season",
        "value": true
@@ -5068,7 +5068,7 @@
       "braked": false
      }
     ],
-    "text": "Equipos · Goles + porterías a cero (menor primero) · Temporada (J1–J2)",
+    "text": "Equipos · Goles + porterías a cero (menor primero) · J1–J2",
     "lang": "es"
    },
    "en": {
@@ -5096,7 +5096,7 @@
      },
      {
       "kind": "window",
-      "label": "Season (GW1–2)",
+      "label": "GW1–2",
       "value": {
        "pred": "season",
        "value": true
@@ -5167,7 +5167,7 @@
       "braked": false
      }
     ],
-    "text": "Teams · Goals + clean sheets (lowest first) · Season (GW1–2)",
+    "text": "Teams · Goals + clean sheets (lowest first) · GW1–2",
     "lang": "en"
    }
   }
@@ -5214,7 +5214,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada (J1–J2)",
+      "label": "J1–J2",
       "value": {
        "pred": "season",
        "value": true
@@ -5455,7 +5455,7 @@
       "braked": false
      }
     ],
-    "text": "Asistencias por millón (precio actual) · Temporada (J1–J2) · Sin Semenyo (BOU, 0′) · Excepto porteros",
+    "text": "Asistencias por millón (precio actual) · J1–J2 · Sin Semenyo (BOU, 0′) · Excepto porteros",
     "lang": "es"
    },
    "en": {
@@ -5474,7 +5474,7 @@
      },
      {
       "kind": "window",
-      "label": "Season (GW1–2)",
+      "label": "GW1–2",
       "value": {
        "pred": "season",
        "value": true
@@ -5715,7 +5715,7 @@
       "braked": false
      }
     ],
-    "text": "Assists per £m (current price) · Season (GW1–2) · Without Semenyo (BOU, 0′) · Except goalkeepers",
+    "text": "Assists per £m (current price) · GW1–2 · Without Semenyo (BOU, 0′) · Except goalkeepers",
     "lang": "en"
    }
   }
@@ -5756,7 +5756,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada",
+      "label": "Toda la temporada",
       "value": {
        "pred": "season",
        "value": true
@@ -5956,7 +5956,7 @@
       "braked": false
      }
     ],
-    "text": "Más puntos · Temporada · ⚠ Sin Alfa (0′) · Todas las posiciones",
+    "text": "Más puntos · Toda la temporada · ⚠ Sin Alfa (0′) · Todas las posiciones",
     "lang": "es"
    },
    "en": {
@@ -5975,7 +5975,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -6175,7 +6175,7 @@
       "braked": false
      }
     ],
-    "text": "Most points · Season · ⚠ Without Alfa (0′) · All positions",
+    "text": "Most points · Whole season · ⚠ Without Alfa (0′) · All positions",
     "lang": "en"
    }
   }
@@ -6222,7 +6222,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada",
+      "label": "Toda la temporada",
       "value": {
        "pred": "season",
        "value": true
@@ -6449,7 +6449,7 @@
       "braked": true
      }
     ],
-    "text": "Más puntos · Temporada · Todas las posiciones · ⚠ Club actual: United",
+    "text": "Más puntos · Toda la temporada · Todas las posiciones · ⚠ Club actual: United",
     "lang": "es"
    },
    "en": {
@@ -6468,7 +6468,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -6695,7 +6695,7 @@
       "braked": true
      }
     ],
-    "text": "Most points · Season · All positions · ⚠ Current club: United",
+    "text": "Most points · Whole season · All positions · ⚠ Current club: United",
     "lang": "en"
    }
   }
@@ -6736,7 +6736,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada",
+      "label": "Toda la temporada",
       "value": {
        "pred": "season",
        "value": true
@@ -6936,7 +6936,7 @@
       "braked": false
      }
     ],
-    "text": "Más puntos · Temporada · ⚠ De local · Todas las posiciones",
+    "text": "Más puntos · Toda la temporada · ⚠ De local · Todas las posiciones",
     "lang": "es"
    },
    "en": {
@@ -6955,7 +6955,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -7155,7 +7155,7 @@
       "braked": false
      }
     ],
-    "text": "Most points · Season · ⚠ Home · All positions",
+    "text": "Most points · Whole season · ⚠ Home · All positions",
     "lang": "en"
    }
   }
@@ -7202,7 +7202,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada",
+      "label": "Toda la temporada",
       "value": {
        "pred": "season",
        "value": true
@@ -7509,7 +7509,7 @@
       "braked": true
      }
     ],
-    "text": "Más puntos · Temporada · Propiedad hoy < 10 % · Todas las posiciones · ⚠ No disponible: propiedad en ese momento",
+    "text": "Más puntos · Toda la temporada · Propiedad hoy < 10 % · Todas las posiciones · ⚠ No disponible: propiedad en ese momento",
     "lang": "es"
    },
    "en": {
@@ -7528,7 +7528,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -7835,7 +7835,7 @@
       "braked": true
      }
     ],
-    "text": "Most points · Season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time",
+    "text": "Most points · Whole season · Owned now < 10% · All positions · ⚠ Not available: ownership at the time",
     "lang": "en"
    }
   }
@@ -8220,7 +8220,7 @@
         }
        },
        {
-        "label": "Temporada",
+        "label": "Toda la temporada",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -8416,7 +8416,7 @@
         }
        },
        {
-        "label": "Season",
+        "label": "Whole season",
         "spec": {
          "v": 1,
          "shape": "list",
@@ -8588,7 +8588,7 @@
      },
      {
       "kind": "window",
-      "label": "Temporada",
+      "label": "Toda la temporada",
       "value": {
        "pred": "season",
        "value": true
@@ -8765,7 +8765,7 @@
       "braked": false
      }
     ],
-    "text": "⚠ Más puntos de bonus · Temporada · Todas las posiciones",
+    "text": "⚠ Más puntos de bonus · Toda la temporada · Todas las posiciones",
     "lang": "es"
    },
    "en": {
@@ -8784,7 +8784,7 @@
      },
      {
       "kind": "window",
-      "label": "Season",
+      "label": "Whole season",
       "value": {
        "pred": "season",
        "value": true
@@ -8961,7 +8961,7 @@
       "braked": false
      }
     ],
-    "text": "⚠ Most bonus points · Season · All positions",
+    "text": "⚠ Most bonus points · Whole season · All positions",
     "lang": "en"
    }
   }

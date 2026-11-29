@@ -26,7 +26,7 @@ export default function StatGrid({ columns, stats }: { columns: keyof typeof GRI
           >
             {value}
           </div>
-          <div className="text-[9px] font-bold uppercase tracking-wide text-bf-gray">{label}</div>
+          <div className="text-[12px] font-bold uppercase tracking-wide text-bf-gray">{label}</div>
         </div>
       ))}
     </div>
