@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-26",
+  "updated": "2026-11-29",
   "cards": [
     {
       "id": "s1",
@@ -2869,6 +2869,73 @@
       "col": "shipped",
       "title": "Edad honesta del dato zonal",
       "desc": "Fusionada (PR #717, #718; 25/11). El sello zonal dice cuántas jornadas de atraso tiene el dato (label «aged» desde 2 GWs atrás) y, desde 4 atrás, el lado del equipo pasa a tiempo pasado y la celda de fixture no ofrece tap zonal, mientras el lado del jugador deja de afirmar un cruce futuro y muestra solo su perfil zonal y el sello.",
+      "tags": [
+        "Datos",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s103",
+      "col": "shipped",
+      "title": "Pitch de posición steady (sin cambio de rol)",
+      "desc": "Fusionada (PR #726, 27/11). La tarjeta de jugador suma un tercer tipo de pitch, steady, para cuando no hay cambio de rol ni brecha con FPL: dibuja el rol con más de la mitad de titularidades en un solo punto, o el rol principal más los demás como puntos secundarios, y la tabla por partido solo vuelve a aparecer si dice algo que el pitch no muestra.",
+      "tags": [
+        "UI",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s104",
+      "col": "shipped",
+      "title": "Tarjeta de equipo interactiva",
+      "desc": "Fusionada (PR #735, #736; 27/11). POST /card kind team devuelve tabla, últimos cinco resultados, goles y xG a favor/en contra, próximos fixtures con FDR y top 5 jugadores desde el motor de consultas, y escribir el nombre exacto de un club a secas abre su tarjeta, con chip de club bajo la respuesta de un jugador cuando también matchea.",
+      "tags": [
+        "Backend",
+        "UI",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s105",
+      "col": "shipped",
+      "title": "Comparación con/sin jugador sin frenos",
+      "desc": "Fusionada (PR #734, #732, #737; 27/11). Las preguntas simples de ataque o defensa con/sin un jugador (goles y xG, o goles concedidos/xGC y clean sheets, por partido) dejan de frenarse cuando antes el modelo pedía aclaración o un reporte no pertinente bloqueaba la comparación, y la tarjeta suma la lectura en una frase, barras pareadas por partido y un footnote.",
+      "tags": [
+        "Backend",
+        "UI",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s106",
+      "col": "shipped",
+      "title": "Bloques de tarjeta compartidos",
+      "desc": "Fusionada (PR #738, 27/11). Primera extracción de bloques reutilizables a components/blocks (HeroStat, StatGrid, FootNote, ProvenanceStamp), ya usados por varias tarjetas sin cambio visual, verificado con snapshots de markup tomados antes del refactor.",
+      "tags": [
+        "UI"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s107",
+      "col": "shipped",
+      "title": "Fix de primera carga de StrikerAPI",
+      "desc": "Fusionada (PR #743, 28/11). La primera carga de StrikerAPI exigía finished_provisional en false, bandera que FPL deja en true aun con el resultado final, así que ningún partido se veía debido, no llamaba a list_games y el canario fallaba solo con cero solapamiento; el criterio pasa a finished de FPL, la carga se corta antes de gastar créditos si nada está debido y se agrega --dry-run contra R2.",
+      "tags": [
+        "Backend",
+        "Datos"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s108",
+      "col": "shipped",
+      "title": "Nivel de concesión en la tarjeta zonal",
+      "desc": "Fusionada (PR #744, 28/11). get_zonal_weakness y get_zonal_opportunity suman xG concedido por partido, rank, media de liga y goles concedidos, y cuando el total del equipo está sobre la media la lectura cambia a «sin zona claramente más débil» en vez de marcar una zona floja que no es real.",
       "tags": [
         "Datos",
         "FPL Asistente"
