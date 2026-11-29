@@ -14,16 +14,19 @@ interface Props {
   accent?: string[];
   /** Colour every word from this index on turquoise. */
   accentFrom?: number;
+  /** Dark translucent plate behind the line, for when it sits over busy UI. */
+  plate?: boolean;
 }
 
 const PER_WORD = 4;
 
 /** Word-by-word slide-up in place, clipped by a mask: no bounce, no letter fades. */
-export const Caption: React.FC<Props> = ({ text, start, end, y = 330, size = 64, accent = [], accentFrom }) => {
+export const Caption: React.FC<Props> = ({ text, start, end, y = 330, size = 64, accent = [], accentFrom, plate = false }) => {
   const frame = useCurrentFrame();
   if (frame < start - 1 || frame > end + 14) return null;
   const words = text.split(' ');
   const out = p(frame, end, 12);
+  const plateOn = plate ? p(frame, start - 2, 8) * (1 - p(frame, end + 2, 10)) : 0;
   return (
     <div
       style={{
@@ -32,8 +35,17 @@ export const Caption: React.FC<Props> = ({ text, start, end, y = 330, size = 64,
         left: 70,
         right: 70,
         display: 'flex',
+        justifyContent: 'center',
+      }}
+    >
+    <div
+      style={{
+        display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'center',
+        ...(plate ? { padding: '14px 34px 10px', borderRadius: 30, background: `rgba(18,17,26,${0.74 * plateOn})`,
+          backdropFilter: `blur(${14 * plateOn}px)`, WebkitBackdropFilter: `blur(${14 * plateOn}px)`,
+          boxShadow: `0 18px 50px rgba(0,0,0,${0.45 * plateOn})` } : {}),
         columnGap: size * 0.28,
         rowGap: size * 0.05,
         fontFamily: F.sans,
@@ -63,6 +75,7 @@ export const Caption: React.FC<Props> = ({ text, start, end, y = 330, size = 64,
           </span>
         );
       })}
+    </div>
     </div>
   );
 };

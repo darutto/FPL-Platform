@@ -146,6 +146,47 @@ const Embossed: React.FC<{ text: string; size: number; deg: number }> = ({ text,
 };
 
 
+// Background aura: blurred colour pools that drift, plus the app's FingerprintWaves motif
+// (sine-modulated concentric rings, CardOrnaments.tsx) drawn as full rings, blurred and
+// faded unevenly so there is no hard edge anywhere.
+const Aura: React.FC<{ f: number; on: number }> = ({ f, on }) => {
+  if (on <= 0) return null;
+  const t = f / 30;
+  const pools = [
+    { dx: -210, dy: -300, r: 560, col: C.turquoise, a: 0.26, sp: 0.6 },
+    { dx: 240, dy: 180, r: 640, col: C.teal, a: 0.5, sp: 0.45 },
+    { dx: -80, dy: 420, r: 440, col: C.gold, a: 0.1, sp: 0.8 },
+  ];
+  const RINGS = 13, BASE = 300, STEP = 38, FREQ = 7, AMP = 12, SEG = 160;
+  const rings = Array.from({ length: RINGS }, (_, i) => {
+    const r = BASE + i * STEP;
+    const phase = (i % 2 ? Math.PI / FREQ : 0) + t * 0.35 * (i % 2 ? 1 : -1);
+    let d = '';
+    for (let s = 0; s <= SEG; s++) {
+      const a = (s / SEG) * 2 * Math.PI;
+      const rr = r + Math.sin(a * FREQ + phase) * AMP;
+      d += `${s ? 'L' : 'M'} ${(CX + Math.cos(a) * rr).toFixed(1)} ${(CY + Math.sin(a) * rr).toFixed(1)} `;
+    }
+    return <path key={i} d={d + 'Z'} fill="none" stroke={C.turquoise} strokeWidth={2.6} opacity={Math.max(0.1, 0.42 - i * 0.025)} />;
+  });
+  const uneven = `conic-gradient(from ${40 + t * 12}deg at ${CX}px ${CY}px, #000 0%, rgba(0,0,0,0.15) 18%, #000 34%, rgba(0,0,0,0.05) 52%, #000 70%, rgba(0,0,0,0.25) 86%, #000 100%)`;
+  const fade = `radial-gradient(circle at ${CX}px ${CY}px, transparent 240px, #000 380px, rgba(0,0,0,0.5) 620px, transparent 820px)`;
+  return (
+    <AbsoluteFill style={{ opacity: on }}>
+      {pools.map((q, i) => (
+        <div key={i} style={{ position: 'absolute', left: CX + q.dx + 40 * Math.sin(t * q.sp) - q.r, top: CY + q.dy + 30 * Math.cos(t * q.sp * 1.3) - q.r,
+          width: 2 * q.r, height: 2 * q.r, borderRadius: '50%', filter: 'blur(70px)',
+          background: `radial-gradient(circle, ${q.col}${Math.round(q.a * 255).toString(16).padStart(2, '0')} 0%, transparent 70%)` }} />
+      ))}
+      <AbsoluteFill style={{ WebkitMaskImage: fade, maskImage: fade }}>
+        <AbsoluteFill style={{ WebkitMaskImage: uneven, maskImage: uneven, filter: 'blur(3px)' }}>
+          <svg width={1080} height={1920} style={{ position: 'absolute', inset: 0 }}>{rings}</svg>
+        </AbsoluteFill>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
 const Medallion: React.FC<{ f: number; inOn: number }> = ({ f, inOn }) => {
   const c = coinAt(f);
   const th = c.th;
@@ -203,7 +244,8 @@ export const Clip01v5IntroB: React.FC = () => {
   const entryScale = (0.78 + 0.22 * p(f, T.land, T.coinEnd - T.land, easeInOut)) * (f > T.coinEnd ? breathe : 1);
   const coinOn = p(f, T.coinIn, 12, ease) * (f < T.coinEnd ? 1 : 0);
   // ring glow comes back slowly as the medallion settles, not as a switch after it lands
-  const glowK = f >= T.land ? 0.15 + 0.85 * p(f, T.coinEnd - 8, 26, easeInOut) : 1;
+  // it stays soft (the token in the app has no glow) and is gone by the end of the morph
+  const glowK = (f >= T.land ? 0.15 + 0.35 * p(f, T.coinEnd - 8, 26, easeInOut) : 1) * (1 - p(f, T.morph, T.morphEnd - T.morph - 6, easeInOut));
   const flare = p(f, T.drawEnd - 2, 6) * (1 - p(f, T.drawEnd + 4, 16));
   const THIN = 0.35; // trail width far behind the ball, as a share of the final ring
   const settle = p(f, T.drawEnd, 10, ease); // fine trail → full ring once the lap closes
@@ -212,7 +254,7 @@ export const Clip01v5IntroB: React.FC = () => {
   // --- camera on the 3D plane: starts zoomed into the token, pulls back and tilts ---
   const pull = p(f, T.pull, T.pullEnd - T.pull, easeInOut);
   const drift = f > T.pullEnd ? (f - T.pullEnd) / 30 : 0;
-  const s = interpolate(pull, [0, 1], [S0, 0.66]);
+  const s = interpolate(pull, [0, 1], [S0, 0.6]);
   const fx = interpolate(pull, [0, 1], [TOKEN.x, SCREEN.w / 2]);
   const fy = interpolate(pull, [0, 1], [TOKEN.y, SCREEN.h / 2]);
   const rotY = interpolate(pull, [0, 1], [0, -24]) + 3 * Math.sin(drift * 1.3);
@@ -225,38 +267,51 @@ export const Clip01v5IntroB: React.FC = () => {
   const revealR = TOKEN.r + 0.5 + reveal * 2900;
   const bezelOn = p(f, T.pull + 10, 24);
 
-  // --- light: one glow behind everything, a ring halo appears behind the phone ---
-  const halo = p(f, T.pull + 16, 30);
+  // --- light: one diffuse brand aura behind everything (no hard ring) ---
+  const halo = p(f, T.pull + 10, 36);
   const glowColor = interpolateColors(m, [0, 1], [C.gold, C.turquoise]);
+  // glass reflection sweeps across the screen as the phone turns
+  const glare = 18 + (rotY + 24) * 4 + 6 * Math.sin(drift);
 
   return (
     <AbsoluteFill style={{ backgroundColor: C.bg, overflow: 'hidden' }}>
       <AbsoluteFill style={{
         background: `radial-gradient(circle at ${CX}px ${CY}px, ${glowColor}38 0%, ${C.teal}22 32%, transparent 62%)` }} />
-      <div style={{ position: 'absolute', left: CX - 470, top: CY - 470, width: 940, height: 940, borderRadius: '50%',
-        border: `3px solid ${C.turquoise}55`, boxShadow: `0 0 90px ${C.turquoise}40, inset 0 0 90px ${C.turquoise}30`,
-        opacity: halo * 0.9, transform: `scale(${0.85 + 0.15 * halo + 0.02 * Math.sin(drift * 2)})` }} />
+      <Aura f={f} on={halo} />
+
+      {/* soft contact shadow under the floating phone */}
+      <div style={{ position: 'absolute', left: CX - 330, top: CY + 760 - lift * 0.6, width: 660, height: 120, borderRadius: '50%',
+        background: 'rgba(0,0,0,0.75)', filter: 'blur(44px)', opacity: bezelOn * 0.7 }} />
 
       {/* 3D stage */}
       <AbsoluteFill style={{ perspective: 2600, perspectiveOrigin: `${CX}px ${CY}px` }}>
         <div style={{ position: 'absolute', left: 0, top: 0, width: SCREEN.w, height: SCREEN.h, transformOrigin: '0 0',
           transformStyle: 'preserve-3d', opacity: f >= T.morphEnd - 2 ? 1 : 0,
           transform: `translate(${CX}px, ${CY + lift}px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${s}) translate(${-fx}px, ${-fy}px)` }}>
-          {/* phone frame (generic, no brand) */}
+          {/* body depth: stacked slabs behind the front give the phone its thickness */}
+          {Array.from({ length: 14 }, (_, i) => (
+            <div key={i} style={{ position: 'absolute', left: -BEZEL, top: -BEZEL, width: SCREEN.w + 2 * BEZEL, height: SCREEN.h + 2 * BEZEL,
+              borderRadius: SCREEN.radius + BEZEL, opacity: bezelOn,
+              background: interpolateColors(i / 13, [0, 1], ['#4a4958', '#0e0d14']),
+              transform: `translateZ(${-(i + 1) * 3}px)` }} />
+          ))}
+          {/* front frame (generic, no brand): bevel light top-left, shade bottom-right, turquoise rim from the aura */}
           <div style={{ position: 'absolute', left: -BEZEL, top: -BEZEL, width: SCREEN.w + 2 * BEZEL, height: SCREEN.h + 2 * BEZEL,
-            borderRadius: SCREEN.radius + BEZEL, background: 'linear-gradient(145deg, #2c2b36, #0b0a10 45%, #1d1c26)',
-            boxShadow: `0 80px 160px rgba(0,0,0,0.7), 0 0 0 3px #3a3946`, opacity: bezelOn }} />
+            borderRadius: SCREEN.radius + BEZEL, background: 'linear-gradient(145deg, #3a3946, #111017 40%, #0b0a10 65%, #22212c)',
+            boxShadow: `inset 5px 5px 8px rgba(255,255,255,0.16), inset -8px -10px 14px rgba(0,0,0,0.7), 0 0 0 2px #4b4a58, 14px 0 46px ${C.turquoise}33`,
+            opacity: bezelOn }} />
+          {/* camera, in the bezel above the screen so it never covers the app */}
+          <div style={{ position: 'absolute', left: SCREEN.w / 2 - 9, top: -BEZEL / 2 - 9, width: 18, height: 18, borderRadius: '50%',
+            background: 'radial-gradient(circle at 35% 35%, #3b4a6b, #06060a 60%)', opacity: bezelOn }} />
           {/* the real screen, revealed outward from the token */}
           <div style={{ position: 'absolute', inset: 0, borderRadius: SCREEN.radius, overflow: 'hidden',
             clipPath: `circle(${revealR}px at ${TOKEN.x}px ${TOKEN.y}px)` }}>
             <Img src={staticFile('clip-01/captures/01-squad.png')} style={{ width: SCREEN.w, height: SCREEN.h, display: 'block' }} />
-            {/* screen glare */}
-            <div style={{ position: 'absolute', inset: 0, opacity: 0.5 * bezelOn,
-              background: 'linear-gradient(115deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 38%)' }} />
+            {/* glass: a reflection band that travels with the rotation, and a faint edge falloff */}
+            <div style={{ position: 'absolute', inset: 0, opacity: bezelOn,
+              background: `linear-gradient(115deg, rgba(255,255,255,0) ${glare - 14}%, rgba(255,255,255,0.13) ${glare}%, rgba(255,255,255,0.03) ${glare + 6}%, rgba(255,255,255,0) ${glare + 20}%)` }} />
+            <div style={{ position: 'absolute', inset: 0, opacity: bezelOn, boxShadow: 'inset 0 0 60px rgba(0,0,0,0.45)' }} />
           </div>
-          {/* dynamic-island style notch */}
-          <div style={{ position: 'absolute', left: SCREEN.w / 2 - 110, top: 22, width: 220, height: 64, borderRadius: 40,
-            background: '#050508', opacity: bezelOn }} />
         </div>
       </AbsoluteFill>
 
