@@ -23,7 +23,7 @@ from fpl_grounded_assistant import query_contract as contract
 from fpl_grounded_assistant.gw_live_cache import default_cache
 from fpl_grounded_assistant.query_brakes import apply_brakes
 from fpl_grounded_assistant.query_door_text import QUERY_DESCRIPTION, QUERY_PARAMETERS, QUERY_TOOL_NAME
-from fpl_grounded_assistant.query_engine import needed_gameweeks, run_query
+from fpl_grounded_assistant.query_engine import ZoneData, needed_gameweeks, run_query
 from fpl_grounded_assistant.query_spec import QuerySpecError, parse_spec
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
 
@@ -34,6 +34,8 @@ LOCALE_KEY = "_query_locale"
 #: Test seams: the day dates are placed from, and the gameweek source.
 TODAY_KEY = "_query_today"
 CACHE_KEY = "_query_cache"
+#: Test seam: the shot store to read (a DataFrame or a parquet path); absent = the owned store.
+ZONE_STORE_KEY = "_query_zone_store"
 _QUESTION_KEY = "_question"
 
 # ----------------------------------------------------------------------------------------------------- one call
@@ -114,7 +116,22 @@ def run_spec(spec: Any, bootstrap: dict[str, Any], lang: str, unused: tuple[str,
     wanted = needed_gameweeks(spec, bootstrap)
     cache = bootstrap.get(CACHE_KEY) or (default_cache() if wanted else None)
     batch = cache.load(wanted, bootstrap) if wanted else None
-    return contract.build(spec, run_query(spec, bootstrap, batch), bootstrap, lang, unused=unused)
+    zones = _zone_data(bootstrap, lang) if cat.METRICS[spec.metric].group == "zone" else None
+    return contract.build(spec, run_query(spec, bootstrap, batch, zones), bootstrap, lang, unused=unused)
+
+
+def _zone_data(bootstrap: dict[str, Any], lang: str) -> ZoneData | None:
+    """The shot store with the zonal cards' own stamp and club bridge, or None when there is none to read."""
+    from fpl_grounded_assistant import zonal_weakness as zw  # noqa: PLC0415
+    from fpl_grounded_assistant import zonal_weakness_tool as zonal  # noqa: PLC0415
+
+    store = bootstrap.get(ZONE_STORE_KEY)
+    shots = zw._load_shots(store)
+    if shots is None:
+        return None
+    stamp = zw._provenance_for(store, zonal._live_season(bootstrap), lang, zw.gw_events_of(bootstrap))
+    ids = {zonal._team_to_store_name(team): int(team["id"]) for team in bootstrap.get("teams") or []}
+    return ZoneData(shots, stamp.get("data_through_gw"), str(stamp.get("label") or ""), ids)
 
 
 QUERY_SPEC = ToolSpec(name=QUERY_TOOL_NAME, description=QUERY_DESCRIPTION, parameters=QUERY_PARAMETERS,

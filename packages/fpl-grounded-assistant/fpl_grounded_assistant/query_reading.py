@@ -52,6 +52,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "positions": {"GKP": "Porteros", "DEF": "Defensas", "MID": "Medios", "FWD": "Delanteros"},
         "all_positions": "Todas las posiciones", "except_positions": "Excepto {names}",
         "club": "Club actual: {names}", "not_club": "Club actual: excepto {names}",
+        "zone_areas": {"flank_left": "Banda izquierda del atacante", "flank_right": "Banda derecha del atacante", "box_left": "Área, izquierda del atacante", "box_centre": "Área, centro", "box_right": "Área, derecha del atacante", "edge_left": "Frontal, izquierda del atacante", "edge_centre": "Frontal, centro", "edge_right": "Frontal, derecha del atacante"},
         "set_pieces": {"penalties": "penales", "direct_freekicks": "tiros libres directos", "corners": "córners"},
         "taker": "Primer lanzador de {names}", "not_taker": "No es primer lanzador de {names}",
         "or": " o ", "of": " o de ",
@@ -65,6 +66,7 @@ WORDS: dict[str, dict[str, Any]] = {
             "ownership_then": "propiedad en ese momento", "future": "pronósticos", "flank_or_shots": "bandas y tiros",
             "past_season": "temporadas pasadas", "count_of_gws": "contar jornadas", "streak": "rachas",
             "vague_recent": "«últimamente» sin un número",
+            "zone_season_only": "las zonas solo se miden en la temporada completa",
         },
     },
     "en": {
@@ -81,6 +83,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "positions": {"GKP": "Goalkeepers", "DEF": "Defenders", "MID": "Midfielders", "FWD": "Forwards"},
         "all_positions": "All positions", "except_positions": "Except {names}",
         "club": "Current club: {names}", "not_club": "Current club: except {names}",
+        "zone_areas": {"flank_left": "Attacker's left flank", "flank_right": "Attacker's right flank", "box_left": "Box, attacker's left", "box_centre": "Box, centre", "box_right": "Box, attacker's right", "edge_left": "Edge of the box, attacker's left", "edge_centre": "Edge of the box, centre", "edge_right": "Edge of the box, attacker's right"},
         "set_pieces": {"penalties": "penalty", "direct_freekicks": "direct free kick", "corners": "corner"},
         "taker": "First {names} taker", "not_taker": "Not first {names} taker",
         "or": " or ", "of": " or ",
@@ -94,6 +97,7 @@ WORDS: dict[str, dict[str, Any]] = {
             "ownership_then": "ownership at the time", "future": "predictions", "flank_or_shots": "flanks and shots",
             "past_season": "past seasons", "count_of_gws": "counting gameweeks", "streak": "streaks",
             "vague_recent": "“lately” with no number",
+            "zone_season_only": "zones are only measured over the whole season",
         },
     },
 }
@@ -259,6 +263,8 @@ def filter_label(f: Filter, lang: str, names: _Names) -> str:
     if f.field == "club":
         listed = words["or"].join(names.club(v) for v in _values(f))
         return words["not_club" if f.op == "not" else "club"].format(names=listed)
+    if f.field == "zone":
+        return words["zone_areas"][f.value]
     if f.field == "set_piece":
         listed = words["of"].join(words["set_pieces"][v] for v in _values(f))
         return words["not_taker" if f.op == "not" else "taker"].format(names=listed)
@@ -313,6 +319,9 @@ def _position_choices(spec: QuerySpec, lang: str) -> list[dict[str, Any]]:
 
 
 def _filter_choices(spec: QuerySpec, f: Filter, lang: str, names: _Names) -> list[dict[str, Any]]:
+    if f.field == "zone":                                   # the other areas; one is always set
+        return [{"label": WORDS[lang]["zone_areas"][a], "spec": _spec_with(spec, old=f, new=Filter("zone", "eq", a))}
+                for a in cat.ZONE_AREAS if a != f.value]
     if f.field == "owned_now":
         wanted = [Filter(f.field, "lt", float(n)) for n in OWNERSHIP_CHOICES]
     elif f.field == "price":
@@ -388,6 +397,7 @@ def _parts(spec: QuerySpec, lang: str, names: _Names, result: QueryResult | None
     words = WORDS[lang]
     comparison = spec.shape == "comparison"
     snapshot = cat.METRICS[spec.metric].group == "snapshot"
+    zonal = cat.METRICS[spec.metric].group == "zone"
     parts = []
     if spec.grain == "team":
         parts.append(_part("grain", words["teams"], "team"))
@@ -396,6 +406,10 @@ def _parts(spec: QuerySpec, lang: str, names: _Names, result: QueryResult | None
     if not comparison and spec.top_n != cat.DEFAULTS["top_n"]:
         parts.append(_part("top_n", words["top"].format(n=spec.top_n), spec.top_n))
 
+    for f in spec.filters:                                  # which area: right after what is measured
+        if f.field == "zone":
+            parts.append(_part("zone", filter_label(f, lang, names), f.to_dict(),
+                               _filter_choices(spec, f, lang, names)))
     if comparison:
         parts += _comparison_parts(spec, lang, names, result)
     else:
@@ -407,7 +421,7 @@ def _parts(spec: QuerySpec, lang: str, names: _Names, result: QueryResult | None
             label += f" ({gameweeks_text(result.gameweeks, lang)})"
         if result is not None and result.provisional:
             label += f" {words['provisional']}"
-        choices = [] if snapshot else _window_choices(spec, lang)
+        choices = [] if snapshot or zonal else _window_choices(spec, lang)
         parts.append(_part("window", label, window.to_dict(), choices))
         for p in _conditions(spec.match_set):
             parts.append(_part("condition", _condition(p, lang, names, show_club=True), p.to_dict()))
@@ -459,7 +473,7 @@ def _mark_unsupported(parts: list[dict], kinds: Iterable[str], lang: str) -> Non
     """Marks the part that asks for the unsupported thing; what the spec cannot even hold gets a part of its own."""
     unnamed = []
     for kind in kinds:
-        if kind == "season_only_metric":
+        if kind in ("season_only_metric", "zone_season_only"):
             found = _mark(parts, _SETS)
         elif kind == "player_venue":
             found = _mark(parts, ("condition", "match_set", "compare_to"), lambda p: "venue" in str(p["value"]))

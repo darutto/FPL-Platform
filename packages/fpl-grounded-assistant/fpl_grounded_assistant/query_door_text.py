@@ -77,7 +77,10 @@ def build_query_parameters() -> tuple[str, dict[str, Any]]:
             "field": {"type": "string", "enum": list(cat.FILTER_FIELDS)},
             "op": {"type": "string", "enum": list(cat.OPS)},
             "value": {"description": "position GKP|DEF|MID|FWD; price in millions; club as written; owned_now percent "
-                                     "or \"low\"; minutes_in_window integer; set_piece penalties|direct_freekicks|corners."},
+                                     "or \"low\"; minutes_in_window integer; set_piece penalties|direct_freekicks|corners; "
+                                     "zone (only with the team_zone_ metrics): " + "|".join(cat.ZONE_AREAS) + "; left and right are "
+                                     "the ATTACKER's. A question about which teams or defences concede most from an area is grain team "
+                                     "and needs no club."},
             "quote": _Q}, "required": ["field", "op", "value", "quote"]}},
         "order": _wrapped({"type": "string", "enum": ["asc", "desc"]}, "Sort direction (default desc; asc for set-piece orders).", False),
         "top_n": _wrapped({"type": "integer"}, "How many rows (default 10).", False),
