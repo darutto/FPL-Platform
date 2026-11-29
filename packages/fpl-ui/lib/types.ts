@@ -1341,6 +1341,8 @@ export interface GenericCardColumn {
  * by index and drops cells past columns.length).
  */
 export interface GenericCardMeta {
+  /** One figure per match, oldest first. The key is absent on cards that have no series. */
+  match_bars?: { label: string; points: { label: string; value_text: string; size: number }[] } | null;
   accent: GenericCardAccent;
   title: string;
   subtitle: string | null;
@@ -1539,7 +1541,10 @@ export interface QueryComparisonMetric {
     total_text: string;
     /** Null for a count that has no per-match figure. */
     per_match_text: string | null;
-    series: { label: string; value_text: string }[];
+    /** The headline as a number, for the bar only (the middle of a range). */
+    size: number;
+    /** `short_text` is sent for a range, for the narrow column. */
+    series: { label: string; value_text: string; size: number; short_text?: string }[];
   }[];
 }
 

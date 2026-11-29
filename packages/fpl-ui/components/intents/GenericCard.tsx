@@ -18,6 +18,8 @@
  */
 import FootNote from '@/components/blocks/FootNote';
 import HeroStat from '@/components/blocks/HeroStat';
+import MatchBars from '@/components/blocks/MatchBars';
+import { barScale } from '@/components/blocks/tones';
 import type { GenericCardMeta } from '@/lib/types';
 import {
   CARD_BASE,
@@ -39,7 +41,7 @@ interface Props {
 export default function GenericCard({ data }: Props) {
   // R6 two players side by side: the backend sends its own payload; the plain table stays for other clients.
   if (data.involvement_compare != null) return <InvolvementCompareCard data={data.involvement_compare} />;
-  const { accent, title, subtitle, hero, pills, columns, rows, footer, position_pitch, badge_tones } = data;
+  const { accent, title, subtitle, hero, pills, columns, rows, footer, position_pitch, badge_tones, match_bars } = data;
   const accentClasses = CARD_ACCENT[accent] ?? CARD_ACCENT.gray;
   const accentHex = ACCENT_HEX[accent] ?? ACCENT_HEX.gray;
 
@@ -79,6 +81,16 @@ export default function GenericCard({ data }: Props) {
               toneClass={hero.tone != null ? GENERIC_TONE_TEXT[hero.tone] : 'text-white'}
             />
           </div>
+        )}
+
+        {/* One figure per match, oldest first (player form); null on every other card */}
+        {match_bars != null && (
+          <MatchBars
+            label={match_bars.label}
+            tone="cyan"
+            scaleMax={barScale(match_bars.points.map((point) => point.size))}
+            points={match_bars.points.map((point) => ({ label: point.label, text: point.value_text, size: point.size }))}
+          />
         )}
 
         {/* Position changes: the mini-pitch and its per-90 table (null on every other card) */}

@@ -12,7 +12,6 @@ import '@testing-library/jest-dom';
 
 import IntentRenderer from '../components/chat/IntentRenderer';
 import ShareCard from '../components/share/ShareCard';
-import { readFigure } from '../components/intents/QueryCard';
 import { selectIntentView } from '../lib/intent-renderer';
 import { QueryActionsProvider, type QueryActions } from '../lib/chat-ask';
 import { queryContextForNextTurn } from '../lib/query-context';
@@ -148,11 +147,10 @@ describe.each(COMPARISONS)('%s: the comparison card', (name) => {
         const strip = within(block).getByRole('list', { name: metrics[j].label });
         expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
           figures.series.map((match) => {
-            const figure = readFigure(match.value_text)!;
-            return (figure.range ? `≈${figure.mid.toFixed(2)}` : match.value_text) + match.label;
+            return (match.short_text ?? match.value_text) + match.label;
           }),
         );
-        for (const match of figures.series.filter((m) => readFigure(m.value_text)!.range)) {
+        for (const match of figures.series.filter((m) => m.short_text != null)) {
           expect(within(block).getByTestId('query-ranges')).toHaveTextContent(`${match.label} ${match.value_text}`);
           expect(within(strip).getByTitle(`${match.label}: ${match.value_text}`)).toBeInTheDocument();
         }
@@ -185,18 +183,11 @@ test.each(COMPARISONS)('%s: paired bars for the per-match figures only, on one s
   paired.forEach((metric) => {
     const group = bars.querySelector<HTMLElement>(`[data-metric="${metric.key}"]`)!;
     for (const side of metric.sides) expect(group).toHaveTextContent(side.value_text);
-    const mids = metric.sides.map((side) => readFigure(side.value_text)!.mid);
+    const mids = metric.sides.map((side) => side.size);
     const widths = within(group).getAllByTestId('query-bar').map((bar) => parseFloat(bar.style.width));
     widths.forEach((width, i) => expect(width).toBeCloseTo((100 * mids[i]) / Math.max(...mids), 3));
     expect(group.innerHTML).not.toMatch(/turquoise|coral/);
   });
-});
-
-test('a figure is one number or a range; anything else sizes nothing', () => {
-  expect(readFigure('1.67')).toEqual({ mid: 1.67, range: false });
-  expect(readFigure('2.93–3.04')!.range).toBe(true);
-  expect(readFigure('2.90–3.04')!.mid.toFixed(2)).toBe('2.97');
-  for (const text of ['', '–', 'n/a', '1–2–3']) expect(readFigure(text)).toBeNull();
 });
 
 test('the shared image leaves out the footnote the app shows', () => {

@@ -295,6 +295,7 @@ _CATALOGUE: dict[str, dict[Locale, str]] = {
 
     "gcard.form.title": {"en": "RECENT FORM", "es": "FORMA RECIENTE"},
     "gcard.form.hero": {"en": "POINTS \u00b7 {n} GW", "es": "PUNTOS \u00b7 {n} JOR"},
+    "gcard.form.bars": {"en": "Points per match", "es": "Puntos por partido"},
     "gcard.form.col_gw": {"en": "GW", "es": "JOR"},
     "gcard.price.title": {"en": "PRICE CHANGES", "es": "CAMBIOS DE PRECIO"},
     "gcard.price.rising": {"en": "{n} RISING", "es": "{n} SUBEN"},
