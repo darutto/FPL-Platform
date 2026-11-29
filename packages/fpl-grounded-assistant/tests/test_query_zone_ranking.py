@@ -133,7 +133,9 @@ def test_the_area_filed_as_flank_or_shots_too_does_not_stop_the_ranking(server, 
     call = zone_call(not_expressible=[{"kind": "flank_or_shots", "quote": quote}])
     block = served_query(server, monkeypatch, LEO, call)["query"]
     assert block["state"] == "complete" and block["table"]["rows"], block["message"]
-    assert any(p["kind"] == "unused" for p in block["reading"]["parts"])
+    # the area was applied: nothing is said to be unused
+    assert not any(p["kind"] == "unused" for p in block["reading"]["parts"])
+    assert "Sin usar" not in block["reading"]["text"] and "Banda izquierda del atacante" in block["reading"]["text"]
 
 
 @pytest.mark.parametrize("quote", ["tiros por la banda izquierda", "de cabeza por la izquierda", ""])
