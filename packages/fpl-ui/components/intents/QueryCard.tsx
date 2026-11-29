@@ -53,7 +53,7 @@ export default function QueryCard({ data }: { data: QueryBlock }) {
                 : data.reading
             }
             changed={data.changed_parts}
-            onPick={actions ? (spec, _part, alternative) => actions.pick(spec, alternative.label) : undefined}
+            // No onPick: the parts stay plain text until a tap can edit this card in place.
           />
         )}
 
