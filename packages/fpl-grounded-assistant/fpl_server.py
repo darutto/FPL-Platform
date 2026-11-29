@@ -2266,10 +2266,18 @@ class EoPollRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tool: Literal["get_league_eo", "get_near_rank_eo"]
-    team_id: StrictInt = Field(gt=0, lt=eo_poll.MAX_ID)
+    team_id: StrictInt | None = Field(default=None, gt=0, lt=eo_poll.MAX_ID)
     league_id: StrictInt | None = Field(default=None, gt=0, lt=eo_poll.MAX_ID)
     locale: str | None = Field(default=None, max_length=8)
     league_name: str | None = Field(default=None, max_length=eo_poll.MAX_LEAGUE_NAME)
+    gw: StrictInt | None = Field(default=None, ge=1, le=38)
+
+    @model_validator(mode="after")
+    def _team_unless_a_league_is_named(self) -> "EoPollRequest":
+        """Only a league poll that names its league may come without a team."""
+        if self.team_id is None and not (self.tool == "get_league_eo" and self.league_id is not None):
+            raise ValueError("team_id is required")
+        return self
 
 
 _EO_POLL_GATE = eo_poll.RateGate(eo_poll.POLL_MIN_INTERVAL_S)
@@ -2291,7 +2299,7 @@ def eo_poll_route(req: EoPollRequest, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=429, detail="Too Many Requests", headers={"Retry-After": "2"})
     if _bootstrap is None:
         raise HTTPException(status_code=503, detail="not ready")
-    return eo_poll.poll(req.tool, req.team_id, req.league_id, _bootstrap, req.locale, req.league_name)
+    return eo_poll.poll(req.tool, req.team_id, req.league_id, _bootstrap, req.locale, req.league_name, req.gw)
 
 
 class EoWarmRequest(BaseModel):

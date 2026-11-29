@@ -1741,6 +1741,10 @@ def ask_v2(
                 _chips = _eo_switch_chips(_orch_tool, _orch_raw, locale)
             if _chips is not None:
                 result["player_suggestions"] = _chips
+            if _orch_tool == "get_league_eo":
+                from .league_eo_tool import stage_line as _stage_line  # noqa: PLC0415
+
+                result["answer_text"] = _stage_line(_orch_raw, locale) or result["answer_text"]
             from .eo_poll import pending_marker as _pending_marker  # noqa: PLC0415
 
             _pending = _pending_marker(_orch_tool, _orch_raw)
@@ -1946,7 +1950,8 @@ def _eo_switch_chips(tool_name: str | None, raw_output: dict[str, Any], locale: 
 
     texts: list[str] = []
     if tool_name == "get_league_eo" and raw_output.get("tier") == "league":
-        texts.append(t("near_eo.title", locale))
+        if not raw_output.get("no_team"):  # "near your rank" needs a team
+            texts.append(t("near_eo.title", locale))
     elif tool_name == "get_near_rank_eo" and raw_output.get("tier") == "near":
         name = (raw_output.get("main_league") or {}).get("name")
         if name:

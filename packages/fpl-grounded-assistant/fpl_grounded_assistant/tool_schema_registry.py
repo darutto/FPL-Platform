@@ -1566,7 +1566,9 @@ NEAR_RANK_EO_SCHEMA = ToolSchema(
 LEAGUE_EO_SCHEMA = ToolSchema(
     name="get_league_eo",
     description=(
-        "Effective ownership (EO) inside the connected user's own private MINI-LEAGUE only (never for the "
+        "Effective ownership (EO) inside a private MINI-LEAGUE only: the connected user's own, or one the user's message "
+        "points at by league link, id or well-known name. Call it even with no connected team: the tool reads the "
+        "link, id, name and gameweek from the message itself. (never for the "
         "overall rank: 'overall rank', 'ranking general', 'puesto general' and 'clasificacion general' go to "
         "get_near_rank_eo): the top-EO "
         "players plus any you name, with ownership and captaincy %. Use for 'what does my league own', "
@@ -1574,6 +1576,7 @@ LEAGUE_EO_SCHEMA = ToolSchema(
         "in full (label 'exact'); big ones are sampled (label 'approx.'): quote the label. "
         "If the user has several leagues and has not said which, the result is status='needs_league' "
         "with their names and sizes: ask which one, then call again with league_name. "
+        "stage 'need_league_link' or 'gw_not_open': follow the message. "
         "status='computing' means the job just started: tell the user plainly it is not ready and to "
         "ask again in about 30 seconds; never invent numbers. status='no_team_connected' when no team "
         "is linked; 'league_too_large' / 'league_too_small' leagues cannot be read."

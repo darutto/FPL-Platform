@@ -241,6 +241,8 @@ export interface EoPending {
   league_id?: number;
   /** Set instead of `league_id` while only the leagues list was loading and the user named a league. */
   league_name?: string;
+  /** The gameweek the question asked about (league EO); the poll asks for the same one. */
+  gw?: number;
   eta_s: number;
   poll_s: number;
   max_s: number;
