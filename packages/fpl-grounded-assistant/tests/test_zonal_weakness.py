@@ -680,11 +680,11 @@ def test_team_scoped_ranking_includes_thin_sample_players_and_labels_them():
 
 def test_team_scoped_ranking_still_orders_by_fit():
     # Right Poacher: 10 × 0.10 xG = 1.0 total, share 1.0 → raw 1.0×w
-    # Thin Winger:    3 × 0.20 xG = 0.6 total, share 1.0 → raw 0.6×w
+    # Thin Winger:    3 shots, under MIN_ZONE_SHOTS → listed after, with no score
     out = get_zonal_opportunity("Palace", team="Wolves", store=_thin_team_store())
     assert [e["player"] for e in out["exploiters"]] == ["Right Poacher", "Thin Winger"]
     assert out["exploiters"][0]["fit_score"] == 10.0
-    assert out["exploiters"][1]["fit_score"] == pytest_approx(6.0, abs_=0.05)
+    assert (out["exploiters"][1]["fit_score"], out["exploiters"][1]["sample"]) == (None, "thin")
 
 
 def test_team_scoped_player_with_no_zoned_xg_is_still_excluded():

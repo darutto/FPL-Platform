@@ -592,8 +592,8 @@ describe('DefensiveZonesCard — scope + evidence (i85–i88)', () => {
     render(<DefensiveZonesCard data={scoped} />);
     const lines = screen.getAllByTestId('zonal-evidence');
     const virgil = lines.find((el) => el.getAttribute('data-origin') === 'set_piece')!;
-    expect(virgil).toHaveTextContent('53% de su xG aquí · 2 tiros · balón parado');
-    expect(virgil).toHaveTextContent('muestra corta');
+    expect(virgil).toHaveTextContent('53% de su xG aquí · 2 tiros en esta zona · balón parado');
+    expect(virgil).toHaveTextContent('muestra pequeña');
     expect(virgil.className).toContain('text-bf-gold');
   });
 
@@ -601,7 +601,7 @@ describe('DefensiveZonesCard — scope + evidence (i85–i88)', () => {
     render(<DefensiveZonesCard data={scoped} />);
     const lines = screen.getAllByTestId('zonal-evidence');
     const isak = lines.find((el) => el.getAttribute('data-origin') === 'open_play')!;
-    expect(isak).toHaveTextContent('90% de su xG aquí · 8 tiros · jugada');
+    expect(isak).toHaveTextContent('90% de su xG aquí · 8 tiros en esta zona · jugada');
     expect(isak.className).not.toContain('text-bf-gold');
   });
 
@@ -611,7 +611,7 @@ describe('DefensiveZonesCard — scope + evidence (i85–i88)', () => {
         data={{ ...scoped, exploiters: [{ ...scoped.exploiters[1], zone_shots: 1 }] }}
       />,
     );
-    expect(screen.getByTestId('zonal-evidence')).toHaveTextContent('1 tiro');
+    expect(screen.getByTestId('zonal-evidence')).toHaveTextContent('1 tiro en esta zona');
     expect(screen.getByTestId('zonal-evidence')).not.toHaveTextContent('1 tiros');
   });
 
