@@ -12,10 +12,13 @@ import time
 from collections import deque
 from typing import Any, Callable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
+from fpl_grounded_assistant import query_contract, query_tool
 from fpl_grounded_assistant.audit import make_audit_entry, write_audit_entry
 from fpl_grounded_assistant.locale_types import DEFAULT_LOCALE, Locale
+from fpl_grounded_assistant.query_spec import QuerySpecError, parse_spec
+from fpl_grounded_assistant.query_taps import apply_tap, changed_parts
 from fpl_grounded_assistant.team_card import build_team_card, data_stamp
 
 _LOG = logging.getLogger(__name__)
@@ -26,13 +29,35 @@ RATE_LIMIT_WINDOW_S = 60.0
 _MAX_TRACKED_USERS = 10_000
 
 
+class QueryTap(BaseModel):
+    """One tapped option of a reading pill. ``value`` is checked by the strict spec parse."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    part: Literal["window", "ownership", "price", "position", "minutes", "zone"]
+    value: Any
+
+
 class CardRequest(BaseModel):
+    """``team``: ``team_id``. ``query``: the card's ``spec`` with the ``tap`` to apply to it; without a tap the
+    spec is run as sent (a clarify chip)."""
+
     model_config = ConfigDict(extra="forbid")
 
     v: Literal[1] = 1
-    kind: Literal["team"]
-    team_id: StrictInt = Field(gt=0, lt=1000)
+    kind: Literal["team", "query"]
+    team_id: StrictInt | None = Field(default=None, gt=0, lt=1000)
+    spec: dict[str, Any] | None = None
+    tap: QueryTap | None = None
     locale: str | None = Field(default=None, max_length=8)
+
+    @model_validator(mode="after")
+    def _fields_of_the_kind(self) -> "CardRequest":
+        if self.kind == "team" and (self.team_id is None or self.spec is not None or self.tap is not None):
+            raise ValueError("a team card takes team_id only")
+        if self.kind == "query" and (self.spec is None or self.team_id is not None):
+            raise ValueError("a query card takes spec and an optional tap")
+        return self
 
 
 class WindowLimit:
@@ -57,11 +82,12 @@ class WindowLimit:
             return True
 
 
-def audit_card(*, user_id: str, tier: str, kind: str, outcome: str, latency_ms: int, locale: str) -> None:
+def audit_card(*, user_id: str, tier: str, kind: str, outcome: str, latency_ms: int, locale: str,
+               corrected_part: str | None = None) -> None:
     """One line per call. No question, no text, no names."""
     entry = make_audit_entry(user_id=user_id, tier=tier, question="", branch="card", outcome=outcome,
                              intent=None, tokens={}, provider=None, model=None, locale=locale,
-                             card_kind=kind, latency_ms=latency_ms)
+                             card_kind=kind, latency_ms=latency_ms, corrected_part=corrected_part)
     try:
         write_audit_entry(entry)
     except Exception as exc:  # noqa: BLE001
@@ -75,7 +101,29 @@ def card_locale(value: str | None) -> Locale:
 
 def build_card(req: CardRequest, bootstrap: dict[str, Any], locale: Locale) -> dict[str, Any] | None:
     """The response body, or ``None`` when the subject does not exist."""
+    if req.kind == "query":
+        return query_card_body(req.spec, req.tap, bootstrap, locale)
     return card_body(req.team_id, bootstrap, locale)
+
+
+def query_card_body(raw: dict[str, Any], tap: QueryTap | None, bootstrap: dict[str, Any],
+                    locale: Locale) -> dict[str, Any]:
+    """The query card for *raw* with *tap* applied: ``parse_spec`` -> ``apply_tap`` -> ``run_spec``. No brakes:
+    there is no question text to check, so the strict parse is the gate. :class:`QuerySpecError` on a spec or
+    tap it refuses."""
+    previous = parse_spec(raw)
+    spec = previous if tap is None else apply_tap(previous, tap.part, tap.value)
+    try:
+        block = query_tool.run_spec(spec, bootstrap, locale)["query"]
+    except QuerySpecError:
+        raise
+    except ValueError as error:                       # a since_date without its year: no card ever sends one
+        raise QuerySpecError("bad_value", "spec") from error
+    block["changed_parts"] = list(changed_parts(previous, spec))
+    projected = query_contract.project(block)
+    return {"v": CARD_VERSION, "kind": "query", "card": block, "final_text": query_contract.final_text(block),
+            "outcome": projected["outcome"], "supported": projected["supported"],
+            "review_passed": projected["review_passed"], "data_stamp": None}
 
 
 def card_body(team_id: int, bootstrap: dict[str, Any], locale: Locale) -> dict[str, Any] | None:

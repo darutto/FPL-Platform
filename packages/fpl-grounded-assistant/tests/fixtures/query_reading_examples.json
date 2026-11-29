@@ -71,6 +71,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -96,6 +103,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -121,6 +135,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -159,6 +180,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 5.0
+         }
         }
        },
        {
@@ -184,6 +212,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 15.0
+         }
         }
        },
        {
@@ -203,6 +238,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": null
         }
        }
       ],
@@ -242,6 +281,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -272,6 +315,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -302,6 +349,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -332,6 +383,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -387,6 +442,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -412,6 +474,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -437,6 +506,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -475,6 +551,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 5.0
+         }
         }
        },
        {
@@ -500,6 +583,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 15.0
+         }
         }
        },
        {
@@ -519,6 +609,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": null
         }
        }
       ],
@@ -558,6 +652,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -588,6 +686,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -618,6 +720,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -648,6 +754,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -741,6 +851,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -771,6 +888,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -801,6 +925,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -831,6 +962,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -874,6 +1012,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -904,6 +1046,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -934,6 +1080,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -959,6 +1109,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -1002,6 +1156,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 6.0
+         }
         }
        },
        {
@@ -1032,6 +1193,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 6.5
+         }
         }
        },
        {
@@ -1062,6 +1230,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 7.5
+         }
         }
        },
        {
@@ -1092,6 +1267,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 8.0
+         }
         }
        },
        {
@@ -1117,6 +1299,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": null
         }
        }
       ],
@@ -1185,6 +1371,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -1215,6 +1408,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -1245,6 +1445,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -1275,6 +1482,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -1318,6 +1532,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -1348,6 +1566,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -1378,6 +1600,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -1403,6 +1629,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -1446,6 +1676,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 6.0
+         }
         }
        },
        {
@@ -1476,6 +1713,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 6.5
+         }
         }
        },
        {
@@ -1506,6 +1750,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 7.5
+         }
         }
        },
        {
@@ -1536,6 +1787,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": {
+          "op": "le",
+          "value": 8.0
+         }
         }
        },
        {
@@ -1561,6 +1819,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "price",
+         "value": null
         }
        }
       ],
@@ -1795,6 +2057,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -1815,6 +2084,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -1835,6 +2111,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -1870,6 +2153,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -1896,6 +2183,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -1922,6 +2213,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -1948,6 +2243,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -1999,6 +2298,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -2019,6 +2325,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -2039,6 +2352,13 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -2074,6 +2394,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -2100,6 +2424,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -2126,6 +2454,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -2152,6 +2484,10 @@
          "order": "desc",
          "top_n": 10,
          "metric_minus": "expected_goals"
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -2239,6 +2575,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -2262,6 +2605,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -2285,6 +2635,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -2304,6 +2661,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -2376,6 +2740,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -2399,6 +2770,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -2422,6 +2800,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -2441,6 +2826,13 @@
          "filters": [],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -2591,6 +2983,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -2637,6 +3036,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -2683,6 +3089,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -2729,6 +3142,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -2791,6 +3211,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -2837,6 +3261,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -2883,6 +3311,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -2929,6 +3361,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        },
        {
@@ -2970,6 +3406,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -3027,6 +3467,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "price",
+         "value": null
         }
        }
       ],
@@ -3101,6 +3545,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 90
+         }
         }
        },
        {
@@ -3150,6 +3601,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 270
+         }
         }
        },
        {
@@ -3199,6 +3657,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 450
+         }
         }
        },
        {
@@ -3243,6 +3708,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": null
         }
        }
       ],
@@ -3330,6 +3799,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -3376,6 +3852,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -3422,6 +3905,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -3468,6 +3958,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -3530,6 +4027,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -3576,6 +4077,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -3622,6 +4127,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -3668,6 +4177,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        },
        {
@@ -3709,6 +4222,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -3766,6 +4283,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "price",
+         "value": null
         }
        }
       ],
@@ -3840,6 +4361,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 90
+         }
         }
        },
        {
@@ -3889,6 +4417,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 270
+         }
         }
        },
        {
@@ -3938,6 +4473,13 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": {
+          "op": "ge",
+          "value": 450
+         }
         }
        },
        {
@@ -3982,6 +4524,10 @@
          ],
          "order": "desc",
          "top_n": 5
+        },
+        "tap": {
+         "part": "minutes",
+         "value": null
         }
        }
       ],
@@ -4078,6 +4624,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -4108,6 +4658,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -4138,6 +4692,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -4168,6 +4726,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -4248,6 +4810,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -4278,6 +4844,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -4308,6 +4878,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -4338,6 +4912,10 @@
          ],
          "order": "asc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -4421,6 +4999,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -4440,6 +5025,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -4459,6 +5051,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -4478,6 +5077,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -4512,6 +5118,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -4537,6 +5147,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -4562,6 +5176,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -4587,6 +5205,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -4636,6 +5258,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -4655,6 +5284,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -4674,6 +5310,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -4693,6 +5336,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -4727,6 +5377,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -4752,6 +5406,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -4777,6 +5435,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -4802,6 +5464,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -5022,6 +5688,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -5042,6 +5715,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -5062,6 +5742,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -5121,6 +5808,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -5141,6 +5835,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -5161,6 +5862,13 @@
          "order": "asc",
          "top_n": 10,
          "metric_plus": "team_clean_sheets"
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -5248,6 +5956,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -5277,6 +5992,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -5306,6 +6028,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -5355,6 +6084,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -5380,6 +6113,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -5405,6 +6142,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -5430,6 +6171,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        },
        {
@@ -5449,6 +6194,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -5508,6 +6257,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -5537,6 +6293,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -5566,6 +6329,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -5615,6 +6385,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -5640,6 +6414,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -5665,6 +6443,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -5690,6 +6472,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        },
        {
@@ -5709,6 +6495,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": null
         }
        }
       ],
@@ -5784,6 +6574,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -5807,6 +6604,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -5830,6 +6634,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -5875,6 +6686,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -5900,6 +6715,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -5925,6 +6744,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -5950,6 +6773,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -6003,6 +6830,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -6026,6 +6860,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -6049,6 +6890,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -6094,6 +6942,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -6119,6 +6971,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -6144,6 +7000,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -6169,6 +7029,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -6252,6 +7116,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -6277,6 +7148,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -6302,6 +7180,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -6341,6 +7226,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -6371,6 +7260,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -6401,6 +7294,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -6431,6 +7328,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -6498,6 +7399,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -6523,6 +7431,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -6548,6 +7463,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -6587,6 +7509,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -6617,6 +7543,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -6647,6 +7577,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -6677,6 +7611,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -6764,6 +7702,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -6787,6 +7732,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -6810,6 +7762,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -6855,6 +7814,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -6880,6 +7843,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -6905,6 +7872,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -6930,6 +7901,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -6983,6 +7958,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -7006,6 +7988,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -7029,6 +8018,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -7074,6 +8070,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -7099,6 +8099,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -7124,6 +8128,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -7149,6 +8157,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -7232,6 +8244,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -7257,6 +8276,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -7282,6 +8308,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -7320,6 +8353,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 5.0
+         }
         }
        },
        {
@@ -7345,6 +8385,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 15.0
+         }
         }
        },
        {
@@ -7364,6 +8411,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": null
         }
        }
       ],
@@ -7403,6 +8454,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -7433,6 +8488,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -7463,6 +8522,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -7493,6 +8556,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -7558,6 +8625,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -7583,6 +8657,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -7608,6 +8689,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -7646,6 +8734,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 5.0
+         }
         }
        },
        {
@@ -7671,6 +8766,13 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": {
+          "op": "lt",
+          "value": 15.0
+         }
         }
        },
        {
@@ -7690,6 +8792,10 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "ownership",
+         "value": null
         }
        }
       ],
@@ -7729,6 +8835,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -7759,6 +8869,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -7789,6 +8903,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -7819,6 +8937,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -7914,6 +9036,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -7939,6 +9065,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -7964,6 +9094,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -7989,6 +9123,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -8052,6 +9190,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -8077,6 +9219,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -8102,6 +9248,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -8127,6 +9277,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -8198,6 +9352,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -8217,6 +9378,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -8236,6 +9404,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -8270,6 +9445,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -8295,6 +9474,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -8320,6 +9503,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -8345,6 +9532,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -8394,6 +9585,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -8413,6 +9611,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        },
        {
@@ -8432,6 +9637,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "season",
+          "value": true
+         }
         }
        }
       ],
@@ -8466,6 +9678,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -8491,6 +9707,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -8516,6 +9736,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -8541,6 +9765,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -8612,6 +9840,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -8631,6 +9866,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -8650,6 +9892,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -8684,6 +9933,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -8709,6 +9962,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -8734,6 +9991,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -8759,6 +10020,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],
@@ -8808,6 +10073,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 3
+         }
         }
        },
        {
@@ -8827,6 +10099,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 5
+         }
         }
        },
        {
@@ -8846,6 +10125,13 @@
          "filters": [],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "window",
+         "value": {
+          "pred": "last_n",
+          "value": 10
+         }
         }
        }
       ],
@@ -8880,6 +10166,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "GKP"
         }
        },
        {
@@ -8905,6 +10195,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "DEF"
         }
        },
        {
@@ -8930,6 +10224,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "MID"
         }
        },
        {
@@ -8955,6 +10253,10 @@
          ],
          "order": "desc",
          "top_n": 10
+        },
+        "tap": {
+         "part": "position",
+         "value": "FWD"
         }
        }
       ],

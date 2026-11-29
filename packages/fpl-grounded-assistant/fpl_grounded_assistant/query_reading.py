@@ -292,6 +292,11 @@ def _spec_with(spec: QuerySpec, *, match_set: tuple[Predicate, ...] | None = Non
     return changed.to_dict()
 
 
+def _tap(part: str, value: Any) -> dict[str, Any]:
+    """What ``POST /card`` is sent for an option (``query_taps.apply_tap``)."""
+    return {"part": part, "value": value}
+
+
 def _window_choices(spec: QuerySpec, lang: str) -> list[dict[str, Any]]:
     current = _window(spec.match_set)
     conditions = tuple(_conditions(spec.match_set))
@@ -301,7 +306,8 @@ def _window_choices(spec: QuerySpec, lang: str) -> list[dict[str, Any]]:
             continue
         preds = ((window,) if window.pred != "season" else ()) + conditions
         preds = tuple(sorted(preds, key=lambda p: (cat.PREDICATES.index(p.pred), str(p.value)))) or (window,)
-        out.append({"label": _window_words(window, lang)[0], "spec": _spec_with(spec, match_set=preds)})
+        out.append({"label": _window_words(window, lang)[0], "spec": _spec_with(spec, match_set=preds),
+                    "tap": _tap("window", window.to_dict())})
     return out
 
 
@@ -310,18 +316,23 @@ def _position_choices(spec: QuerySpec, lang: str) -> list[dict[str, Any]]:
     rest = tuple(f for f in spec.filters if f.field != "position")
     current = [f for f in spec.filters if f.field == "position"]
     base = replace(spec, filters=rest)
-    out = [{"label": words["positions"][p], "spec": _spec_with(base, new=Filter("position", "eq", p))}
+    out = [{"label": words["positions"][p], "spec": _spec_with(base, new=Filter("position", "eq", p)),
+            "tap": _tap("position", p)}
            for p in cat.POSITIONS
            if not (len(current) == 1 and current[0].op == "eq" and current[0].value == p)]
     if current:
-        out.append({"label": words["all_positions"], "spec": base.to_dict()})
+        out.append({"label": words["all_positions"], "spec": base.to_dict(), "tap": _tap("position", None)})
     return out
 
 
 def _filter_choices(spec: QuerySpec, f: Filter, lang: str, names: _Names) -> list[dict[str, Any]]:
     if f.field == "zone":                                   # the other areas; one is always set
-        return [{"label": WORDS[lang]["zone_areas"][a], "spec": _spec_with(spec, old=f, new=Filter("zone", "eq", a))}
+        return [{"label": WORDS[lang]["zone_areas"][a], "spec": _spec_with(spec, old=f, new=Filter("zone", "eq", a)),
+                 "tap": _tap("zone", a)}
                 for a in cat.ZONE_AREAS if a != f.value]
+    if sum(other.field == f.field for other in spec.filters) > 1:
+        return []                                           # one tap sets the whole part: not offered for two
+    part = {"owned_now": "ownership", "price": "price", "minutes_in_window": "minutes"}.get(f.field)
     if f.field == "owned_now":
         wanted = [Filter(f.field, "lt", float(n)) for n in OWNERSHIP_CHOICES]
     elif f.field == "price":
@@ -335,10 +346,11 @@ def _filter_choices(spec: QuerySpec, f: Filter, lang: str, names: _Names) -> lis
         wanted = [Filter(f.field, "ge", n) for n in MINUTES_CHOICES]
     else:
         return []
-    out = [{"label": filter_label(w, lang, names), "spec": _spec_with(spec, old=f, new=w)}
+    out = [{"label": filter_label(w, lang, names), "spec": _spec_with(spec, old=f, new=w),
+            "tap": _tap(part, {"op": w.op, "value": w.to_dict()["value"]})}
            for w in wanted if w != f]
     # Removing the filter is the "all" choice.
-    out.append({"label": _all_label(f.field, lang), "spec": _spec_with(spec, old=f)})
+    out.append({"label": _all_label(f.field, lang), "spec": _spec_with(spec, old=f), "tap": _tap(part, None)})
     return out
 
 
