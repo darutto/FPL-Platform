@@ -156,7 +156,8 @@ TOP_PLAYERS_PER_ZONE: int = 5
 #: Number of weakest zones surfaced (top by delta_vs_avg).
 TOP_WEAK_ZONES: int = 2
 
-#: T4b card — opportunity coding per in-box lateral zone, driven by
+#: T4b card — zone coding: "opp" marks the single best zone (see ``_top_weak``), "warm" any other zone above the
+#: average, "cool" the rest. The percentages also set the verdict's strength, read on the best zone, from
 #: ``pct_over_avg = (xga_per_game / league_avg − 1) × 100``. "opp" = clearly
 #: above league average (your best zone), "warm" = slightly above, "cool" =
 #: at/below. Hand-tuned card heuristic, not a scoring-engine signal.
@@ -164,7 +165,7 @@ OPPORTUNITY_OPP_MIN_PCT: float = 15.0
 OPPORTUNITY_WARM_MIN_PCT: float = 1.0
 
 #: T4b zone-fit score scale. ``fit_score`` normalises the ranking value
-#: ``zone_share × total_xg × max(pct_over_avg, 0) / 100`` to 0–10 across the
+#: ``zone_share × total_xg × delta_vs_avg`` to 0–10 across the
 #: returned exploiters (10.0 = this answer's best zone/profile cross). The
 #: delta weight is multiplicative so a modest scorer who concentrates xG in
 #: a clearly-weak zone (+70%) outranks a volume scorer in a barely-weak one
@@ -613,19 +614,18 @@ def _pct_over_avg(per_game: float, league_avg: float) -> float:
     return round((per_game / league_avg - 1.0) * 100.0, 1)
 
 
-def _opportunity_level(pct_over_avg: float) -> str:
-    """Map a zone's pct_over_avg to the card's opportunity coding."""
-    if pct_over_avg >= OPPORTUNITY_OPP_MIN_PCT:
-        return "opp"
-    if pct_over_avg >= OPPORTUNITY_WARM_MIN_PCT:
-        return "warm"
-    return "cool"
-
-
-
-
 def _top_weak(weakest: list[dict[str, Any]]) -> dict[str, Any] | None:
-    return next((z for z in weakest if z["delta_vs_avg"] > 0), None)
+    """THE best zone, the one rule every surface uses: the most extra chances (xG) per match over the league
+    (``delta_vs_avg``; *weakest* is sorted by it) among zones at least ``OPPORTUNITY_WARM_MIN_PCT`` above it. The
+    percentage is its label, never what ranks it: a high percentage of very little is not the best zone."""
+    return next((z for z in weakest if z["delta_vs_avg"] > 0
+                 and _pct_over_avg(z["xga_per_game"], z["league_avg"]) >= OPPORTUNITY_WARM_MIN_PCT), None)
+
+
+def _higher_pct_elsewhere(zones: list[dict[str, Any]]) -> bool:
+    """Some zone's percentage would read as clear. With a best zone under that, "no zone is clearly above average"
+    would be false."""
+    return any(_pct_over_avg(z["xga_per_game"], z["league_avg"]) >= OPPORTUNITY_OPP_MIN_PCT for z in zones)
 
 
 def weakness_strength(weakest: list[dict[str, Any]]) -> str:
@@ -661,7 +661,7 @@ def _weakness_label(weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCA
 
 def _opportunity_verdict(
     team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False,
-    high: bool = False,
+    high: bool = False, higher_pct: bool = False,
 ) -> str:
     """Spanish card verdict — attacker/opportunity frame ("ataca por…"),
     headline pct included. Never "débil por", never buy/sell. A marginal
@@ -675,13 +675,15 @@ def _opportunity_verdict(
     depth, lat = _split_zone(top["zone"])
     pct = _pct_over_avg(top["xga_per_game"], top["league_avg"])
     kind = ("marginal_high" if high else "marginal") if strength == "marginal" else "clear"
+    if strength == "marginal" and higher_pct:
+        kind = "best_small_pct"
     key = f"zonal.verdict_{kind}{sfx}"
     return t(key, locale, team=team, side=_side(lat, locale), depth=_depth(depth, locale), pct=pct)
 
 
 def _weakness_verdict(
     team: str, weakest: list[dict[str, Any]], locale: Locale = DEFAULT_LOCALE, past: bool = False,
-    high: bool = False,
+    high: bool = False, higher_pct: bool = False,
 ) -> str:
     """Spanish one-liner for the text tool — same attacker/opportunity
     frame as the card ("ataca por…"). Never buy/sell."""
@@ -690,7 +692,7 @@ def _weakness_verdict(
     if not above or weakness_strength(weakest) == "none":
         return t(f"zonal.verdict_none{'_high' if high else ''}{sfx}", locale, team=team)
     if weakness_strength(weakest) == "marginal":
-        return _opportunity_verdict(team, weakest, locale, past, high)
+        return _opportunity_verdict(team, weakest, locale, past, high, higher_pct)
     parts = []
     for zone_row in above:
         depth, lat = _split_zone(zone_row["zone"])
@@ -774,7 +776,7 @@ def get_zonal_weakness(
             "penalty_xga": round(pen_xga, 4),
             "penalty_xga_per_game": round(pen_xga / n_games, 4) if n_games else 0.0,
         },
-        "verdict": _weakness_verdict(matched, weakest, locale, past, high),
+        "verdict": _weakness_verdict(matched, weakest, locale, past, high, _higher_pct_elsewhere(zones_out)),
         "data_provenance": provenance,
     }
 
@@ -797,6 +799,13 @@ def zonal_weakness_card_fields(
     same math, never two copies that can drift.
     """
     zone_rows = {z["zone"]: z for z in weakness["zones"]}
+    best = _top_weak(weakness["weakest_zones"])
+    best_zone = best["zone"] if best else None
+
+    def _level(zone: str, pct: float) -> str:
+        if zone == best_zone:                      # the one «tu mejor zona»: the zone the verdict names
+            return "opp"
+        return "cool" if pct < OPPORTUNITY_WARM_MIN_PCT else "warm"
 
     def _cells(depth: str) -> list[dict[str, Any]]:
         cells: list[dict[str, Any]] = []
@@ -808,7 +817,7 @@ def zonal_weakness_card_fields(
                     "lateral": lat,
                     "zone": row["zone"],
                     "pct_over_avg": pct,
-                    "opportunity_level": _opportunity_level(pct),
+                    "opportunity_level": _level(row["zone"], pct),
                 }
             )
         return cells
@@ -1141,8 +1150,7 @@ def get_zonal_opportunity(
         if zone_row["delta_vs_avg"] <= 0:
             continue
         zone = zone_row["zone"]
-        pct = _pct_over_avg(zone_row["xga_per_game"], zone_row["league_avg"])
-        weight = max(pct, 0.0) / 100.0
+        weight = zone_row["delta_vs_avg"]        # extra chances per match: the rule that names the best zone
         for player, info in shares.items():
             if player in excluded_players:
                 continue
@@ -1231,7 +1239,8 @@ def get_zonal_opportunity(
         "frontal_zones": card_fields["frontal_zones"],
         "weakness_label": card_fields["weakness_label"],
         "verdict": _opportunity_verdict(matched, weakness["weakest_zones"], locale, past,
-                                        bool(level and level["above_average"])),
+                                        bool(level and level["above_average"]),
+                                        _higher_pct_elsewhere(weakness["zones"])),
         "penalty_context": weakness["penalty_context"],
         "data_provenance": provenance,
     }

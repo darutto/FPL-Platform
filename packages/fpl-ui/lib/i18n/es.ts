@@ -575,7 +575,7 @@ export const es = {
   'z.level.avg': 'Media de la liga',
   'z.level.goals': 'Goles recibidos por partido',
   'z.kicker': 'Dónde atacar a',
-  'z.legend': 'Cuanto más verde, mayor tu ventaja.',
+  'z.legend': 'En turquesa, tu mejor zona: la que más ocasiones (xG) de más concede.',
   'z.avg': '≈ media',
   'z.insideBox': 'Dentro del área',
   'z.edgeBox': 'Frontal del área',

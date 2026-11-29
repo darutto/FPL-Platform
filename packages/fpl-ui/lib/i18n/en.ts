@@ -574,7 +574,7 @@ export const en: typeof es = {
   'z.level.avg': 'League average',
   'z.level.goals': 'Goals conceded per match',
   'z.kicker': 'Where to attack',
-  'z.legend': 'The greener, the bigger your edge.',
+  'z.legend': 'In turquoise, your best zone: the one conceding the most extra chances (xG).',
   'z.avg': '≈ average',
   'z.insideBox': 'Inside the box',
   'z.edgeBox': 'Edge of the box',
