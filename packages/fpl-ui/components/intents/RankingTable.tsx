@@ -154,7 +154,7 @@ function RankingSection({
 
   return (
     <section>
-      <h3 className="px-4 py-2 text-[11px] font-extrabold uppercase tracking-wide text-bf-gold">
+      <h3 className="px-4 py-2 text-[12px] font-extrabold uppercase tracking-wide text-bf-gold">
         {title}
       </h3>
       {entries.length > 0 ? (
@@ -167,7 +167,7 @@ function RankingSection({
           of padding the slot with a weak player. */}
       {hipsterEntry != null && (
         <div className="border-t border-bf-turquoise/20">
-          <p className="px-4 pt-2 text-[10px] font-extrabold uppercase tracking-wide text-bf-turquoise">
+          <p className="px-4 pt-2 text-[12px] font-extrabold uppercase tracking-wide text-bf-turquoise">
             {t('ranking.hipster')}
             {hipster?.selected_by_percent != null &&
               t('ranking.hipsterOwnedBy', { pct: hipster.selected_by_percent.toFixed(1) })}
@@ -182,7 +182,7 @@ function RankingSection({
       )}
       {anchored != null && (
         <div className="border-t border-bf-turquoise/20">
-          <p className="px-4 pt-2 text-[10px] font-extrabold uppercase tracking-wide text-bf-turquoise">
+          <p className="px-4 pt-2 text-[12px] font-extrabold uppercase tracking-wide text-bf-turquoise">
             {t('ranking.goodToKnow')}
           </p>
           <RankingRows entries={[anchored]} markOwned={markOwned} all={all} />
@@ -252,10 +252,10 @@ function RankRow({
           {position ? `${team_short} · ${position}` : team_short}
         </span>
         {markOwned && entry.owned && (
-          <span className="ml-1.5 text-[10px] font-bold text-bf-turquoise">{t('ranking.owned')}</span>
+          <span className="ml-1.5 text-[12px] font-bold text-bf-turquoise">{t('ranking.owned')}</span>
         )}
         {set_piece_notes.length > 0 && (
-          <span className="ml-1.5 text-[10px] text-bf-turquoise" title={set_piece_notes.join(', ')}>
+          <span className="ml-1.5 text-[12px] text-bf-turquoise" title={set_piece_notes.join(', ')}>
             ★
           </span>
         )}
@@ -268,7 +268,7 @@ function RankRow({
 
       {/* Tier badge */}
       <span className={`flex-shrink-0 ${TIER_BADGE_BASE} ${badgeClass}`}>
-        <span className="text-[11px] leading-none">{icon}</span>
+        <span className="text-[12px] leading-none">{icon}</span>
         {t(labelKey)}
       </span>
     </div>
@@ -276,12 +276,12 @@ function RankRow({
     {/* The factors sit beside the score, never inside it. Neutral tone: this
         is context for a decision, not a warning. */}
     {factors.length > 0 && (
-      <p className="px-4 pb-2 text-[11px] leading-snug text-bf-gray">{factors.join(' · ')}</p>
+      <p className="px-4 pb-2 text-[12px] leading-snug text-bf-gray">{factors.join(' · ')}</p>
     )}
 
     {/* Anchored only where the order and the factors disagree. */}
     {note != null && (
-      <p className="mx-4 mb-2.5 border-l-2 border-bf-turquoise/60 pl-2.5 text-[11px] leading-snug text-bf-turquoise">
+      <p className="mx-4 mb-2.5 border-l-2 border-bf-turquoise/60 pl-2.5 text-[12px] leading-snug text-bf-turquoise">
         {note}
       </p>
     )}

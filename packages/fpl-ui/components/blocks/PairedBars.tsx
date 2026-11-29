@@ -33,7 +33,7 @@ export default function PairedBars({ rows, testId, barTestId }: Props) {
             <MetricTitle label={row.label} unit={row.unit} />
             {row.items.map((item, i) => (
               <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
-                <span className="truncate text-[11px] text-bf-gray">{item.label}</span>
+                <span className="truncate text-[13px] text-bf-gray">{item.label}</span>
                 <span aria-hidden="true" className="h-2 overflow-hidden rounded bg-black/25">
                   <span
                     data-testid={barTestId}

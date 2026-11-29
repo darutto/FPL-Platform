@@ -35,7 +35,7 @@ export default function MatchBars({ label, points, scaleMax, tone }: Props) {
           title={point.shortText != null ? `${point.label}: ${point.text}` : undefined}
           className="flex flex-col items-center gap-1"
         >
-          <span className="whitespace-nowrap font-display text-[11px] leading-none tracking-tighter text-white">
+          <span className="whitespace-nowrap font-display text-[12px] leading-none tracking-tighter text-white">
             {point.shortText ?? point.text}
           </span>
           <span aria-hidden="true" className="flex h-6 w-full items-end justify-center border-b border-white/15">
@@ -44,7 +44,7 @@ export default function MatchBars({ label, points, scaleMax, tone }: Props) {
               style={{ height: `${barPercent(point.size, scaleMax)}%` }}
             />
           </span>
-          <span className="text-[9px] font-bold uppercase leading-none text-bf-gray">{point.label}</span>
+          <span className="text-[12px] font-bold uppercase leading-none text-bf-gray">{point.label}</span>
         </li>
       ))}
     </ul>

@@ -143,12 +143,12 @@ function Comparison({ data }: { data: QueryComparison }) {
           >
             <div>
               <h3 className="font-extrabold leading-snug text-white">{side.title}</h3>
-              <p className="text-[11px] text-bf-gray">{side.detail}</p>
+              <p className="text-[12px] text-bf-gray">{side.detail}</p>
             </div>
             {data.metrics.map((metric) => (
               <MetricBlock key={metric.key} metric={metric} side={i} />
             ))}
-            <p className="mt-auto text-[11px] text-bf-gray/70">{side.venue_text}</p>
+            <p className="mt-auto text-[12px] text-bf-gray/70">{side.venue_text}</p>
           </section>
         ))}
       </div>
@@ -189,7 +189,7 @@ function MetricBlock({ metric, side }: { metric: QueryComparisonMetric; side: nu
       />
       {/* A tooltip does not exist on a phone, so each range is also written out. */}
       {ranges.length > 0 && (
-        <p data-testid="query-ranges" className="text-[10px] leading-snug text-bf-gray/70">
+        <p data-testid="query-ranges" className="text-[12px] leading-snug text-bf-gray/70">
           ≈ {t('query.midpoint')}: {ranges.map((match) => `${match.label} ${match.value_text}`).join(' · ')}
         </p>
       )}
