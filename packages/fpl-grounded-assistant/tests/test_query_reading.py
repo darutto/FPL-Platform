@@ -195,6 +195,10 @@ def _canonical(spec):
 def _vocabulary():
     """Every metric x operator x second metric x order, and every window, condition, filter and top_n on a
     base spec at both grains, alone and in pairs."""
+    for metric in cat.metric_ids("zone"):               # a zone metric exists only with its area
+        for area, order, top_n in itertools.product(cat.ZONE_AREAS, ("asc", "desc"), (10, 5)):
+            yield {"metric": metric, "order": order, "top_n": top_n, "filters": [flt("zone", "eq", area)]}
+        yield {"metric": metric, "filters": [flt("zone", "eq", "flank_left"), flt("club", "eq", "Arsenal")]}
     for metric, row in cat.METRICS.items():
         for operator in cat.operators_for(metric):
             key = cat.OPERATORS[operator]["second_metric"]
@@ -279,7 +283,7 @@ def test_the_generator_reaches_every_metric_predicate_and_filter(vocabulary_spec
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_unsupported_kind_has_its_own_words(lang):
-    kinds = set(cat.UNSUPPORTED_KINDS) | {"season_only_metric"}
+    kinds = set(cat.UNSUPPORTED_KINDS) | {"season_only_metric", "zone_season_only"}
     assert set(WORDS[lang]["kinds"]) == kinds
     assert len(set(WORDS[lang]["kinds"].values())) == len(kinds)
 
