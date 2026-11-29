@@ -1,6 +1,7 @@
 {
   "generic_card": {
     "accent": "turquoise",
+    "match_bars": null,
     "badge_tones": {
       "La liga lo tiene": "neutral",
       "Mayor EO": "neutral",

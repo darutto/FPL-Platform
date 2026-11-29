@@ -121,6 +121,8 @@ class GenericCardMeta:
     #: Position changes: the mini-pitch (old -> new starting role, or FPL listing -> played role) and its per-90 table.
     #: ``None`` everywhere else. Built deterministically from tool output (atomic_tool_cards), never from LLM text.
     position_pitch: "dict[str, Any] | None" = field(default=None, compare=False, hash=False)
+    #: One figure per match, oldest first: {label, points: [{label, value_text, size}]}. Null on every other card.
+    match_bars: "dict[str, Any] | None" = field(default=None, compare=False, hash=False)
     #: Optional badge text -> tone (good|warn|bad|neutral): a badge cell whose text is a key is drawn in that tone
     #: instead of the tone the UI infers from status words. ``None`` on every card
     #: that does not need it.
@@ -210,7 +212,15 @@ def compose_player_form(meta: "PlayerFormMeta", locale: Locale = DEFAULT_LOCALE)
         for e in history
     )
 
+    # The same figures as the PTS column, in the order they were played (the table is newest first).
+    match_bars = {
+        "label": t("gcard.form.bars", locale),
+        "points": [{"label": f"GW{int(e.gameweek)}", "value_text": str(int(e.total_points)),
+                    "size": int(e.total_points)} for e in reversed(history)],
+    } if history else None
+
     return GenericCardMeta(
+        match_bars=match_bars,
         accent="turquoise",
         title=t("gcard.form.title", locale),
         subtitle=subtitle,
@@ -604,6 +614,7 @@ def generic_card_to_dict(card: "GenericCardMeta | None") -> "dict[str, Any] | No
         # R6 two-player payload; null on every other card (same key set as the dataclass serializer, _to_dict).
         "involvement_compare": card.involvement_compare,
         "position_pitch": card.position_pitch,
+        "match_bars": card.match_bars,
         # badge text -> tone, set by the EO cards only; null on every other card (same key set as _to_dict)
         "badge_tones": dict(card.badge_tones) if card.badge_tones else None,
     }

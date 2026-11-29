@@ -1,6 +1,7 @@
 {
   "generic_card": {
     "accent": "turquoise",
+    "match_bars": null,
     "badge_tones": {
       "Cerca de ti lo tienen": "neutral",
       "Mayor EO": "neutral",
