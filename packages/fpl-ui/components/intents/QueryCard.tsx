@@ -10,11 +10,12 @@
  */
 import FootNote from '@/components/blocks/FootNote';
 import HeroStat from '@/components/blocks/HeroStat';
+import { useRef, useState } from 'react';
 import MatchBars from '@/components/blocks/MatchBars';
 import MetricTitle from '@/components/blocks/MetricTitle';
 import PairedBars from '@/components/blocks/PairedBars';
 import { barScale } from '@/components/blocks/tones';
-import type { QueryBlock, QueryComparison, QueryComparisonMetric } from '@/lib/types';
+import type { QueryBlock, QueryCardChange, QueryComparison, QueryComparisonMetric } from '@/lib/types';
 import { ACCENT_HEX, CARD_ACCENT, CARD_BASE } from '@/lib/theme';
 import { FingerprintWaves } from './CardOrnaments';
 import { useQueryActions } from '@/lib/chat-ask';
@@ -32,15 +33,35 @@ export default function QueryCard({ data }: { data: QueryBlock }) {
   const complete = data.state === 'complete';
   const comparison = complete && data.comparison != null;
   const showNotThis = actions != null && data.spec != null && data.reading != null;
+  // One edit at a time per card, so a late answer can never overwrite a newer one. Other cards stay free.
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const edit = async (change: QueryCardChange) => {
+    if (actions == null || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await actions.edit(data, change);
+    } catch {
+      setFailed(true);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+  const spec = data.spec;
 
   return (
     <div
       data-testid="query-card"
       data-state={data.state}
+      aria-busy={busy || undefined}
       className={`mt-3 text-sm ${CARD_BASE} ${comparison ? CARD_ACCENT.cyan.border : CARD_ACCENT.gray.border}`}
     >
       {comparison && <FingerprintWaves color={ACCENT_HEX.cyan} corner="br" />}
-      <div className="relative z-10 space-y-3 p-4">
+      <div className={`relative z-10 space-y-3 p-4${busy ? ' pointer-events-none opacity-60' : ''}`}>
         {comparison && (
           <span className="block text-xs font-extrabold uppercase tracking-wide text-bf-cyan">{t('cmp.label')}</span>
         )}
@@ -53,7 +74,13 @@ export default function QueryCard({ data }: { data: QueryBlock }) {
                 : data.reading
             }
             changed={data.changed_parts}
-            // No onPick: the parts stay plain text until a tap can edit this card in place.
+            onPick={
+              actions && spec != null
+                ? (_spec, _part, alternative) => {
+                    if (alternative.tap) void edit({ spec, tap: alternative.tap });
+                  }
+                : undefined
+            }
           />
         )}
 
@@ -75,13 +102,20 @@ export default function QueryCard({ data }: { data: QueryBlock }) {
         {/* The unchecked-totals line stays in the app; a shared image leaves it out. */}
         <FootNote lines={[data.footnote]} hideInShare testId="query-footnote" />
 
+        {failed && (
+          <p role="alert" className="text-[12px] text-amber-300">
+            {t('query.retry')}
+          </p>
+        )}
+
         {actions != null && (data.chips.length > 0 || showNotThis) && (
           <div className="flex flex-wrap gap-2">
             {data.chips.map((chip) => (
               <button
                 key={chip.label}
                 type="button"
-                onClick={() => actions.pick(chip.spec, chip.label)}
+                disabled={busy}
+                onClick={() => void edit({ spec: chip.spec })}
                 className={`${CHIP} border-bf-turquoise/40 bg-bf-turquoise/10 text-bf-turquoise hover:bg-bf-turquoise/20`}
               >
                 {chip.label}

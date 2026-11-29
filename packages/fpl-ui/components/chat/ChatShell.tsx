@@ -32,8 +32,9 @@ import { generateId } from '@/lib/id';
 import { buildSessionSeed } from '@/lib/session-seed';
 import { planStateForNextTurn } from '@/lib/plan-state';
 import { queryContextForNextTurn } from '@/lib/query-context';
+import { fetchQueryCard } from '@/lib/query-card';
 import { fetchTeamCard, isLatestTeamCard, teamCardResponse, visibleTeamCards } from '@/lib/team-card';
-import type { AskResponse, QuerySpecDict, SquadContext, Suggestion, TeamChipMeta } from '@/lib/types';
+import type { AskResponse, QueryBlock, QueryCardChange, SquadContext, Suggestion, TeamChipMeta } from '@/lib/types';
 import {
   WIZARD_ARMING_INTENTS,
   isLeaguePickSuggestion,
@@ -259,8 +260,6 @@ export default function ChatShell() {
     selectedPlayerSessionId?: string | null,
     // A league the user has just picked: it goes on THIS request, before the state update lands.
     leagueIdOverride?: number | null,
-    // A tapped query pill or chip: the typed spec to run. rawInput is then only its label.
-    querySpec?: QuerySpecDict,
   ) => {
     const teamAtSend = teamIdRef.current; // the team this question is asked for
     const trimmed = rawInput.trim();
@@ -275,7 +274,7 @@ export default function ChatShell() {
     // escape hatch out of the wizard into something else.
     const isEscapeHatch = /^[/@]/.test(trimmed);
     const input =
-      querySpec == null && selectedPlayerId == null && compareWizard != null && !isEscapeHatch
+      selectedPlayerId == null && compareWizard != null && !isEscapeHatch
         ? compareWizard.playerA == null
           ? `${compareCommand} ${trimmed}`
           : `${compareCommand} ${compareWizard.playerA} vs ${trimmed}`
@@ -329,8 +328,8 @@ export default function ChatShell() {
       let responseSessionId: string | null = null;
 
       const planState = planStateForNextTurn(messages);
-      // A typed message right after a query answer carries that answer's spec; a tap carries its own.
-      const queryContext = querySpec == null ? queryContextForNextTurn(messages, notThisRef.current) : undefined;
+      // A typed message right after a query answer carries that answer's spec, as the card shows it now.
+      const queryContext = queryContextForNextTurn(messages, notThisRef.current);
       notThisRef.current = false;
       const requestBody = {
         question: effectiveQuestion,
@@ -350,8 +349,7 @@ export default function ChatShell() {
         // an ineligible user can't spend a request on a feature the backend
         // would reject anyway (defense-in-depth; the UI already locks the
         // toggle).
-        web_search_requested: querySpec == null && webSearchOn && webSearchAvailable,
-        ...(querySpec != null ? { query_spec: querySpec } : {}),
+        web_search_requested: webSearchOn && webSearchAvailable,
         ...(queryContext ? { query_context: queryContext } : {}),
       };
 
@@ -540,16 +538,36 @@ export default function ChatShell() {
     sendMessage(question);
   }, [sendMessage]);
 
-  // Query cards: a tap sends its spec down the same path as a message; "Not this" hands over the composer.
+  // Query cards: a tap replaces that message's card and text where they are (POST /card: no bubble, no model);
+  // "Not this" hands over the composer.
   const queryActions = useMemo(() => ({
-    pick: (spec: QuerySpecDict, label: string) => {
-      sendMessage(label, undefined, null, undefined, spec);
+    edit: async (card: QueryBlock, change: QueryCardChange) => {
+      const body = await fetchQueryCard(change, card.lang);
+      const fields = {
+        final_text: body.final_text,
+        outcome: body.outcome,
+        supported: body.supported,
+        review_passed: body.review_passed,
+      };
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.response != null && m.response.query === card
+            ? {
+                ...m,
+                text: body.final_text,
+                outcome: body.outcome,
+                cardEdits: (m.cardEdits ?? 0) + 1,
+                response: { ...m.response, ...fields, query: body.card },
+              }
+            : m,
+        ),
+      );
     },
     correct: () => {
       notThisRef.current = true;
       handleInsert('');
     },
-  }), [sendMessage, handleInsert]);
+  }), [handleInsert]);
 
   // The club chip under a player answer: appends that club's card with no user bubble (POST /card, no model).
   // A second tap while it is still the latest only scrolls to it. A failure is thrown to the chip.

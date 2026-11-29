@@ -3076,7 +3076,7 @@ exports[`query card: needs_clarification 1`] = `
 </li>
 <li data-kind="window">
 <span class="font-extrabold gap-1 inline-flex items-center leading-tight px-2.5 py-1 rounded-full text-[12px] text-bf-text">
-<span>Temporada (J1–J8)</span>
+<span>J1–J8</span>
 </span>
 </li>
 <li data-kind="condition" data-braked="true">
@@ -3112,7 +3112,7 @@ exports[`query card: unsupported_constraint 1`] = `
 </li>
 <li data-kind="window">
 <span class="font-extrabold gap-1 inline-flex items-center leading-tight px-2.5 py-1 rounded-full text-[12px] text-bf-text">
-<span>Season</span>
+<span>Whole season</span>
 </span>
 </li>
 <li data-kind="ownership">
