@@ -705,7 +705,8 @@ _MODEL_HIDDEN_FIELDS: dict[str, frozenset[str]] = {
     "get_chip_advice": frozenset({"squad_fit", "squad_source", "linked_squad_error"}),
     # Player-card signals: UI pills (label + the question a tap sends). The
     # model has nothing to say about them; shown, it could echo the question.
-    "get_player_snapshot": frozenset({"signals"}),
+    # His shot dots (the «Zonas» section's shots view) are card only too.
+    "get_player_snapshot": frozenset({"signals", "shots"}),
     # The player zonal card's block: its rows, verdict, verdict kind and stamp are already the
     # outlook's own fields, so the model reads each fact once; the zone link is UI only.
     "get_player_zonal_outlook": frozenset({"card"}),

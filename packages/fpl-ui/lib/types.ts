@@ -1120,6 +1120,8 @@ export interface PlayerSnapshotMeta {
    * compatibility with older API deployments.
    */
   zonal?: PlayerZonalOutlookMeta | null;
+  /** His stored shots as dots for the «Zonas» section's shots view; absent = no switch. */
+  shots?: ShotDot[];
   /**
    * The fixture strip's axis from the role he was listed to start in (backend, licensed
    * lineups). Absent/null = the strip goes by FPL position.

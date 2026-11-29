@@ -38,9 +38,16 @@ interface Props {
   zonal: PlayerZonalOutlookMeta;
   /** The team zonal question for the nearest favourable rival (player_signals.zone_signal); absent = no link. */
   zoneLink?: PlayerSignal | null;
+  /** Inside PlayerZonesView, which draws the divider above its switch. */
+  embedded?: boolean;
 }
 
-export default function PlayerZonasSection({ zonal, zoneLink = null }: Props) {
+/** Whether the section draws at all: data too old for matchup claims comes as the profile only (no rows, no verdict). */
+export function hasZonasSection(zonal: PlayerZonalOutlookMeta): boolean {
+  return zonal.zones.length > 0 && (zonal.fixtures.length > 0 || zonal.verdict_kind === 'profile');
+}
+
+export default function PlayerZonasSection({ zonal, zoneLink = null, embedded = false }: Props) {
   const t = useT();
   const { locale } = useLocale();
   const ask = useChatAsk();
@@ -51,8 +58,7 @@ export default function PlayerZonasSection({ zonal, zoneLink = null }: Props) {
       ? zoneLink
       : null;
   const profileOnly = zonal.fixtures.length === 0;
-  // Data too old for matchup claims: the backend sends the profile only (no rows, no verdict).
-  if (zonal.zones.length === 0 || (profileOnly && zonal.verdict_kind !== 'profile')) return null;
+  if (!hasZonasSection(zonal)) return null;
   const { gw_from, gw_to } = zonal;
   const hasPitch = hasPlaceableZones(zonal.zones);
   const range = gw_from === gw_to ? gwLabel(gw_from, locale) : gwRange(gw_from, gw_to, locale);
@@ -61,7 +67,7 @@ export default function PlayerZonasSection({ zonal, zoneLink = null }: Props) {
     <section
       data-testid="player-zonas"
       data-verdict-kind={zonal.verdict_kind}
-      className="space-y-2 border-t border-white/10 pt-2.5"
+      className={embedded ? 'space-y-2' : 'space-y-2 border-t border-white/10 pt-2.5'}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h3 className="text-[10px] font-extrabold uppercase tracking-wider text-bf-gray">{t('pz.title')}</h3>

@@ -848,14 +848,10 @@ def _fixtures_callback(
 
 
 def _card_shots(store_player: str) -> list[dict[str, Any]]:
-    """The card's «ver tiros» dots, from the same store profile its zones came from. Best effort."""
-    from .player_snapshot_zonal import _STORE_OVERRIDE  # noqa: PLC0415
-    from .shot_map import player_shots  # noqa: PLC0415
+    """The card's «ver tiros» dots (shot_map.card_shots)."""
+    from .shot_map import card_shots  # noqa: PLC0415
 
-    try:
-        return player_shots(store_player, _STORE_OVERRIDE)
-    except Exception:  # noqa: BLE001 -- the zones must not be lost for the dots
-        return []
+    return card_shots(store_player)
 
 
 def _with_player_card(

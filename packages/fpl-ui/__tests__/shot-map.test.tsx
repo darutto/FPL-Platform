@@ -9,6 +9,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import IntentRenderer from '../components/chat/IntentRenderer';
+import PlayerCard from '../components/intents/PlayerCard';
+import { playerSnapshotOkResponse } from './fixtures/sample-responses';
 import ShotMap, { SHOT_STYLE, shotPoint, shotRadius } from '../components/blocks/ShotMap';
 import { ZONE_X, ZONE_WIDTH } from '../components/intents/PitchGeometry';
 import { selectIntentView } from '../lib/intent-renderer';
@@ -143,6 +145,15 @@ describe('ShotMap types, words and switches', () => {
     );
     expect(screen.getAllByTestId('shot-dot').map((d) => d.getAttribute('data-outcome'))).toEqual(['off_target', 'on_target']);
     expect(screen.getByRole('button', { name: 'B' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a switched-off entry is only dimmed, never struck through', () => {
+    render(<ShotMap frame="attack" label="map" legend={LEGEND} shots={SHOTS} hidden={['blocked']} onToggle={() => {}} />);
+    const off = screen.getByRole('button', { name: 'B' });
+    const on = screen.getByRole('button', { name: 'G' });
+    expect(off.className).not.toMatch(/line-through/);
+    expect(off.className).toMatch(/opacity-40/);
+    expect(on.className).not.toMatch(/opacity-40/);
   });
 
   test('without a switch handler the legend is plain and lists only what is drawn', () => {
@@ -282,6 +293,27 @@ describe('player zonal card: the shots view', () => {
     const shared = within(screen.getByTestId('copy'));
     expect(shared.getByTestId('player-zonal-shots')).toBeInTheDocument();
     expect(shared.queryByRole('button', { name: 'Tiros' })).toBeNull();
+  });
+
+  test('the player card (snapshot) has the same switch in its Zonas section', () => {
+    const snapshot = {
+      ...playerSnapshotOkResponse.player_snapshot!,
+      zonal: res.player_zonal!.zonal,
+      shots: res.player_zonal!.shots,
+    };
+    render(<PlayerCard data={snapshot} />);
+    expect(screen.getByTestId('player-zonas')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));
+    expect(screen.queryByTestId('player-zonas')).toBeNull();
+    expect(screen.getAllByTestId('shot-dot')).toHaveLength(res.player_zonal!.shots!.length);
+  });
+
+  test('the player card without shots keeps its Zonas section as it was', () => {
+    const snapshot = { ...playerSnapshotOkResponse.player_snapshot!, zonal: res.player_zonal!.zonal };
+    render(<PlayerCard data={snapshot} />);
+    expect(screen.getByTestId('player-zonas')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tiros' })).toBeNull();
+    expect(screen.queryByTestId('player-zones-view')).toBeNull();
   });
 
   test('without shots there is no switch', () => {

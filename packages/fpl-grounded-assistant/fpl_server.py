@@ -1430,7 +1430,7 @@ def _transfer_suggestion_meta_dict(ts: Any) -> dict[str, Any]:
 def _player_snapshot_meta_dict(ps: Any) -> dict[str, Any]:
     """Serialise a PlayerSnapshotMeta instance."""
     ctx = ps.team_fdr_context
-    return {
+    body = {
         "id":                           ps.id,
         "web_name":                     ps.web_name,
         "team_short":                   ps.team_short,
@@ -1487,6 +1487,11 @@ def _player_snapshot_meta_dict(ps: Any) -> dict[str, Any]:
         # Player-card signals (player_signals.py): [] = no pill row.
         "signals": [_dc_asdict(sig) for sig in getattr(ps, "signals", ())],
     }
+    # The «Zonas» section's shots view (shot_map.py); key left out = no switch.
+    shots = [dict(dot) for dot in getattr(ps, "shots", ())]
+    if shots:
+        body["shots"] = shots
+    return body
 
 
 def _position_fixture_run_meta_dict(pf: Any) -> dict[str, Any]:

@@ -926,6 +926,8 @@ class PlayerSnapshotMeta:
     team_fdr_context:                TeamFDRContext | None
     #: Bloque 10: zonal profile vs pending matches; None = section omitted.
     zonal:                           "PlayerZonalOutlookMeta | None" = None
+    #: The section's «shots» view: his stored shots as dots (shot_map.py). Empty = no switch.
+    shots:                           "tuple[dict[str, Any], ...]" = ()
     #: i151: ``status`` in the catalogue's Spanish for the card badge. ``status``
     #: itself stays the English code the UI keys its tone/visibility logic on;
     #: an unmapped value passes through unchanged (visible, not blank).
@@ -2340,6 +2342,7 @@ def _extract_player_snapshot_meta(
             ),
             team_fdr_context             = team_fdr_context,
             zonal                        = _extract_player_zonal_meta(p.get("zonal")),
+            shots                        = tuple(ro.get("shots") or ()) if p.get("zonal") else (),
             strip_axis                   = (
                 p["strip_axis"] if p.get("strip_axis") in ("attack", "defence") else None
             ),

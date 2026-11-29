@@ -153,14 +153,17 @@ def _split_team_hint(
 
 def _attach_zonal(
     player_dict: dict[str, Any], element: dict[str, Any], bootstrap: dict[str, Any],
-) -> None:
+) -> "str | None":
     """Bloque 10: add ``player_dict["zonal"]`` -- the player's zonal profile
     against the pending matches of the next 3 gameweeks -- or leave the key
     out. Isolated: any failure drops only this key, never the snapshot.
+    Returns the store profile the zones came from (None when no section).
     """
     result = compose_player_zonal(element, bootstrap)
     if result.zonal is not None:
         player_dict["zonal"] = result.zonal
+        return result.store_player
+    return None
 
 
 def get_player_snapshot(
@@ -269,7 +272,7 @@ def get_player_snapshot(
         )
         player_dict.pop("match_rank", None)
         _attach_fixture_run(player_dict, bootstrap)
-        _attach_zonal(player_dict, elements_by_id[match.record.id], bootstrap)
+        store_player = _attach_zonal(player_dict, elements_by_id[match.record.id], bootstrap)
         element = elements_by_id[match.record.id]
         # The fixture strip's axis from his observed role; key left out = the UI's FPL fallback.
         axis = strip_axis_for(match.record.id, bootstrap)
@@ -290,6 +293,13 @@ def get_player_snapshot(
             pills.append(zone)
         if pills:
             output["signals"] = pills
+        # The «Zonas» section's «shots» view: his dots from the same store profile. Card only, hidden from the model.
+        if signals and store_player:
+            from .shot_map import card_shots  # noqa: PLC0415
+
+            shots = card_shots(store_player)
+            if shots:
+                output["shots"] = shots
         return output
 
     # Preserve the snapshot's existing conservative rule: a substring match

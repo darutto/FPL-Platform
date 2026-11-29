@@ -2,6 +2,7 @@
 
     team_shot_map(team_id, bootstrap, locale) -> the team card, or None when the store has nothing for the club
     player_shots(store_player)                -> the dots of one store profile
+    card_shots(store_player)                  -> the same for a player card (zonal card or snapshot), best effort
 
 A dot is ``{x, y, xg, outcome, player, minute, opponent_short}`` in the STORE frame (x grows toward the goal;
 y grows toward the attacker's LEFT, see ``zonal_weakness``). The UI draws it; nothing here flips an axis.
@@ -96,6 +97,17 @@ def player_shots(store_player: str, store: Any = None) -> list[dict[str, Any]]:
     if shots is None:
         return []
     return _dots(_without_own_goals(shots[shots["player"] == store_player]))
+
+
+def card_shots(store_player: str) -> list[dict[str, Any]]:
+    """A player card's «shots» dots, from the same store profile its zones came from. Best effort: ``[]`` on failure."""
+    from .player_snapshot_zonal import _STORE_OVERRIDE  # noqa: PLC0415
+
+    try:
+        return player_shots(store_player, _STORE_OVERRIDE)
+    except Exception:  # noqa: BLE001 -- the zones must not be lost for the dots
+        _LOG.exception("player shots failed")
+        return []
 
 
 def _short(store_team: str) -> str:

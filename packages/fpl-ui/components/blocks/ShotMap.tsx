@@ -194,7 +194,7 @@ export default function ShotMap({ shots, label, legend, highlight, hidden = [], 
                   data-testid="shot-type"
                   onClick={() => onToggle(type)}
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition-colors ${
-                    on ? 'border-white/15 text-bf-text' : 'border-white/5 text-bf-gray/60 line-through'
+                    on ? 'border-white/15 text-bf-text' : 'border-white/10 text-bf-text opacity-40'
                   }`}
                 >
                   <Swatch outcome={type} />

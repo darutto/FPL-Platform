@@ -1769,11 +1769,12 @@ exports[`player card with zones: favourable 1`] = `
 <span class="block font-extrabold text-lg text-white truncate">Palmer</span>
 <span class="text-bf-gray text-xs">CHE · MID</span>
 </div>
+<div class="border-t border-white/10 pt-2.5 space-y-2" data-testid="player-zones-view">
 <div role="group" aria-label="Vista" class="bg-black/30 border border-white/10 flex gap-0.5 items-center p-0.5 rounded-full w-fit">
 <button type="button" aria-pressed="true" class="bg-bf-coral font-extrabold leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-ink transition-colors">Zonas</button>
 <button type="button" aria-pressed="false" class="font-extrabold hover:text-bf-text leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-gray transition-colors">Tiros</button>
 </div>
-<section data-testid="player-zonas" data-verdict-kind="favorable" class="border-t border-white/10 pt-2.5 space-y-2">
+<section data-testid="player-zonas" data-verdict-kind="favorable" class="space-y-2">
 <div class="flex flex-wrap gap-x-2 items-baseline justify-between">
 <h3 class="font-extrabold text-[10px] text-bf-gray tracking-wider uppercase">Zonas</h3>
 <span class="text-[10px] text-bf-gray">Partidos de las próximas 3 jornadas · J6–J8</span>
@@ -1836,6 +1837,7 @@ exports[`player card with zones: favourable 1`] = `
 <p data-testid="zonal-provenance" data-status="current" class="font-medium mb-3.5 text-[12px] text-bf-gray/55 tracking-[0.02em]">Datos: temporada 2026-27</p>
 </section>
 </div>
+</div>
 </div>"
 `;
 
@@ -1870,11 +1872,12 @@ exports[`player card with zones: profile-only 1`] = `
 <span class="block font-extrabold text-lg text-white truncate">Palmer</span>
 <span class="text-bf-gray text-xs">CHE · MID</span>
 </div>
+<div class="border-t border-white/10 pt-2.5 space-y-2" data-testid="player-zones-view">
 <div role="group" aria-label="Vista" class="bg-black/30 border border-white/10 flex gap-0.5 items-center p-0.5 rounded-full w-fit">
 <button type="button" aria-pressed="true" class="bg-bf-coral font-extrabold leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-ink transition-colors">Zonas</button>
 <button type="button" aria-pressed="false" class="font-extrabold hover:text-bf-text leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-gray transition-colors">Tiros</button>
 </div>
-<section data-testid="player-zonas" data-verdict-kind="profile" class="border-t border-white/10 pt-2.5 space-y-2">
+<section data-testid="player-zonas" data-verdict-kind="profile" class="space-y-2">
 <div class="flex flex-wrap gap-x-2 items-baseline justify-between">
 <h3 class="font-extrabold text-[10px] text-bf-gray tracking-wider uppercase">Zonas</h3>
 </div>
@@ -1910,6 +1913,7 @@ exports[`player card with zones: profile-only 1`] = `
 </div>
 <p data-testid="zonal-provenance" data-status="aged" class="bg-bf-gold/[0.07] border border-bf-gold/35 font-semibold leading-snug mb-3.5 px-3 py-2 rounded-[8px] text-[12px] text-bf-gold">⚠ Datos hasta la GW5 · 11 sep</p>
 </section>
+</div>
 </div>
 </div>"
 `;
