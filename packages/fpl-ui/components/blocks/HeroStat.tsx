@@ -32,7 +32,7 @@ export default function HeroStat(props: Props) {
         <span className={`font-display tracking-tighter ${toneClass}`} style={{ fontSize: 28 }}>
           {value}
         </span>
-        <span className="mt-0.5 block text-[9px] font-bold uppercase tracking-wide text-bf-gray">{caption}</span>
+        <span className="mt-0.5 block text-[12px] font-bold uppercase tracking-wide text-bf-gray">{caption}</span>
       </div>
     );
   }
@@ -44,10 +44,10 @@ export default function HeroStat(props: Props) {
             className={`${className} flex items-baseline gap-0.5 font-display leading-none tracking-tighter ${toneClass}`}
           >
             <span style={{ fontSize: scorePx }}>{value}</span>
-            <span className="text-[11px] font-bold text-bf-gray">{suffix}</span>
+            <span className="text-[12px] font-bold text-bf-gray">{suffix}</span>
           </div>
           {caption != null && (
-            <div className="text-[9px] font-bold uppercase tracking-wide text-bf-gray">{caption}</div>
+            <div className="text-[12px] font-bold uppercase tracking-wide text-bf-gray">{caption}</div>
           )}
         </>
       ) : (
@@ -57,7 +57,7 @@ export default function HeroStat(props: Props) {
           >
             {value}
           </span>
-          {caption != null && <span className="text-[11px] uppercase tracking-wide text-bf-gray">{caption}</span>}
+          {caption != null && <span className="text-[12px] uppercase tracking-wide text-bf-gray">{caption}</span>}
         </>
       )}
       {secondary != null && (

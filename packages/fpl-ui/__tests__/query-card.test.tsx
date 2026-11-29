@@ -214,12 +214,12 @@ test('the part a tap changed is marked', () => {
   expect(marked).toEqual(['window']);
 });
 
-test('a reading pill sends the alternative spec', () => {
-  const part = BODIES.complete_list_en.query!.reading!.parts.find((p) => p.kind === 'window')!;
-  const actions = show(answer('complete_list_en'))!;
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(part.label.slice(0, 6)) }));
-  fireEvent.click(screen.getByRole('button', { name: part.alternatives[0].label }));
-  expect(actions.pick).toHaveBeenCalledWith(part.alternatives[0].spec, part.alternatives[0].label);
+test('the reading parts are plain text, even one the server marks editable', () => {
+  expect(BODIES.complete_list_en.query!.reading!.parts.some((p) => p.editable)).toBe(true);
+  show(answer('complete_list_en'));
+  const reading = screen.getByTestId('query-reading');
+  expect(within(reading).queryByRole('button')).toBeNull();
+  expect(reading).not.toHaveTextContent('▾');
 });
 
 test('"Not this" hands over to the composer', () => {

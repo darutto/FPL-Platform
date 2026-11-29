@@ -47,7 +47,7 @@ export default function CardTable({ columns, rows, clampText = false, badgeTones
               <th
                 key={`${col.header}-${i}`}
                 scope="col"
-                className={`whitespace-nowrap px-3 py-2 text-[11px] font-extrabold uppercase tracking-wide text-bf-gray ${
+                className={`whitespace-nowrap px-3 py-2 text-[12px] font-extrabold uppercase tracking-wide text-bf-gray ${
                   col.align === 'right' ? 'text-right' : 'text-left'
                 }`}
               >
