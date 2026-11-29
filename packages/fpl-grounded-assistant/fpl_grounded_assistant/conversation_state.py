@@ -1265,7 +1265,11 @@ class ConversationSession:
         # (deterministic or model) allowed to turn it into a question about the previous turn.
         from .bare_team import bare_team  # noqa: PLC0415
 
-        is_bare_club = kwargs.get("intent_hint") is None and bare_team(question, bootstrap) is not None
+        from .shot_map import shot_map_club  # noqa: PLC0415
+
+        is_bare_club = kwargs.get("intent_hint") is None and (
+            bare_team(question, bootstrap) is not None or shot_map_club(question, bootstrap) is not None
+        )
 
         # Phase 5c: deterministic comparison follow-up (highest priority, no client needed)
         comp_rewritten = None if is_bare_club else resolve_comparison_followup(question, self.state)

@@ -31,6 +31,7 @@ import CaptainCard from '@/components/intents/CaptainCard';
 import ComparisonCard from '@/components/intents/ComparisonCard';
 import PlayerCard from '@/components/intents/PlayerCard';
 import TeamCard from '@/components/intents/TeamCard';
+import TeamShotMapCard from '@/components/intents/TeamShotMapCard';
 import PlayerZonalCard from '@/components/intents/PlayerZonalCard';
 import RankingTable from '@/components/intents/RankingTable';
 import TransferCard from '@/components/intents/TransferCard';
@@ -100,6 +101,9 @@ export default function IntentRenderer({ response }: Props) {
   }
   if (view === 'team_card' && response.team_card != null) {
     return <TeamCard data={response.team_card} />;
+  }
+  if (view === 'team_shot_map' && response.shot_map != null) {
+    return <TeamShotMapCard data={response.shot_map} />;
   }
   if (view === 'player_snapshot' && response.player_snapshot != null) {
     return <PlayerCard data={response.player_snapshot} />;

@@ -21,6 +21,80 @@
   "player_zonal": {
     "id": 10,
     "position": "MID",
+    "shots": [
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      },
+      {
+        "outcome": "on_target",
+        "x": 0.92,
+        "xg": 0.2,
+        "y": 0.5
+      }
+    ],
     "signals": [
       {
         "kind": "zone",

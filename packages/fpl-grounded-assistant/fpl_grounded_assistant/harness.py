@@ -1359,6 +1359,31 @@ def ask_v2(
     if _divert:
         routing_trace["player_lookup_diverted"] = _divert_reason
 
+    # «Mapa de tiros de <club>»: the whole input only, a card from the shot store, no model.
+    from .shot_map import SHOT_MAP_TOOL, shot_map_club, shot_map_output  # noqa: PLC0415
+
+    _mapped = shot_map_club(cleaned_text, actual_bootstrap)
+    if _mapped is not None:
+        _map_raw = shot_map_output(_mapped, actual_bootstrap, locale)
+        if _map_raw is not None:
+            routing_trace["branch"] = "route"
+            routing_trace["router_hit"] = True
+            routing_trace["grounded"] = True
+            result = {
+                "selected_tool": SHOT_MAP_TOOL,
+                "tool_input": {"team_id": int(_mapped["id"])},
+                "raw_output": _map_raw,
+                "answer_text": _map_raw["team_name"],
+                "outcome": "ok",
+                "kind": "text",
+                "routing_trace": routing_trace,
+                **_meta(SHOT_MAP_TOOL, _map_raw),
+            }
+            if context_meta is not None:
+                result["context_meta"] = context_meta
+            _telemetry.record(routing_trace)
+            return result
+
     # A bare club name opens its card. The whole input only; an exact player match keeps the player path.
     from .bare_team import (  # noqa: PLC0415
         TEAM_CARD_TOOL, bare_team, player_matches_exactly, team_card_output, team_chip,
