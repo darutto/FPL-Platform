@@ -109,7 +109,7 @@ describe('the zones card', () => {
     const strings = onScreen(container);
     expect(strings.filter((s) => SPANISH_UI_WORDS.test(s) && !fromPayload(s))).toEqual([]);
     for (const expected of [
-      'Where to attack', 'The greener, the bigger your edge.', 'Inside the box', 'Edge of the box',
+      'Where to attack', 'In turquoise, your best zone: the one conceding the most extra chances (xG).', 'Inside the box', 'Edge of the box',
       'Left', 'Centre', 'Right', 'your best zone', 'slight edge', 'no edge', '≈ average',
       '% of chances (xG) conceded in each zone vs the league average', 'Player', 'Zone', 'Fit',
       'Penalties (excluded):', 'small sample',
