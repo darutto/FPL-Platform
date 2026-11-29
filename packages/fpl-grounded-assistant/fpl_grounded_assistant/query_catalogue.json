@@ -25,7 +25,7 @@
     "club",
     "owned_now",
     "minutes_in_window",
-    "set_piece"
+    "set_piece", "zone"
   ],
   "ops": [
     "eq",
@@ -73,6 +73,7 @@
     "MID",
     "FWD"
   ],
+  "zone_areas": {"flank_left": ["in-box / left", "edge-of-box / left"], "flank_right": ["in-box / right", "edge-of-box / right"], "box_left": ["in-box / left"], "box_centre": ["in-box / central"], "box_right": ["in-box / right"], "edge_left": ["edge-of-box / left"], "edge_centre": ["edge-of-box / central"], "edge_right": ["edge-of-box / right"]},
   "set_pieces": [
     "penalties",
     "direct_freekicks",
@@ -117,7 +118,7 @@
       "gt",
       "ge",
       "between"
-    ]
+    ], "zone": ["eq"]
   },
   "filter_ranges": {
     "price": [
@@ -157,7 +158,7 @@
       "per_match",
       "minus",
       "plus"
-    ]
+    ], "npxg": ["sum", "per_match", "per_90", "per_million"], "zone": ["sum", "per_match"]
   },
   "operator_exclusions": {
     "minutes": [
@@ -286,6 +287,9 @@
     {"id": "team_expected_goals", "group": "team", "field": "opponents.expected_goals_conceded.mode_90", "unit": "xg", "default_order": "desc", "floor": "none", "name": {"es": "xG", "en": "xG"}, "desc": {"es": "Mayor xG", "en": "Highest xG"}, "asc": {"es": "Menor xG", "en": "Lowest xG"}},
     {"id": "team_goals_conceded", "group": "team", "field": "fixtures.goals_against", "unit": "count", "default_order": "desc", "floor": "none", "name": {"es": "goles recibidos", "en": "goals conceded"}, "desc": {"es": "Más goles recibidos", "en": "Most goals conceded"}, "asc": {"es": "Menos goles recibidos", "en": "Fewest goals conceded"}},
     {"id": "team_expected_goals_conceded", "group": "team", "field": "own.expected_goals_conceded.mode_90", "unit": "xg", "default_order": "desc", "floor": "none", "name": {"es": "xG en contra", "en": "xG conceded"}, "desc": {"es": "Mayor xG en contra", "en": "Highest xG conceded"}, "asc": {"es": "Menor xG en contra", "en": "Lowest xG conceded"}},
-    {"id": "team_clean_sheets", "group": "team", "field": "fixtures.clean_sheet", "unit": "count", "default_order": "desc", "floor": "none", "name": {"es": "porterías a cero", "en": "clean sheets"}, "desc": {"es": "Más porterías a cero", "en": "Most clean sheets"}, "asc": {"es": "Menos porterías a cero", "en": "Fewest clean sheets"}}
+    {"id": "team_clean_sheets", "group": "team", "field": "fixtures.clean_sheet", "unit": "count", "default_order": "desc", "floor": "none", "name": {"es": "porterías a cero", "en": "clean sheets"}, "desc": {"es": "Más porterías a cero", "en": "Most clean sheets"}, "asc": {"es": "Menos porterías a cero", "en": "Fewest clean sheets"}},
+    {"id": "team_zone_xg_conceded", "group": "zone", "field": "xga_per_game", "unit": "xg", "default_order": "desc", "floor": "none", "name": {"es": "xG concedido por partido en la zona", "en": "xG conceded per match in the area"}, "desc": {"es": "Más ocasiones concedidas (xG por partido)", "en": "Most chances conceded (xG per match)"}, "asc": {"es": "Menos ocasiones concedidas (xG por partido)", "en": "Fewest chances conceded (xG per match)"}},
+    {"id": "team_zone_xg_conceded_vs_avg", "group": "zone", "field": "pct_over_avg", "unit": "percent", "default_order": "desc", "floor": "none", "name": {"es": "xG concedido en la zona frente a la media", "en": "xG conceded in the area vs the average"}, "desc": {"es": "Más ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Most chances conceded vs the league average (% of xG)"}, "asc": {"es": "Menos ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Fewest chances conceded vs the league average (% of xG)"}},
+    {"id": "non_penalty_expected_goals", "group": "npxg", "field": "expected_goals - shot_store.penalty_xg", "unit": "xg", "default_order": "desc", "floor": "standard", "name": {"es": "xG sin penaltis", "en": "non-penalty xG"}, "desc": {"es": "Más xG sin penaltis", "en": "Most non-penalty xG"}, "asc": {"es": "Menos xG sin penaltis", "en": "Least non-penalty xG"}}
   ]
 }

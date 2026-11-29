@@ -4,7 +4,9 @@
 reading-line renderer read the same rows, so none of them can hold a list of its own that drifts.
 
 Row fields: ``id`` (what a spec names), ``group`` (additive = summed per gameweek; snapshot = today's value,
-season only; team = derived per club), ``field`` (the source field), ``unit``, ``default_order``, ``floor``
+season only; team = derived per club; zone = per club from the tactical shot store, season only, always per
+match); npxg = a player's FPL xG less the xG of his penalties in the tactical shot store, per gameweek),
+``field`` (the source field), ``unit``, ``default_order``, ``floor``
 (minutes floor rule, see :func:`minutes_floor`), ``name`` (ES/EN, mid-sentence form, used in compounds such
 as "goles − xG") and ``desc`` / ``asc`` (ES/EN full phrase for a plain ranking in that direction).
 
@@ -56,6 +58,10 @@ UNSUPPORTED_KINDS: tuple[str, ...] = tuple(_DOC["unsupported_kinds"])
 METRIC_PHRASES: Mapping[str, str] = MappingProxyType(_DOC["metric_phrases"])
 POSITIONS: tuple[str, ...] = tuple(_DOC["positions"])
 SET_PIECES: tuple[str, ...] = tuple(_DOC["set_pieces"])
+#: Area id -> the zonal engine's zone keys it adds up (left / right are the attacker's; a flank is both depths).
+ZONE_AREAS: Mapping[str, tuple[str, ...]] = MappingProxyType({k: tuple(v) for k, v in _DOC["zone_areas"].items()})
+#: Metric groups that rank clubs.
+TEAM_GROUPS: tuple[str, ...] = ("team", "zone")
 FILTER_OPS: Mapping[str, tuple[str, ...]] = MappingProxyType({k: tuple(v) for k, v in _DOC["filter_ops"].items()})
 FILTER_RANGES: Mapping[str, tuple[float, float]] = MappingProxyType(
     {k: (v[0], v[1]) for k, v in _DOC["filter_ranges"].items()})

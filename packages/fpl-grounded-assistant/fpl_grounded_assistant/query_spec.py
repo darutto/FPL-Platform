@@ -7,6 +7,7 @@ The only rewrites are the declared ones:
 
 * at team grain, ``goals_scored`` and its siblings mean their ``team_*`` id;
 * a team metric with no grain means team grain;
+* a zone metric is per match already, so ``per_match`` means ``sum``;
 * ``owned_now`` ``"low"`` means ``< 10``;
 * ``season`` beside another predicate adds nothing and is dropped; exact duplicates are dropped;
 * predicates and filters are put in a fixed order.
@@ -218,6 +219,9 @@ def _filter(item: dict) -> Filter:
         raise QuerySpecError("bad_value", f"{where}.op")
     value = item["value"]
 
+    if field_ == "zone":
+        return Filter(field_, op, _enum(value, cat.ZONE_AREAS, where))
+
     if field_ in ("position", "set_piece", "club"):
         def one(v: Any) -> str:
             if field_ == "club":
@@ -278,14 +282,16 @@ def parse_spec(raw: Any) -> QuerySpec:
     metric = metric_id("metric")
     row = cat.METRICS[metric]
     if grain is None:
-        grain = "team" if row.group == "team" else cat.DEFAULTS["grain"]
-    if (row.group == "team") != (grain == "team"):
+        grain = "team" if row.group in cat.TEAM_GROUPS else cat.DEFAULTS["grain"]
+    if (row.group in cat.TEAM_GROUPS) != (grain == "team"):
         raise QuerySpecError("conflict", "grain")
 
     operator = (_enum(raw["operator"], cat.OPERATORS, "operator", "unknown_operator")
                 if "operator" in raw else cat.DEFAULTS["operator"])
     if operator not in cat.operators_for(metric):
         raise QuerySpecError("conflict", "operator")
+    if row.group == "zone":
+        operator = "sum"
     second: dict[str, str | None] = {"metric_minus": None, "metric_plus": None}
     wanted = cat.OPERATORS[operator]["second_metric"]
     for key in second:
@@ -310,8 +316,14 @@ def parse_spec(raw: Any) -> QuerySpec:
         raise QuerySpecError("conflict", "compare_to")
 
     filters = {_filter(item) for item in _items(raw.get("filters", []), {"field", "op", "value"}, "filters")}
-    if grain == "team" and any(f.field != "club" for f in filters):
+    if grain == "team" and any(f.field not in ("club", "zone") for f in filters):
         raise QuerySpecError("conflict", "filters")
+    areas = [f for f in filters if f.field == "zone"]
+    if row.group == "zone":
+        if len(areas) != 1:                              # which area is the question: never assumed
+            raise QuerySpecError("conflict" if areas else "missing", "filters.zone")
+    elif areas:
+        raise QuerySpecError("conflict", "filters.zone")
 
     order = _enum(raw["order"], ("asc", "desc"), "order") if "order" in raw else row.default_order
     top_n = (_int(raw["top_n"], 1, cat.LIMITS["top_n_max"], "top_n")
@@ -328,7 +340,8 @@ def parse_spec(raw: Any) -> QuerySpec:
 def unsupported_reasons(spec: QuerySpec) -> tuple[str, ...]:
     """Why a well-formed spec cannot be executed in this delivery; empty when it can.
 
-    Ids from ``cat.UNSUPPORTED_KINDS``, plus ``season_only_metric`` (a today's-value metric asked over matches).
+    Ids from ``cat.UNSUPPORTED_KINDS``, plus ``season_only_metric`` (a today's-value metric asked over matches)
+    and ``zone_season_only`` (a zone metric asked over anything but the whole season).
     """
     sets = [spec.match_set] + ([spec.compare_to] if spec.compare_to is not None else [])
     preds = [p for s in sets for p in s]
@@ -336,6 +349,8 @@ def unsupported_reasons(spec: QuerySpec) -> tuple[str, ...]:
     if cat.METRICS[spec.metric].group == "snapshot" and (
             spec.shape != "list" or any(p.pred != "season" for p in preds)):
         out.append("season_only_metric")
+    if cat.METRICS[spec.metric].group == "zone" and any(p.pred != "season" for p in preds):
+        out.append("zone_season_only")
     if spec.grain == "player" and any(p.pred == "venue" for p in preds):
         out.append("player_venue")
     if len({p.value.casefold() for p in preds if p.pred in PLAYER_PREDICATES}) > 1:

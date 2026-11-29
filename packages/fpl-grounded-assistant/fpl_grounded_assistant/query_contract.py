@@ -40,6 +40,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "tied": "Empatados sin mostrar: {n}.",
         "range": "Donde las dos medidas de xG no coinciden, muestro el rango.",
         "not_checked": "Sumas aún sin comprobar contra los totales de FPL.",
+        "no_penalties": "Sin penaltis.",
+        "penalty_models": "Es el xG de FPL menos el xG de cada penalti según el almacén de tiros: son dos modelos y no cuadran al céntimo.",
+        "penalty_left_out": "Fuera: {n} jugador(es) que podrían haber tirado un penalti que no pude atribuir.",
         "clarify": {
             "player_ambiguous": "¿A qué jugador te refieres con «{written}»?",
             "player_not_found": "No encuentro a «{written}».",
@@ -56,6 +59,8 @@ TEXT: dict[str, dict[str, Any]] = {
         "ownership_then": "Solo tengo la propiedad de hoy.",
         "data": {
             "not_started": "Todavía no hay datos de {gws}.",
+            "zones_unavailable": "Los datos de tiros no están disponibles ahora.",
+            "penalties_not_covered": "El almacén de tiros no tiene todos los partidos de {gws}, así que no puedo restar los penaltis.",
             "invariant_failed": "Los datos no cuadran con los totales de FPL, así que no muestro la tabla.",
             "too_few_matches": "Hay muy pocos partidos para comparar (mínimo 3 de cada lado).",
             "no_matches": "No hay partidos jugados en ese periodo.",
@@ -79,6 +84,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "tied": "Tied rows not shown: {n}.",
         "range": "Where the two xG measures differ, I show the range.",
         "not_checked": "Totals not yet checked against FPL's.",
+        "no_penalties": "Penalties excluded.",
+        "penalty_models": "FPL xG less each penalty's xG from the shot store: two models, so they do not match to the cent.",
+        "penalty_left_out": "Left out: {n} player(s) who may have taken a penalty I could not attribute.",
         "clarify": {
             "player_ambiguous": "Which player do you mean by “{written}”?",
             "player_not_found": "I can't find “{written}”.",
@@ -95,6 +103,8 @@ TEXT: dict[str, dict[str, Any]] = {
         "ownership_then": "I only have today's ownership.",
         "data": {
             "not_started": "There is no data for {gws} yet.",
+            "zones_unavailable": "Shot data is not available right now.",
+            "penalties_not_covered": "The shot store does not hold every match of {gws}, so I can't take the penalties out.",
             "invariant_failed": "The data does not add up to FPL's totals, so I am not showing the table.",
             "too_few_matches": "There are too few matches to compare (at least 3 on each side).",
             "no_matches": "No match has been played in that period.",
@@ -148,7 +158,10 @@ def _table(spec: QuerySpec, result: QueryResult, reading: Mapping[str, Any], lan
                                    "right", "mono"))
             cells.append(lambda r, i=index: value_text(r.parts[i]))
     columns.append(_column(metric, "right", "mono"))
-    cells.append(lambda r: value_text(r.value, r.value_range))
+    if cat.METRICS[spec.metric].unit == "percent":      # signed: above or below the league average
+        cells.append(lambda r: WORDS[lang]["percent"].format(n=f"{r.value:+.0f}"))
+    else:
+        cells.append(lambda r: value_text(r.value, r.value_range))
     if team:
         columns.append(_column(words["matches"], "right", "mono"))
         cells.append(lambda r: str(r.matches))
@@ -200,6 +213,12 @@ def _notes(result: QueryResult, comparison: Mapping[str, Any] | None, lang: str)
             notes.append(words["before_join"].format(gws=gameweeks_text(comparison["before_join"], lang)))
     if result.tied_omitted:
         notes.append(words["tied"].format(n=result.tied_omitted))
+    if result.data_stamp:                               # zone metrics: the data's age, then what is left out
+        notes += [result.data_stamp, words["no_penalties"]]
+    if result.spec.metric == "non_penalty_expected_goals":
+        notes.append(words["penalty_models"])
+        if result.left_out:
+            notes.append(words["penalty_left_out"].format(n=result.left_out))
     if result.cross_check == "range":
         notes.append(words["range"])
     return notes
