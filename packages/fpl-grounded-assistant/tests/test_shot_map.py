@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 import fpl_server
 from fpl_grounded_assistant import shot_map
+from fpl_grounded_assistant.quota import reset_quota
 from fpl_grounded_assistant.zonal_weakness import PENALTY_SITUATION, zone_of
 from fpl_grounded_assistant.zonal_weakness_tool import _team_to_store_name
 from test_team_card import CLUB, league, team_of
@@ -105,6 +106,7 @@ def test_a_club_without_stored_shots_has_no_map():
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
+    reset_quota()
     bootstrap, _, _ = _world()
     monkeypatch.setattr(fpl_server, "_bootstrap", bootstrap)
     monkeypatch.setenv("AUDIT_LOG_DIR", str(tmp_path))
@@ -152,4 +154,4 @@ def test_session_serves_the_shot_map_even_with_context_to_resolve(client, monkey
 
 def test_other_answers_carry_no_shot_map_key(client):
     body = client.post("/ask", json={"question": CLUB}).json()
-    assert body["intent"] == "team_card" and "shot_map" not in body
+    assert body["intent"] == "team_card" and "shot_map" not in body, body
