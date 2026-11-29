@@ -28,6 +28,10 @@ import { translate } from '@/lib/i18n/dictionary';
 interface Props {
   zones: PlayerZonalZone[];
   fixtures: PlayerZonalFixture[];
+  /** SVG height in pitch units; PlayerZonesView passes the shot map's so both views share one frame. */
+  viewHeight?: number;
+  /** Draw the bare pitch when no zone can be placed (the shared frame must not collapse). */
+  allowEmpty?: boolean;
 }
 
 /** Legend shown next to the pitch when any rival is favorable (Spanish; the section reads it in the language showing). */
@@ -54,7 +58,7 @@ export function cellOpacity(share: number, matched: boolean): number {
   return matched ? 0.2 + 0.32 * s : 0.1 + 0.25 * s;
 }
 
-export default function PlayerZonesPitch({ zones, fixtures }: Props) {
+export default function PlayerZonesPitch({ zones, fixtures, viewHeight = VIEW_H, allowEmpty = false }: Props) {
   const t = useT();
   const { locale } = useLocale();
   const matched = new Set<string>();
@@ -66,7 +70,7 @@ export default function PlayerZonesPitch({ zones, fixtures }: Props) {
   const cells = zones
     .filter((z) => Number.isFinite(z.share) && pitchCell(z.zone) !== null)
     .map((z) => ({ ...z, cell: pitchCell(z.zone)!, hit: matched.has(z.zone) }));
-  if (cells.length === 0) return null;
+  if (cells.length === 0 && !allowEmpty) return null;
 
   const label = cells
     .map(
@@ -80,7 +84,7 @@ export default function PlayerZonesPitch({ zones, fixtures }: Props) {
   return (
     <svg
       data-testid="player-zones-pitch"
-      viewBox={`0 0 360 ${VIEW_H}`}
+      viewBox={`0 0 360 ${viewHeight}`}
       className="block h-auto w-full"
       role="img"
       aria-label={label}

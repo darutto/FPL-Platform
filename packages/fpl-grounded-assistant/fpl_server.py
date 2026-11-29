@@ -387,6 +387,7 @@ class AskResponse(BaseModel):
     # team_chip: {team_id, name}, when a player of that name won.
     team_card: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
     team_chip: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
+    shot_map: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
     # Track A: additive renderable card composed only from deterministic metadata
     # (never LLM text). Non-null for composer-backed plain-text intents on OK turns.
     generic_card:         dict[str, Any] | None = None
@@ -535,6 +536,7 @@ class SessionAskResponse(BaseModel):
     # team_chip: {team_id, name}, when a player of that name won.
     team_card: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
     team_chip: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
+    shot_map: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
     # Track A: additive renderable card composed only from deterministic metadata.
     generic_card:         dict[str, Any] | None = None
     # Guided Comparison flow: tappable player-name suggestions (compare clarification only).
@@ -1428,7 +1430,7 @@ def _transfer_suggestion_meta_dict(ts: Any) -> dict[str, Any]:
 def _player_snapshot_meta_dict(ps: Any) -> dict[str, Any]:
     """Serialise a PlayerSnapshotMeta instance."""
     ctx = ps.team_fdr_context
-    return {
+    body = {
         "id":                           ps.id,
         "web_name":                     ps.web_name,
         "team_short":                   ps.team_short,
@@ -1485,6 +1487,11 @@ def _player_snapshot_meta_dict(ps: Any) -> dict[str, Any]:
         # Player-card signals (player_signals.py): [] = no pill row.
         "signals": [_dc_asdict(sig) for sig in getattr(ps, "signals", ())],
     }
+    # The «Zonas» section's shots view (shot_map.py); key left out = no switch.
+    shots = [dict(dot) for dot in getattr(ps, "shots", ())]
+    if shots:
+        body["shots"] = shots
+    return body
 
 
 def _position_fixture_run_meta_dict(pf: Any) -> dict[str, Any]:
@@ -3137,6 +3144,7 @@ def session_ask(session_id: str, req: AskRequest, request: Request) -> SessionAs
         player_zonal=_to_dict(r.player_zonal),  # focused zonal card
         team_card=r.team_card,                  # plain JSON, same as /ask
         team_chip=r.team_chip,
+        shot_map=r.shot_map,                    # plain JSON, same as /ask
         generic_card=_generic_card_meta_dict(r.generic_card) if r.generic_card is not None else None,  # Track A
         suggestions=_suggestions_meta_list(r.suggestions) if r.suggestions is not None else None,  # Guided Comparison
         table_conclusions=r.table_conclusions,  # metric ranking's verdict (already plain JSON)

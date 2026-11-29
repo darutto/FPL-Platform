@@ -847,6 +847,13 @@ def _fixtures_callback(
     return fixtures_for_team
 
 
+def _card_shots(store_player: str) -> list[dict[str, Any]]:
+    """The card's «ver tiros» dots (shot_map.card_shots)."""
+    from .shot_map import card_shots  # noqa: PLC0415
+
+    return card_shots(store_player)
+
+
 def _with_player_card(
     result: dict[str, Any], bootstrap: dict[str, Any], horizon: int,
 ) -> dict[str, Any]:
@@ -892,6 +899,7 @@ def _with_player_card(
             "position": position,
             "zonal": zonal,
             "signals": [link] if link else [],
+            "shots": _card_shots(composed.store_player),
         },
     }
 

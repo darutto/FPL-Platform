@@ -788,3 +788,32 @@ def test_four_behind_card_has_no_pill_or_conclusion_for_zonal():
     res = snap(10, _bootstrap_aged(5))["player"]
     assert all(s.get("kind") != "zone" for s in res.get("signals") or [])
     assert all(c.get("key") != "zonal" for c in res.get("conclusions") or [])
+
+
+# ---------------------------------------------------------------------------
+# The «Zonas» section's shots view: his dots ride beside the player, card only
+# ---------------------------------------------------------------------------
+
+def test_the_snapshot_carries_his_shots_beside_the_player_for_the_card_only():
+    from fpl_grounded_assistant.orchestrator import _truncate_tool_output
+
+    res = snap(10)
+    rows = store_df()
+    shots = res["shots"]
+    assert len(shots) == int((rows["player"] == "Cole Palmer").sum()) > 0
+    assert {d["player"] for d in shots} == {"Cole Palmer"}
+    assert "shots" not in res["player"]
+    assert "shots" not in _truncate_tool_output(res, tool_name="get_player_snapshot")
+
+
+def test_no_section_means_no_shots_and_identity_callers_get_none():
+    assert "shots" not in snap(14)
+    pid_bootstrap = make_bootstrap()
+    assert "shots" not in get_player_snapshot(10, pid_bootstrap, signals=False)
+
+
+def test_the_served_card_body_has_his_shots_only_when_there_are_some():
+    from fpl_server import _player_snapshot_meta_dict
+    with_shots = _player_snapshot_meta_dict(_extract_player_snapshot_meta(snap(10)))
+    assert len(with_shots["shots"]) == len(snap(10)["shots"])
+    assert "shots" not in _player_snapshot_meta_dict(_extract_player_snapshot_meta(snap(14)))

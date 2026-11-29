@@ -84,7 +84,7 @@ from . import telemetry as _telemetry  # Phase 2.7g: in-process telemetry (never
 from .locale_types import Locale, DEFAULT_LOCALE
 from .query_contract import project as project_query
 from .news_es import news_label  # i151c
-from .dispatcher import OUTCOME_OK, OUTCOME_NEEDS_CLARIFICATION, INTENT_COMPARE_PLAYERS, INTENT_CAPTAIN_SCORE, INTENT_RANK_CANDIDATES, INTENT_MULTI_INTENT, INTENT_TRANSFER_ADVICE, INTENT_CHIP_ADVICE, INTENT_PLAYER_FIXTURE_RUN, INTENT_DIFFERENTIAL_PICKS, INTENT_PLAYER_FORM, INTENT_INJURY_LIST, INTENT_PRICE_CHANGES, INTENT_TEAM_FIXTURE_CALENDAR, INTENT_TEAM_SCHEDULE, INTENT_POSITION_FIXTURE_RUN, INTENT_TRANSFER_SUGGESTION, INTENT_FIXTURE_OUTLOOK, INTENT_ZONAL_OPPORTUNITY, INTENT_PLAYER_SNAPSHOT, INTENT_PLAYER_ZONAL_OUTLOOK, INTENT_TEAM_CARD  # noqa: F401 — re-exported
+from .dispatcher import OUTCOME_OK, OUTCOME_NEEDS_CLARIFICATION, INTENT_COMPARE_PLAYERS, INTENT_CAPTAIN_SCORE, INTENT_RANK_CANDIDATES, INTENT_MULTI_INTENT, INTENT_TRANSFER_ADVICE, INTENT_CHIP_ADVICE, INTENT_PLAYER_FIXTURE_RUN, INTENT_DIFFERENTIAL_PICKS, INTENT_PLAYER_FORM, INTENT_INJURY_LIST, INTENT_PRICE_CHANGES, INTENT_TEAM_FIXTURE_CALENDAR, INTENT_TEAM_SCHEDULE, INTENT_POSITION_FIXTURE_RUN, INTENT_TRANSFER_SUGGESTION, INTENT_FIXTURE_OUTLOOK, INTENT_ZONAL_OPPORTUNITY, INTENT_PLAYER_SNAPSHOT, INTENT_PLAYER_ZONAL_OUTLOOK, INTENT_TEAM_CARD, INTENT_TEAM_SHOT_MAP  # noqa: F401 — re-exported
 from .dispatcher import _TOOL_TO_INTENT, INTENT_UNSUPPORTED  # _orch_result_to_final_response: tool->intent map
 from .multi_intent import detect_multi_intent
 from .generic_card import GenericCardMeta, build_generic_card  # Track A: additive generic card
@@ -926,6 +926,8 @@ class PlayerSnapshotMeta:
     team_fdr_context:                TeamFDRContext | None
     #: Bloque 10: zonal profile vs pending matches; None = section omitted.
     zonal:                           "PlayerZonalOutlookMeta | None" = None
+    #: The section's «shots» view: his stored shots as dots (shot_map.py). Empty = no switch.
+    shots:                           "tuple[dict[str, Any], ...]" = ()
     #: i151: ``status`` in the catalogue's Spanish for the card badge. ``status``
     #: itself stays the English code the UI keys its tone/visibility logic on;
     #: an unmapped value passes through unchanged (visible, not blank).
@@ -954,6 +956,8 @@ class PlayerZonalCardMeta:
     zonal:      PlayerZonalOutlookMeta
     #: Only the «Zonas» section's closing link (kind ``zone``), when it applies.
     signals:    "tuple[PlayerSignal, ...]" = ()
+    #: The player's stored shots as dots ({x, y, xg, outcome}, store frame). Empty = no toggle.
+    shots:      "tuple[dict[str, Any], ...]" = ()
 
 
 # ---------------------------------------------------------------------------
@@ -1515,6 +1519,7 @@ class FinalResponse:
     player_zonal:         "PlayerZonalCardMeta | None"     = field(default=None)  # focused zonal card
     # A bare club name's card (the POST /card body), and the club offered when a player of that name won.
     team_card:            "dict[str, Any] | None"          = field(default=None)
+    shot_map:             "dict[str, Any] | None"          = field(default=None)
     team_chip:            "dict[str, Any] | None"          = field(default=None)
     # Phase 2.7d: routing audit fields (additive, safe defaults)
     route_source:          "str | None"                    = field(default=None)   # which routing stage decided
@@ -2214,6 +2219,7 @@ def _extract_player_zonal_card(ro: "dict[str, Any]") -> "PlayerZonalCardMeta | N
             position   = str(raw["position"]),
             zonal      = zonal,
             signals    = _extract_player_signals(raw.get("signals")),
+            shots      = tuple(raw.get("shots") or ()),
         )
     except Exception:  # noqa: BLE001
         return None
@@ -2336,6 +2342,7 @@ def _extract_player_snapshot_meta(
             ),
             team_fdr_context             = team_fdr_context,
             zonal                        = _extract_player_zonal_meta(p.get("zonal")),
+            shots                        = tuple(ro.get("shots") or ()) if p.get("zonal") else (),
             strip_axis                   = (
                 p["strip_axis"] if p.get("strip_axis") in ("attack", "defence") else None
             ),
@@ -2805,6 +2812,7 @@ def _extract_structured_meta(
     player_snapshot_meta:      "PlayerSnapshotMeta | None"        = None
     player_zonal_meta:         "PlayerZonalCardMeta | None"       = None
     team_card_meta:            "dict[str, Any] | None"            = None
+    shot_map_meta:             "dict[str, Any] | None"            = None
 
     if ok:
         if intent == INTENT_COMPARE_PLAYERS:
@@ -2851,6 +2859,8 @@ def _extract_structured_meta(
             player_zonal_meta = _extract_player_zonal_card(raw_output)
         elif intent == INTENT_TEAM_CARD:
             team_card_meta = raw_output.get("team_card")
+        elif intent == INTENT_TEAM_SHOT_MAP:
+            shot_map_meta = raw_output.get("shot_map")
 
     result: "dict[str, Any]" = {
         "comparison":           comparison,
@@ -2877,6 +2887,7 @@ def _extract_structured_meta(
         "player_snapshot":      player_snapshot_meta,
         "player_zonal":         player_zonal_meta,
         "team_card":            team_card_meta,
+        "shot_map":             shot_map_meta,
     }
     # Track A: additive renderable generic card, composed only from the
     # deterministic metadata just built (never LLM text).  Returns None for
@@ -3406,13 +3417,22 @@ def _try_deterministic_player_lookup_response(
     from .get_player_snapshot import get_player_snapshot
     from .bare_team import bare_team, player_matches_exactly, team_card_output, team_chip
 
+    from .shot_map import shot_map_club, shot_map_output
+
+    mapped = shot_map_club(user_message, bootstrap)
+    if mapped is not None:
+        map_output = shot_map_output(mapped, bootstrap, locale)
+        if map_output is not None:
+            return _card_only_response(INTENT_TEAM_SHOT_MAP, map_output["team_name"], include_debug=include_debug,
+                                       resolver_debug=resolver_debug, shot_map=map_output["shot_map"])
+
     decision = classify_player_lookup(user_message, bootstrap)
     club = bare_team(user_message, bootstrap)
     if club is not None and not player_matches_exactly(decision):
         card_output = team_card_output(club, bootstrap, locale)
         if card_output is not None:
-            return _team_card_response(card_output, include_debug=include_debug,
-                                       resolver_debug=resolver_debug, locale=locale)
+            return _card_only_response(INTENT_TEAM_CARD, card_output["team_name"], include_debug=include_debug,
+                                       resolver_debug=resolver_debug, team_card=card_output["team_card"])
     explicit_not_found = (
         allow_explicit_not_found
         and decision.explicit
@@ -3435,15 +3455,15 @@ def _try_deterministic_player_lookup_response(
     return response if club is None else replace(response, team_chip=team_chip(club))
 
 
-def _team_card_response(
-    raw_output: dict[str, Any],
+def _card_only_response(
+    intent: str,
+    final_text: str,                       # the club's name: every figure is on the card under it
     *,
     include_debug: bool,
     resolver_debug: ResolverDebug | None,
-    locale: Locale,
+    **card: Any,
 ) -> FinalResponse:
-    """The session answer to a bare club name."""
-    final_text = raw_output["team_name"]   # every figure is on the card under it
+    """The session answer that is a deterministic card (a bare club name, a shot map)."""
     debug = None
     if include_debug:
         debug = FinalResponseDebug(
@@ -3451,9 +3471,8 @@ def _team_card_response(
             model="none", resolver=resolver_debug, classification_source=None,
         )
     result = FinalResponse(
-        final_text=final_text, outcome=OUTCOME_OK, supported=True, intent=INTENT_TEAM_CARD,
-        review_passed=True, llm_used=False, debug=debug, team_card=raw_output["team_card"],
-        route_source="deterministic",
+        final_text=final_text, outcome=OUTCOME_OK, supported=True, intent=intent,
+        review_passed=True, llm_used=False, debug=debug, route_source="deterministic", **card,
     )
     try:
         _telemetry.record_response(
@@ -3721,6 +3740,7 @@ def _try_session_orchestration_response(
         player_snapshot=result.get("player_snapshot"),
         player_zonal=result.get("player_zonal"),
         team_card=result.get("team_card"),
+        shot_map=result.get("shot_map"),
         team_chip=result.get("team_chip"),
         generic_card=result.get("generic_card"),
         table_conclusions=result.get("table_conclusions"),

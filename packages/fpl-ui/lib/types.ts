@@ -88,7 +88,9 @@ export type Intent =
   // Orchestrator-only: the card of a focused player zonal question.
   | 'player_zonal_outlook'
   // A bare club name's card (deterministic; not a model tool).
-  | 'team_card';
+  | 'team_card'
+  // A club's shot map (deterministic; not a model tool).
+  | 'team_shot_map';
 
 /**
  * Runtime-accessible list of every intent value that can appear in
@@ -125,6 +127,7 @@ export const SUPPORTED_INTENT_VALUES = [
   'player_snapshot',   // renderable orchestrator-routed intent (player card)
   'player_zonal_outlook', // renderable orchestrator-routed intent (player zonal card)
   'team_card',          // a bare club name's card
+  'team_shot_map',      // a club's shot map
 ] as const satisfies readonly Intent[];
 
 export type FplPosition = 'FWD' | 'MID' | 'DEF' | 'GKP';
@@ -353,6 +356,8 @@ export interface AskResponse {
    * (pre-existing fixtures/serialisers omit it).
    */
   player_snapshot?: PlayerSnapshotMeta | null;
+  /** Present when intent=team_shot_map. */
+  shot_map?: TeamShotMapBody | null;
   /** Non-null when intent=team_card: the same body POST /card serves. */
   team_card?: TeamCardBody | null;
   /** A player answered a name that is also this club's: offer the club's card. */
@@ -1110,6 +1115,8 @@ export interface PlayerSnapshotMeta {
    * compatibility with older API deployments.
    */
   zonal?: PlayerZonalOutlookMeta | null;
+  /** His stored shots as dots for the «Zonas» section's shots view; absent = no switch. */
+  shots?: ShotDot[];
   /**
    * The fixture strip's axis from the role he was listed to start in (backend, licensed
    * lineups). Absent/null = the strip goes by FPL position.
@@ -1208,6 +1215,38 @@ export interface PlayerZonalCardMeta {
   zonal: PlayerZonalOutlookMeta;
   /** Only the section's closing `zone` link, when it applies. */
   signals?: PlayerSignal[];
+  /** His stored shots as dots; empty or absent = no «shots» view. */
+  shots?: ShotDot[];
+}
+
+export type ShotOutcome = 'goal' | 'on_target' | 'off_target' | 'blocked';
+
+/** One shot as a dot, in the shot store's frame, with what its hover shows. Source: shot_map.py. */
+export interface ShotDot {
+  x: number;
+  y: number;
+  xg: number;
+  outcome: ShotOutcome;
+  player: string;
+  /** null when the store has no minute for it. */
+  minute: number | null;
+  opponent_short: string;
+}
+
+export interface ShotTotals {
+  shots: number;
+  goals: number;
+  xg: number;
+}
+
+/** Source: shot_map.py -> team_shot_map. */
+export interface TeamShotMapBody {
+  team: { id: number; name: string; short_name: string };
+  shots: ShotDot[];
+  totals: ShotTotals & { penalties: number };
+  /** Oldest first. */
+  matches: (ShotTotals & { gameweek: number | null; opponent_short: string; is_home: boolean })[];
+  data_provenance: ZonalDataProvenance | null;
 }
 
 /**

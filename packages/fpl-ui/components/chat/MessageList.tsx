@@ -237,8 +237,8 @@ function MessageBubble({ message, shareQuestion, isLast, armed, onFollowUp, comp
   const t = useT();
   const isUser = message.role === 'user';
   const showOriginBadge = !isUser && !message.isError && (message.response != null || message.wcResponse != null);
-  // A team card has nothing a follow-up session can be seeded with.
-  const isTeamCard = message.response?.intent === 'team_card';
+  // A club card has nothing a follow-up session can be seeded with.
+  const isTeamCard = ['team_card', 'team_shot_map'].includes(message.response?.intent ?? '');
   const showFollowUp = !isUser && !message.isError && isLast && onFollowUp != null && !isTeamCard;
   const teamChip =
     !isUser && !message.isError && onOpenTeam != null && message.response?.team_chip != null ? (

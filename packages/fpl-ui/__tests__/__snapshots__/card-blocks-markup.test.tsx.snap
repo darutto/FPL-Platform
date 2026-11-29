@@ -1769,7 +1769,12 @@ exports[`player card with zones: favourable 1`] = `
 <span class="block font-extrabold text-lg text-white truncate">Palmer</span>
 <span class="text-bf-gray text-xs">CHE · MID</span>
 </div>
-<section data-testid="player-zonas" data-verdict-kind="favorable" class="border-t border-white/10 pt-2.5 space-y-2">
+<div class="border-t border-white/10 pt-2.5 space-y-2" data-testid="player-zones-view" data-view="zones">
+<div role="group" aria-label="Vista" class="bg-black/30 border border-white/10 flex gap-0.5 items-center p-0.5 rounded-full w-fit">
+<button type="button" aria-pressed="true" class="bg-bf-coral font-extrabold leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-ink transition-colors">Zonas</button>
+<button type="button" aria-pressed="false" class="font-extrabold hover:text-bf-text leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-gray transition-colors">Tiros</button>
+</div>
+<section data-testid="player-zonas" data-verdict-kind="favorable" class="space-y-2">
 <div class="flex flex-wrap gap-x-2 items-baseline justify-between">
 <h3 class="font-extrabold text-[10px] text-bf-gray tracking-wider uppercase">Zonas</h3>
 <span class="text-[10px] text-bf-gray">Partidos de las próximas 3 jornadas · J6–J8</span>
@@ -1777,7 +1782,7 @@ exports[`player card with zones: favourable 1`] = `
 <p data-testid="player-zonas-verdict" class="leading-snug text-bf-turquoise text-xs">Palmer genera su xG justo en zonas donde el rival concede más ocasiones (xG) que la media — cruce favorable en J8 (Spurs).</p>
 <div class="flex flex-col gap-3 min-[481px]:flex-row min-[481px]:items-start">
 <div class="min-[481px]:flex-shrink-0 min-[481px]:w-[220px] w-full" data-testid="player-zonas-pitch-wrap">
-<svg data-testid="player-zones-pitch" viewBox="0 0 360 316" class="block h-auto w-full" role="img" aria-label="Área centro: 100% de su xG (coincide con un cruce favorable)">
+<svg data-testid="player-zones-pitch" viewBox="0 0 360 346" class="block h-auto w-full" role="img" aria-label="Área centro: 100% de su xG (coincide con un cruce favorable)">
 <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.5" stroke-dasharray="4 5">
 </rect>
 <rect data-testid="pitch-cell-in-box-central" data-match="true" x="130" y="26" width="100" height="150" fill="#02EBAE" fill-opacity="0.52" stroke="#02EBAE" stroke-opacity="0.7" stroke-width="2">
@@ -1799,11 +1804,28 @@ exports[`player card with zones: favourable 1`] = `
 <text x="180" y="125" text-anchor="middle" fill="#02EBAE" style="font-size: 28px; font-weight: 900; letter-spacing: -1px;">100%</text>
 </svg>
 </div>
-<div class="flex-1 min-w-0 space-y-1.5">
+<div class="flex-1 grid min-w-0" data-testid="player-zonas-side">
+<div class="col-start-1 invisible row-start-1 space-y-1.5" aria-hidden="true" data-testid="player-zonas-side-shots">
+<div data-testid="player-zonal-shots" class="space-y-1.5">
+<div class="flex flex-wrap gap-x-1.5 gap-y-1 items-center text-[12px] text-bf-gray">
+<span role="group" aria-label="Tipos de tiro" class="contents">
+<button type="button" aria-pressed="true" data-testid="shot-type" class="border border-white/15 gap-1 inline-flex items-center px-2 py-0.5 rounded-full text-bf-text transition-colors">
+<svg aria-hidden="true" viewBox="0 0 10 10" class="h-2.5 w-2.5">
+<circle cx="5" cy="5" r="4" fill="#F2C572" fill-opacity="0.7" stroke="#F2C572" stroke-width="1.2">
+</circle>
+</svg>A puerta</button>
+</span>
+<span class="ml-1">Tamaño = xG</span>
+</div>
+<p class="border-t border-white/10 pt-2 text-[12px] text-bf-gray/70">Sus tiros en los datos guardados, penales incluidos.</p>
+</div>
+</div>
+<div class="col-start-1 min-w-0 row-start-1 space-y-1.5" data-testid="player-zonas-side-zones">
 <div class="flex flex-wrap gap-1.5" data-testid="player-zonas-chips">
 <span class="bg-white/[0.04] border border-white/10 font-bold px-2 py-0.5 rounded-full text-[10px] text-white">Área centro · 100% de su xG sin penalti</span>
 </div>
 <p data-testid="player-zonas-legend" class="leading-snug text-[10px] text-bf-gray">Turquesa: coincide con la zona con ventaja ante un rival favorable.</p>
+</div>
 </div>
 </div>
 <ul class="space-y-1" data-testid="player-zonas-rows">
@@ -1831,6 +1853,7 @@ exports[`player card with zones: favourable 1`] = `
 </ul>
 <p data-testid="zonal-provenance" data-status="current" class="font-medium mb-3.5 text-[12px] text-bf-gray/55 tracking-[0.02em]">Datos: temporada 2026-27</p>
 </section>
+</div>
 </div>
 </div>"
 `;
@@ -1866,13 +1889,18 @@ exports[`player card with zones: profile-only 1`] = `
 <span class="block font-extrabold text-lg text-white truncate">Palmer</span>
 <span class="text-bf-gray text-xs">CHE · MID</span>
 </div>
-<section data-testid="player-zonas" data-verdict-kind="profile" class="border-t border-white/10 pt-2.5 space-y-2">
+<div class="border-t border-white/10 pt-2.5 space-y-2" data-testid="player-zones-view" data-view="zones">
+<div role="group" aria-label="Vista" class="bg-black/30 border border-white/10 flex gap-0.5 items-center p-0.5 rounded-full w-fit">
+<button type="button" aria-pressed="true" class="bg-bf-coral font-extrabold leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-ink transition-colors">Zonas</button>
+<button type="button" aria-pressed="false" class="font-extrabold hover:text-bf-text leading-none pill-segment px-3 py-1 rounded-full text-[12px] text-bf-gray transition-colors">Tiros</button>
+</div>
+<section data-testid="player-zonas" data-verdict-kind="profile" class="space-y-2">
 <div class="flex flex-wrap gap-x-2 items-baseline justify-between">
 <h3 class="font-extrabold text-[10px] text-bf-gray tracking-wider uppercase">Zonas</h3>
 </div>
 <div class="flex flex-col gap-3 min-[481px]:flex-row min-[481px]:items-start">
 <div class="min-[481px]:flex-shrink-0 min-[481px]:w-[220px] w-full" data-testid="player-zonas-pitch-wrap">
-<svg data-testid="player-zones-pitch" viewBox="0 0 360 316" class="block h-auto w-full" role="img" aria-label="Área centro: 100% de su xG">
+<svg data-testid="player-zones-pitch" viewBox="0 0 360 346" class="block h-auto w-full" role="img" aria-label="Área centro: 100% de su xG">
 <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.5" stroke-dasharray="4 5">
 </rect>
 <rect data-testid="pitch-cell-in-box-central" data-match="false" x="130" y="26" width="100" height="150" fill="#6b6975" fill-opacity="0.35" stroke="none" stroke-opacity="0.7" stroke-width="0">
@@ -1894,14 +1922,32 @@ exports[`player card with zones: profile-only 1`] = `
 <text x="180" y="125" text-anchor="middle" fill="#ABA9AC" style="font-size: 28px; font-weight: 900; letter-spacing: -1px;">100%</text>
 </svg>
 </div>
-<div class="flex-1 min-w-0 space-y-1.5">
+<div class="flex-1 grid min-w-0" data-testid="player-zonas-side">
+<div class="col-start-1 invisible row-start-1 space-y-1.5" aria-hidden="true" data-testid="player-zonas-side-shots">
+<div data-testid="player-zonal-shots" class="space-y-1.5">
+<div class="flex flex-wrap gap-x-1.5 gap-y-1 items-center text-[12px] text-bf-gray">
+<span role="group" aria-label="Tipos de tiro" class="contents">
+<button type="button" aria-pressed="true" data-testid="shot-type" class="border border-white/15 gap-1 inline-flex items-center px-2 py-0.5 rounded-full text-bf-text transition-colors">
+<svg aria-hidden="true" viewBox="0 0 10 10" class="h-2.5 w-2.5">
+<circle cx="5" cy="5" r="4" fill="#F2C572" fill-opacity="0.7" stroke="#F2C572" stroke-width="1.2">
+</circle>
+</svg>A puerta</button>
+</span>
+<span class="ml-1">Tamaño = xG</span>
+</div>
+<p class="border-t border-white/10 pt-2 text-[12px] text-bf-gray/70">Sus tiros en los datos guardados, penales incluidos.</p>
+</div>
+</div>
+<div class="col-start-1 min-w-0 row-start-1 space-y-1.5" data-testid="player-zonas-side-zones">
 <div class="flex flex-wrap gap-1.5" data-testid="player-zonas-chips">
 <span class="bg-white/[0.04] border border-white/10 font-bold px-2 py-0.5 rounded-full text-[10px] text-white">Área centro · 100% de su xG sin penalti</span>
 </div>
 </div>
 </div>
+</div>
 <p data-testid="zonal-provenance" data-status="aged" class="bg-bf-gold/[0.07] border border-bf-gold/35 font-semibold leading-snug mb-3.5 px-3 py-2 rounded-[8px] text-[12px] text-bf-gold">⚠ Datos hasta la GW5 · 11 sep</p>
 </section>
+</div>
 </div>
 </div>"
 `;

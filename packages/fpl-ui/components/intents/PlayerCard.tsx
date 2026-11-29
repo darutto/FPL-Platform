@@ -46,7 +46,7 @@ import { useT } from '@/lib/i18n/LocaleProvider';
 import { FingerprintWaves } from './CardOrnaments';
 import { resolveStatusBadge } from './InjuriesTable';
 import { PlayerFixtureStrip } from './PlayerFixtureStrip';
-import PlayerZonasSection from './PlayerZonasSection';
+import PlayerZonesView from './PlayerZonesView';
 import PlayerSignals from './PlayerSignals';
 
 interface Props {
@@ -185,7 +185,11 @@ export default function PlayerCard({ data }: Props) {
         {/* Bloque 10: zonal profile vs the pending matches of the next 3
             gameweeks. Absent/null -> no section, card unchanged. */}
         {zonal && (
-          <PlayerZonasSection zonal={zonal} zoneLink={data.signals?.find((s) => s.kind === 'zone') ?? null} />
+          <PlayerZonesView
+            zonal={zonal}
+            zoneLink={data.signals?.find((s) => s.kind === 'zone') ?? null}
+            shots={data.shots}
+          />
         )}
 
         {/* «Explorar»: the position pill; none -> nothing rendered. */}

@@ -12,6 +12,8 @@ const SAME_IN_BOTH = new Set<string>([
   'slash.chips.command',
   'pc.strip.rest',
   'tc.pos',
+  'sm.xg',
+  'sm.tip.vs',
   'concl.metric.xgi_per_90',
   'panel.at.xg.command',
   'panel.at.xa.command',
