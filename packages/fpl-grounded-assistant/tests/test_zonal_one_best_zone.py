@@ -49,8 +49,8 @@ def league(above: dict[str, float], extra=()) -> pd.DataFrame:
 
 #: (percent above, by zone) -> the zone that must be named
 CASES = {
-    "brighton": ({"in-box / central": 0.08, "in-box / left": 0.21}, "in-box / central"),
-    "bournemouth": ({"edge-of-box / right": 0.19, "in-box / central": 0.07}, "in-box / central"),
+    "busy centre": ({"in-box / central": 0.09, "in-box / left": 0.26}, "in-box / central"),
+    "quiet frontal": ({"edge-of-box / right": 0.23, "in-box / central": 0.06}, "in-box / central"),
     "both clear": ({"in-box / central": 0.18, "in-box / left": 0.60}, "in-box / central"),
     "they agree": ({"in-box / left": 0.70}, "in-box / left"),
 }
@@ -102,7 +102,7 @@ def test_a_bigger_percentage_elsewhere_is_still_shown_with_its_own_number(name):
         assert shown[zone]["opportunity_level"] == ("opp" if zone == best else "warm")
 
 
-@pytest.mark.parametrize("name", ["brighton", "bournemouth"])
+@pytest.mark.parametrize("name", ["busy centre", "quiet frontal"])
 @pytest.mark.parametrize("past", [False, True])
 @pytest.mark.parametrize("high", [False, True])
 def test_a_small_best_zone_never_claims_that_no_zone_is_clearly_above(name, past, high):
@@ -116,21 +116,21 @@ def test_a_small_best_zone_never_claims_that_no_zone_is_clearly_above(name, past
 
 
 def test_a_small_edge_with_nothing_higher_keeps_its_old_words():
-    verdict = results({"in-box / central": 0.08})[0]["verdict"]
+    verdict = results({"in-box / central": 0.09})[0]["verdict"]
     assert "no concede claramente" in verdict or "sin zona claramente" in verdict
 
 
 def test_the_text_answer_names_the_same_zone_first():
     from fpl_grounded_assistant.renderer import render
 
-    opportunity, _ = results(CASES["brighton"][0])
+    opportunity, _ = results(CASES["busy centre"][0])
     text = render("get_zonal_opportunity", opportunity)
     assert text.index("in-box / central") < text.index("in-box / left")
 
 
 def test_the_exploiter_table_follows_the_same_rule():
     """Two players alike in everything but their zone: the one in the zone with more extra chances ranks first."""
-    above = CASES["brighton"][0]
+    above = CASES["busy centre"][0]
     # every club concedes the attackers' shots equally, so each zone keeps its extra chances over the league
     clubs = (SUBJECT, *OTHERS)
     attackers = [shot(i % 4 + 1, "Westvale", clubs[i % 4], name, zone, 0.02)
