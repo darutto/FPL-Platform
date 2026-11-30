@@ -9,18 +9,24 @@ Dimensions (a follow-up replaces a whole dimension, never merges inside one; acr
     period     window + last_matches          («esta temporada» drops «últimos 5»)
     opponents  opponent + group on opponents  (a new rival replaces every earlier rival and group)
     venue · result · players · subject.<key> · events.<key> · side · computation.<key> · presentation.<key>
+    population.<field>                         (a stated filter replaces every earlier one on the same field)
+
+A new metric (v1's rule, now the only copy): the second metric goes unless stated; «per match / per 90 / per
+million» stays when the new metric takes it, else the sum; the order goes to the new metric's default unless the
+user had chosen one and both metrics share their default. A stated operator drops a second metric it does not use.
 
 Defaults are not stated, so they are recomputed after the edit: a new opponent with no period is again «the
 last meeting». The period and the venue apply to ``compare_to`` too, as in v1.
 
-PR 3 turns ``query_taps.apply_tap`` / ``apply_stated`` into thin wrappers over these and deletes the duplicates.
-No text is read here: the door (or the UI) has already turned the words into ``stated``.
+``query_taps.apply_tap`` / ``apply_stated`` are thin wrappers over these (PR 3). No text is read here: the door
+(or the UI) has already turned the words into ``stated``.
 """
 from __future__ import annotations
 
 import copy
 from typing import Any, Mapping
 
+from fpl_grounded_assistant import query_catalogue as cat
 from fpl_grounded_assistant.query_spec import QuerySpecError
 from fpl_grounded_assistant.query_spec_v2 import QuerySpecV2, parse_spec_v2
 
@@ -33,7 +39,7 @@ PILL_PATHS: tuple[str, ...] = (
     "selection.events.body_part", "selection.events.penalty", "selection.events.minute_range",
     "selection.events.xg_range", "selection.events.shooter", "computation.metric", "computation.operator",
     "computation.order", "computation.top_n", "computation.area", "presentation.reading",
-)
+) + tuple(f"selection.population.{field}" for field in cat.FILTER_FIELDS if field != "zone")
 
 _FAMILY = {"window": "period", "last_matches": "period", "opponent": "opponents", "group": "opponents",
            "venue": "venue", "result": "result", "players": "players"}
@@ -81,9 +87,17 @@ def apply_stated_v2(spec: QuerySpecV2, stated: Mapping[str, Any], cleared: tuple
             raise QuerySpecError("bad_type", f"stated.selection.{key}")
         if part:
             target.setdefault(key, {}).update(copy.deepcopy(dict(part)))
-    for key in ("side", "versus", "population"):
+    for key in ("side", "versus"):
         if key in sel:
             target[key] = copy.deepcopy(sel[key])
+    if "population" in sel:
+        stated_pop = sel["population"]
+        if not isinstance(stated_pop, list) or not all(isinstance(f, Mapping) and isinstance(f.get("field"), str)
+                                                       for f in stated_pop):
+            raise QuerySpecError("bad_type", "stated.selection.population")
+        fields = {f["field"] for f in stated_pop}
+        target["population"] = [f for f in target.get("population", []) if f["field"] not in fields] + \
+            copy.deepcopy(list(stated_pop))
     if set(sel) - {"match_set", "subject", "events", "side", "versus", "population"}:
         raise QuerySpecError("unknown_key", "stated.selection")
 
@@ -94,18 +108,25 @@ def apply_stated_v2(spec: QuerySpecV2, stated: Mapping[str, Any], cleared: tuple
         current = raw["computation"]
         if "metric" in comp:
             for key in ("metric_minus", "metric_plus"):
-                if key not in comp:
-                    current.pop(key, None)
-            if "operator" not in comp and current.get("operator") not in ("per_match", "per_90", "per_million"):
-                current["operator"] = "sum"
-            if "order" not in comp:
-                current.pop("order", None)             # the new metric's own default order
+                current.pop(key, None)
+            metric = comp["metric"]
+            if spec.selection.subject.kind == "team" and isinstance(metric, str):
+                metric = cat.TEAM_GRAIN_METRIC_MAP.get(metric, metric)
+            known = isinstance(metric, str) and metric in cat.METRICS
+            operator = spec.computation.operator
+            keep = (known and operator in ("per_match", "per_90", "per_million")
+                    and operator in cat.operators_for(metric))
+            current["operator"] = operator if keep else "sum"
+            old = cat.METRICS[spec.computation.metric]
+            new = cat.METRICS.get(metric) if known else None
+            if new is not None and (old.default_order != new.default_order
+                                    or spec.computation.order == old.default_order):
+                current["order"] = new.default_order
         current.update(copy.deepcopy(dict(comp)))
-        if "metric" in comp and "operator" not in comp:
-            try:
-                parse_spec_v2(raw)
-            except QuerySpecError:
-                current["operator"] = "sum"            # «per 90» did not apply to the new metric
+        if "operator" in comp:
+            for key in ("metric_minus", "metric_plus"):
+                if key not in comp and cat.OPERATORS.get(comp["operator"], {}).get("second_metric") != key:
+                    current.pop(key, None)
 
     pres = stated.get("presentation", {})
     if pres:
@@ -123,6 +144,9 @@ def _clear(raw: dict[str, Any], path: str) -> None:
     node = raw
     for key in parents:
         node = node.get(key, {})
+    if parents[-1] == "population":
+        raw["selection"]["population"] = [f for f in raw["selection"].get("population", []) if f["field"] != leaf]
+        return
     if parents[-1] == "match_set":
         for key in _family_keys(_FAMILY[leaf]):
             node.pop(key, None)

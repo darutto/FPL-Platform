@@ -17,7 +17,9 @@
     "since_date",
     "player_played_60",
     "player_absent",
-    "venue"
+    "venue",
+    "player_started",
+    "result"
   ],
   "filter_fields": [
     "position",

@@ -56,7 +56,7 @@ def build_query_parameters() -> tuple[str, dict[str, Any]]:
         "concedes from an area is never flank_or_shots: use the team_zone_ metrics with the zone filter."
     )
     preds = {"type": "object", "properties": {
-        "pred": {"type": "string", "enum": list(cat.PREDICATES)},
+        "pred": {"type": "string", "enum": list(cat.DOOR_PREDICATES)},
         "value": {"description": "season: true; last_n/gw: integer; gw_range: [from,to]; since_date: MM-DD (YYYY-MM-DD only if the user wrote the year); "
                                  "player_played_60/player_absent: the player as written; venue: home|away (team grain)."},
         "quote": _Q}, "required": ["pred", "value", "quote"]}

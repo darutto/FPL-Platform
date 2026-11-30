@@ -45,6 +45,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "provisional": "(provisional)",
         "with": "Con {player} ({club}≥ 60′)", "without": "Sin {player} ({club}0′)",
         "without_same": "Sin {player} (0′)", "home": "De local", "away": "De visitante",
+        "started": "{player} titular ({club}inicio)", "win": "Victorias", "draw": "Empates", "loss": "Derrotas",
         "mixed": "Mixtos fuera: {gws}",
         "club_metric": "{metric} de {club}", "lowest_first": "(menor primero)", "top": "Top {n}",
         "owned": "Propiedad hoy {cond}", "price": "Precio {cond}", "minutes": "Minutos {cond}",
@@ -76,6 +77,7 @@ WORDS: dict[str, dict[str, Any]] = {
         "provisional": "(provisional)",
         "with": "With {player} ({club}60′+)", "without": "Without {player} ({club}0′)",
         "without_same": "Without (0′)", "home": "Home", "away": "Away",
+        "started": "{player} started ({club}from kick-off)", "win": "Wins", "draw": "Draws", "loss": "Defeats",
         "mixed": "Mixed left out: {gws}",
         "club_metric": "{club} {metric}", "lowest_first": "(lowest first)", "top": "Top {n}",
         "owned": "Owned now {cond}", "price": "Price {cond}", "minutes": "Minutes {cond}",
@@ -230,12 +232,14 @@ def _window_words(window: Predicate, lang: str) -> tuple[str, bool]:
 
 def _condition(pred: Predicate, lang: str, names: _Names, *, show_club: bool, same_as: str | None = None) -> str:
     words = WORDS[lang]
-    if pred.pred == "venue":
+    if pred.pred in ("venue", "result"):
         return words[pred.value]
     name, code = names.player(pred.value)
     club = f"{code}, " if show_club and code else ""
     if pred.pred == "player_played_60":
         return words["with"].format(player=name, club=club)
+    if pred.pred == "player_started":
+        return words["started"].format(player=name, club=club)
     if same_as == name:                                     # right after "With X": the name is already said
         return words["without_same"].format(player=name)
     return words["without"].format(player=name, club=club)

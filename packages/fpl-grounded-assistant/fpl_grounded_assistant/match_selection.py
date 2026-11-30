@@ -93,6 +93,10 @@ class Context:
 
     # -- names (the v1 engine's resolvers, so both name the same club and player) --------------------------
 
+    def seed_player(self, written: str, element_id: int, team: int, joined: str = "") -> None:
+        """A player the caller already resolved (the v1 engine, with its club hint): used as is."""
+        self._players[written] = {"id": int(element_id), "team": int(team), "joined": str(joined or "")[:10]}
+
     def club_id(self, written: str) -> int:
         if written not in self._clubs:
             outcome = _resolve_team_result(written, dict(self.bootstrap))
@@ -146,13 +150,26 @@ def calendar_from_batch(batch: Any) -> list[dict[str, Any]]:
 
 # --------------------------------------------------------------------------------------------------- the rows
 
+def is_pending_fixture(fx: Mapping[str, Any]) -> bool:
+    """THE rule for "not played yet" (task W bug 1, fixed once for every surface): no score, or FPL says the match
+    is not finished (``finished`` / ``finished_provisional`` both false, when the keys are there). Such a match is
+    never a zero: every per-GW surface leaves it out or shows it as pending."""
+    if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
+        return True
+    if "finished" in fx or "finished_provisional" in fx:
+        return not (fx.get("finished") or fx.get("finished_provisional"))
+    return False
+
+
 def _rows(calendar: Iterable[Mapping[str, Any]]) -> list[TeamMatch]:
     rows = []
     for fx in calendar:
         if fx.get("event") is None:                       # postponed with no gameweek: never guessed
             continue
         hs, as_ = fx.get("team_h_score"), fx.get("team_a_score")
-        status = FINISHED if hs is not None and as_ is not None else PENDING
+        status = PENDING if is_pending_fixture(fx) else FINISHED
+        if status == PENDING:
+            hs = as_ = None                               # a live score is not a result
         for home in (True, False):
             team, opp = (fx["team_h"], fx["team_a"]) if home else (fx["team_a"], fx["team_h"])
             gf, ga = (hs, as_) if home else (as_, hs)
@@ -178,23 +195,24 @@ def _current_gw(bootstrap: Mapping[str, Any]) -> int | None:
 
 def _in_window(ms: MatchSet, rows: list[TeamMatch], bootstrap: Mapping[str, Any]) -> tuple[list[TeamMatch],
                                                                                             tuple[int, ...]]:
-    """The window's rows (finished and pending) and its gameweeks. Gameweek windows are v1's: the finished
-    gameweeks, plus the current one, whose unplayed matches come back as pending."""
+    """The window's rows (finished and pending) and its gameweeks, as the v1 engine counts them: season, last_n
+    and dates run over the FINISHED gameweeks; the in-progress gameweek adds only its unplayed matches, as pending
+    (its played ones are not counted until it finishes). A gameweek asked by number is that gameweek."""
     w = ms.window
     finished = _finished_gws(bootstrap)
     current = _current_gw(bootstrap)
-    started = tuple(sorted(set(finished) | ({current} if current else set())))
-    if w.kind == "season":
-        gws = started
-    elif w.kind == "last_n":
-        gws = finished[-w.value:] + ((current,) if current and current not in finished else ())
+    if w.kind == "last_n":
+        gws = finished[-w.value:]
     elif w.kind == "gw":
         gws = (w.value,)
     elif w.kind == "gw_range":
         gws = tuple(range(w.value[0], w.value[1] + 1))
     else:
-        gws = started
+        gws = finished
     chosen = [m for m in rows if m.gameweek in set(gws)]
+    if w.kind not in ("gw", "gw_range") and current is not None and current not in finished:
+        chosen += [m for m in rows if m.gameweek == current and m.status == PENDING]
+    chosen.sort(key=lambda m: (m.kickoff, m.fixture_id, m.team))
     if w.kind == "since_date":
         if parse_date(w.value)[0] is None:
             raise ValueError("since_date has no year: assign it before selecting matches")

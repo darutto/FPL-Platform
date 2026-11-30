@@ -51,6 +51,11 @@ METRICS: Mapping[str, MetricRow] = MappingProxyType({r["id"]: _row(r) for r in _
 SHAPES: tuple[str, ...] = tuple(_DOC["shapes"])
 GRAINS: tuple[str, ...] = tuple(_DOC["grains"])
 PREDICATES: tuple[str, ...] = tuple(_DOC["predicates"])
+#: Executable only with FPL_COMPOSER on (composable answers, PR 3), and never offered to the model by the v1 door:
+#: the door's schema keeps its frozen list, so the door freeze and the v1 re-probe stay valid.
+COMPOSER_PREDICATES: tuple[str, ...] = ("player_started", "result")
+DOOR_PREDICATES: tuple[str, ...] = tuple(p for p in PREDICATES if p not in COMPOSER_PREDICATES)
+RESULTS: tuple[str, ...] = ("win", "draw", "loss")
 FILTER_FIELDS: tuple[str, ...] = tuple(_DOC["filter_fields"])
 OPS: tuple[str, ...] = tuple(_DOC["ops"])
 UNSUPPORTED_KINDS: tuple[str, ...] = tuple(_DOC["unsupported_kinds"])
