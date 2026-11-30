@@ -331,6 +331,8 @@ export default function ChatShell() {
       const planState = planStateForNextTurn(messages);
       // A typed message right after a query answer carries that answer's spec; a tap carries its own.
       const queryContext = querySpec == null ? queryContextForNextTurn(messages, notThisRef.current) : undefined;
+      const previous = messages[messages.length - 1];
+      const shotMap = previous?.role === 'assistant' ? previous.response?.shot_map : undefined;
       notThisRef.current = false;
       const requestBody = {
         question: effectiveQuestion,
@@ -353,6 +355,9 @@ export default function ChatShell() {
         web_search_requested: querySpec == null && webSearchOn && webSearchAvailable,
         ...(querySpec != null ? { query_spec: querySpec } : {}),
         ...(queryContext ? { query_context: queryContext } : {}),
+        ...(shotMap && querySpec == null && selectedPlayerId == null ? {
+          shot_map_context: { team_id: shotMap.team.id, scope: shotMap.scope, blocks: shotMap.blocks },
+        } : {}),
       };
 
       if (isFollowUp) {

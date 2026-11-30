@@ -436,6 +436,7 @@ class ConversationState:
     last_fixture_run_player: str | None = field(default=None)           # Phase 8d-i
     last_differential: bool = field(default=False)                      # Phase 8d-ii
     last_resolver_source: str | None = field(default=None)              # Phase 5l
+    last_shot_map: dict[str, Any] | None = field(default=None)
 
     def has_resolvable_context(self) -> bool:
         """``True`` when a follow-up could refer back to something.
@@ -600,6 +601,13 @@ class ConversationState:
                 self.history.pop(0)
             self.history.append((question_text, response.intent))
 
+        shot_map = getattr(response, "shot_map", None)
+        if shot_map is not None:
+            self.last_shot_map = {"team_id": shot_map["team"]["id"], "scope": shot_map.get("scope"),
+                                  "blocks": shot_map.get("blocks")}
+        elif response.outcome == OUTCOME_OK:
+            self.last_shot_map = None
+
     def clear(self) -> None:
         """Reset all state.  Call when starting a new conversation."""
         self.last_player_query = None
@@ -610,6 +618,7 @@ class ConversationState:
         self.last_fixture_run_player = None   # Phase 8d-i
         self.last_differential = False        # Phase 8d-ii
         self.last_resolver_source = None      # Phase 5l
+        self.last_shot_map = None
 
 
 # ---------------------------------------------------------------------------
@@ -1265,10 +1274,25 @@ class ConversationSession:
         # (deterministic or model) allowed to turn it into a question about the previous turn.
         from .bare_team import bare_team  # noqa: PLC0415
 
-        from .shot_map import shot_map_club  # noqa: PLC0415
+        from .shot_map_request import MAP_WORDS, is_scope_followup, read_followup  # noqa: PLC0415
+
+        is_map_followup = False
+        if kwargs.get("intent_hint") is None and self.state.last_shot_map:
+            followup = read_followup(question, bootstrap, self.state.last_shot_map)
+            if followup is not None:
+                from .final_response import _shot_map_response  # noqa: PLC0415
+
+                response = _shot_map_response(followup, bootstrap, kwargs.get("locale", DEFAULT_LOCALE),
+                                              include_debug=include_debug)
+                self.last_tokens = response.total_tokens
+                self.state.update_from_response(response, None, question_text=question, resolver_source="none")
+                return response
+            if is_scope_followup(question):
+                is_map_followup = True
+                bootstrap = {**bootstrap, "_shot_map_context": self.state.last_shot_map}
 
         is_bare_club = kwargs.get("intent_hint") is None and (
-            bare_team(question, bootstrap) is not None or shot_map_club(question, bootstrap) is not None
+            bare_team(question, bootstrap) is not None or MAP_WORDS.search(question) is not None or is_map_followup
         )
 
         # Phase 5c: deterministic comparison follow-up (highest priority, no client needed)

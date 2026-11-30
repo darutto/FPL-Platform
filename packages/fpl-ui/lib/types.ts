@@ -219,6 +219,7 @@ export interface AskRequest {
   query_spec?: QuerySpecDict | null;
   /** On a typed message right after a query answer (lib/query-context.ts); never sent with `query_spec`. */
   query_context?: QueryContext;
+  shot_map_context?: { team_id: number; scope?: MatchScope; blocks?: ShotCardBlock[] };
   /**
    * The connected user's FPL team (entry) id, when a team is linked (i39).
    * Enables the get_my_squad tool server-side — unrelated to squad_context
@@ -1223,17 +1224,32 @@ export interface PlayerZonalCardMeta {
 }
 
 /** One shot as a dot, in the shot store's frame. Source: shot_map.py. */
+export type ShotOutcome = 'goal' | 'on_target' | 'other';
+
 export interface ShotDot {
   x: number;
   y: number;
   xg: number;
-  outcome: 'goal' | 'on_target' | 'other';
+  outcome: ShotOutcome;
 }
 
 export interface ShotTotals {
   shots: number;
   goals: number;
   xg: number;
+}
+
+export type ShotCardBlock = 'totals' | 'shot_map' | 'match_bars';
+
+export interface MatchScope {
+  opponents?: string[];
+  gw_from?: number;
+  gw_to?: number;
+  date_from?: string;
+  date_to?: string;
+  venue?: 'home' | 'away';
+  last_matches?: number;
+  last_gameweeks?: number;
 }
 
 /** Source: shot_map.py -> team_shot_map. */
@@ -1244,6 +1260,8 @@ export interface TeamShotMapBody {
   /** Oldest first. */
   matches: (ShotTotals & { gameweek: number | null; opponent_short: string; is_home: boolean })[];
   data_provenance: ZonalDataProvenance | null;
+  scope?: MatchScope;
+  blocks?: ShotCardBlock[];
 }
 
 /**

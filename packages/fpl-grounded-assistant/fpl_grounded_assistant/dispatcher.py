@@ -211,7 +211,7 @@ _TOOL_TO_INTENT: dict[str, str] = {
     "get_player_zonal_outlook":      INTENT_PLAYER_ZONAL_OUTLOOK,       # orchestrator-only
     "get_player_snapshot":          INTENT_PLAYER_SNAPSHOT,            # orchestrator-only
     "get_team_card":                INTENT_TEAM_CARD,                  # bare club name (not a model tool)
-    "get_team_shot_map":            INTENT_TEAM_SHOT_MAP,              # shot-map phrase (not a model tool)
+    "get_team_shot_map":            INTENT_TEAM_SHOT_MAP,
 }
 
 

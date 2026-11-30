@@ -15,12 +15,14 @@ from __future__ import annotations
 import logging
 import math
 import re
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 import pandas as pd
 
 from .bare_team import bare_team
 from .locale_types import DEFAULT_LOCALE, Locale
+from .match_scope import MatchScope
 from .zonal_weakness import PENALTY_SITUATION, _gw_of_date, _load_shots, _provenance_for, gw_events_of
 from .zonal_weakness_tool import _UNDERSTAT_TO_SHORT, _live_season, _team_to_store_name
 
@@ -93,27 +95,40 @@ def _totals(shots: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def _match_rows(played: pd.DataFrame, name: str, events: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
-    """One row per stored match the club appears in, oldest first, its shots for (zero is a real zero)."""
+@dataclass(frozen=True)
+class _ShotMatch:
+    match_id: int
+    opponent: int | None
+    opponent_short: str
+    gameweek: int | None
+    kickoff: str
+    home: bool
+
+
+def _matches(played: pd.DataFrame, name: str, team_id: int, bootstrap: Mapping[str, Any],
+             events: list[dict[str, Any]] | None) -> list[_ShotMatch]:
+    """Identify stored matches before filtering or aggregating shots, including games with zero shots for."""
+    opponents = {_team_to_store_name(t).casefold(): int(t["id"]) for t in bootstrap.get("teams") or []}
+    calendar = bootstrap.get("team_fixtures") or {}
+    fixtures = calendar.get(team_id) or calendar.get(str(team_id)) or []
+    gameweeks = {(f.get("opponent_team"), f.get("is_home")): f.get("gameweek") for f in fixtures}
     rows = []
     for match_id, match in played.groupby("match_id", sort=False):
-        own = _without_own_goals(match[match["shooting_team"].str.lower() == name])
         first = match.iloc[0]
         shooting = str(first["shooting_team"]).lower() == name
         is_home = bool(first["is_home_shot"]) == shooting
         opponent = str(first["conceding_team"] if shooting else first["shooting_team"])
-        date = str(first["date"])
-        rows.append({
-            "match_id": int(match_id), "date": date,
-            "gameweek": _gw_of_date(date, events) if events else None,
-            "opponent_short": _short(opponent), "is_home": is_home, **_totals(own),
-        })
-    rows.sort(key=lambda r: (r["date"], r["match_id"]))
-    return [{k: v for k, v in r.items() if k not in ("match_id", "date")} for r in rows]
+        opponent_id = opponents.get(opponent.casefold())
+        kickoff = str(first["date"])
+        gameweek = gameweeks.get((opponent_id, is_home))
+        if gameweek is None and events:
+            gameweek = _gw_of_date(kickoff, events)
+        rows.append(_ShotMatch(int(match_id), opponent_id, _short(opponent), gameweek, kickoff, is_home))
+    return sorted(rows, key=lambda row: (row.kickoff, row.match_id))
 
 
 def team_shot_map(team_id: int, bootstrap: Mapping[str, Any],
-                  locale: Locale = DEFAULT_LOCALE) -> dict[str, Any] | None:
+                  locale: Locale = DEFAULT_LOCALE, *, scope: MatchScope = MatchScope()) -> dict[str, Any] | None:
     team = next((t for t in bootstrap.get("teams") or [] if t.get("id") == team_id), None)
     if team is None:
         return None
@@ -125,10 +140,13 @@ def team_shot_map(team_id: int, bootstrap: Mapping[str, Any],
         name = _team_to_store_name(dict(team)).lower()
         played = shots[(shots["shooting_team"].str.lower() == name)
                        | (shots["conceding_team"].str.lower() == name)]
-        own = _without_own_goals(played[played["shooting_team"].str.lower() == name])
-        if not len(own):
-            return None
         events = gw_events_of(dict(bootstrap))
+        matches = scope.select(_matches(played, name, team_id, bootstrap, events))
+        if not matches:
+            return None
+        own = _without_own_goals(played[played["shooting_team"].str.lower() == name])
+        own = own[own["match_id"].isin({m.match_id for m in matches})]
+        grouped = {match_id: group for match_id, group in own.groupby("match_id", sort=False)}
         totals = _totals(own)
         totals["penalties"] = int((own["situation"] == PENALTY_SITUATION).sum())
         return {
@@ -136,7 +154,8 @@ def team_shot_map(team_id: int, bootstrap: Mapping[str, Any],
                      "short_name": str(team.get("short_name") or "")},
             "shots": _dots(own),
             "totals": totals,
-            "matches": _match_rows(played, name, events),
+            "matches": [{"gameweek": m.gameweek, "opponent_short": m.opponent_short, "is_home": m.home,
+                         **_totals(grouped.get(m.match_id, own.iloc[:0]))} for m in matches],
             "data_provenance": _provenance_for(store, _live_season(dict(bootstrap)), locale, events),
         }
     except Exception:  # noqa: BLE001 -- no map is better than a wrong one
@@ -144,9 +163,10 @@ def team_shot_map(team_id: int, bootstrap: Mapping[str, Any],
         return None
 
 
-def shot_map_output(team: Mapping[str, Any], bootstrap: Mapping[str, Any], locale: str) -> dict[str, Any] | None:
+def shot_map_output(team: Mapping[str, Any], bootstrap: Mapping[str, Any], locale: Locale,
+                    *, scope: MatchScope = MatchScope()) -> dict[str, Any] | None:
     """The tool-shaped result, or ``None`` when there is no map to serve."""
-    card = team_shot_map(int(team["id"]), bootstrap, locale)  # type: ignore[arg-type]
+    card = team_shot_map(int(team["id"]), bootstrap, locale, scope=scope)
     if card is None:
         return None
     return {"status": "ok", "team_name": card["team"]["name"], "shot_map": card}

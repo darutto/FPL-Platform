@@ -67,6 +67,7 @@ jest.mock('../components/share/ShareActions', () => ({ __esModule: true, default
 
 import ChatShell from '../components/chat/ChatShell';
 import type { AskResponse } from '@/lib/types';
+import shotMapAnswer from './fixtures/shot-map/team.json';
 
 // The backend's own serialized /ask body, with one chip added so there is something to tap.
 const BODY: AskResponse = JSON.parse(
@@ -142,4 +143,21 @@ test('a tap sends the typed spec verbatim, its label as the bubble, and no conte
   await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
   expect(sent(1)).toMatchObject({ question: 'Server chip', query_spec: NEXT, web_search_requested: false });
   expect(sent(1)).not.toHaveProperty('query_context');
+});
+
+test('a typed match follow-up carries the previous shot map scope', async () => {
+  const user = userEvent.setup();
+  const scope = { gw_from: 2, gw_to: 4 };
+  ask.mockResolvedValueOnce({ ...shotMapAnswer, shot_map: { ...shotMapAnswer.shot_map, scope } });
+  ask.mockResolvedValue(queryAnswer);
+  render(<ChatShell />);
+  await sendText(user, 'Mapa de tiros');
+  await screen.findByTestId('team-shot-map-card');
+  await sendText(user, '¿Y el partido vs Newcastle?');
+  await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+  expect(sent(1).shot_map_context).toEqual({ team_id: shotMapAnswer.shot_map.team.id, scope, blocks: undefined });
+  await screen.findByTestId('query-card');
+  await sendText(user, 'otra consulta');
+  await waitFor(() => expect(ask).toHaveBeenCalledTimes(3));
+  expect(sent(2)).not.toHaveProperty('shot_map_context');
 });

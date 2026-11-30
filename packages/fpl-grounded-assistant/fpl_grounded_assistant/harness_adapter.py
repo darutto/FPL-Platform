@@ -170,7 +170,7 @@ def to_ask_response(
     # Deferred import — avoids circular at module-load time (fpl_server imports
     # fpl_grounded_assistant which imports harness_adapter at wire-up time).
     from fpl_server import AskResponse as _AskResponse
-    from fpl_grounded_assistant.dispatcher import _TOOL_TO_INTENT, INTENT_UNSUPPORTED
+    from fpl_grounded_assistant.dispatcher import _TOOL_TO_INTENT, INTENT_TEAM_SHOT_MAP, INTENT_UNSUPPORTED
     from fpl_grounded_assistant.final_response import (
         _apply_squad_overrides,
         _clarification_text_for_intent,
@@ -279,9 +279,9 @@ def to_ask_response(
     #     generic harness answer_text with an intent-shaped clarification prompt,
     #     matching final_response.py line 2084 (_clarification_text_for_intent).
     # ------------------------------------------------------------------
-    # A query answer already carries its own question: the generic prompt must not replace it.
+    # A structured answer supplies its own clarification.
     query_block: dict[str, Any] | None = d.get("query")
-    if outcome == "needs_clarification" and query_block is None:
+    if outcome == "needs_clarification" and query_block is None and intent != INTENT_TEAM_SHOT_MAP:
         answer_text = _clarification_text_for_intent(intent, "en" if locale == "en" else "es")
 
     # ------------------------------------------------------------------

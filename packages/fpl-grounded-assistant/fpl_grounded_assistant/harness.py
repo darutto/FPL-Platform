@@ -1359,30 +1359,31 @@ def ask_v2(
     if _divert:
         routing_trace["player_lookup_diverted"] = _divert_reason
 
-    # «Mapa de tiros de <club>»: the whole input only, a card from the shot store, no model.
-    from .shot_map import SHOT_MAP_TOOL, shot_map_club, shot_map_output  # noqa: PLC0415
+    from .shot_map_request import SHOT_MAP_TOOL, answer as answer_shot_map, read_followup, read_request  # noqa: PLC0415
 
-    _mapped = shot_map_club(cleaned_text, actual_bootstrap)
+    _mapped = read_request(cleaned_text, actual_bootstrap)
+    _previous_map = actual_bootstrap.get("_shot_map_context")
+    if _mapped is None and _previous_map is not None:
+        _mapped = read_followup(cleaned_text, actual_bootstrap, _previous_map)
     if _mapped is not None:
-        _map_raw = shot_map_output(_mapped, actual_bootstrap, locale)
-        if _map_raw is not None:
-            routing_trace["branch"] = "route"
-            routing_trace["router_hit"] = True
-            routing_trace["grounded"] = True
-            result = {
-                "selected_tool": SHOT_MAP_TOOL,
-                "tool_input": {"team_id": int(_mapped["id"])},
-                "raw_output": _map_raw,
-                "answer_text": _map_raw["team_name"],
-                "outcome": "ok",
-                "kind": "text",
-                "routing_trace": routing_trace,
-                **_meta(SHOT_MAP_TOOL, _map_raw),
-            }
-            if context_meta is not None:
-                result["context_meta"] = context_meta
-            _telemetry.record(routing_trace)
-            return result
+        _map_raw = answer_shot_map(_mapped, actual_bootstrap, locale)
+        routing_trace["branch"] = "route"
+        routing_trace["router_hit"] = True
+        routing_trace["grounded"] = _map_raw["status"] == "ok"
+        result = {
+            "selected_tool": SHOT_MAP_TOOL,
+            "tool_input": {"team_id": int(_mapped.team["id"])},
+            "raw_output": _map_raw,
+            "answer_text": _map_raw["answer_text"],
+            "outcome": _outcome_from_status(_map_raw),
+            "kind": "text",
+            "routing_trace": routing_trace,
+            **_meta(SHOT_MAP_TOOL, _map_raw),
+        }
+        if context_meta is not None:
+            result["context_meta"] = context_meta
+        _telemetry.record(routing_trace)
+        return result
 
     # A bare club name opens its card. The whole input only; an exact player match keeps the player path.
     from .bare_team import (  # noqa: PLC0415
@@ -1674,7 +1675,7 @@ def ask_v2(
             # PR description for the follow-up this intentionally excludes).
             _orch_outcome = (
                 _outcome_from_status(_orch_raw)
-                if _orch_tool in STATUS_BEARING_TOOLS
+                if _orch_tool in STATUS_BEARING_TOOLS or _orch_tool == SHOT_MAP_TOOL
                 else "ok"
             )
             _orch_meta = _meta(_orch_tool, _orch_raw)  # orchestrator: grounded tool ran

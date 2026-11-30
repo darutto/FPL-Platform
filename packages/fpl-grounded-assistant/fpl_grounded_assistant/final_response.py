@@ -3414,14 +3414,12 @@ def _try_deterministic_player_lookup_response(
     from .get_player_snapshot import get_player_snapshot
     from .bare_team import bare_team, player_matches_exactly, team_card_output, team_chip
 
-    from .shot_map import shot_map_club, shot_map_output
+    from .shot_map_request import read_request
 
-    mapped = shot_map_club(user_message, bootstrap)
+    mapped = read_request(user_message, bootstrap)
     if mapped is not None:
-        map_output = shot_map_output(mapped, bootstrap, locale)
-        if map_output is not None:
-            return _card_only_response(INTENT_TEAM_SHOT_MAP, map_output["team_name"], include_debug=include_debug,
-                                       resolver_debug=resolver_debug, shot_map=map_output["shot_map"])
+        return _shot_map_response(mapped, bootstrap, locale, include_debug=include_debug,
+                                  resolver_debug=resolver_debug)
 
     decision = classify_player_lookup(user_message, bootstrap)
     club = bare_team(user_message, bootstrap)
@@ -3450,6 +3448,20 @@ def _try_deterministic_player_lookup_response(
         locale=locale,
     )
     return response if club is None else replace(response, team_chip=team_chip(club))
+
+
+def _shot_map_response(request: Any, bootstrap: dict[str, Any], locale: Locale, *,
+                       include_debug: bool = False, resolver_debug: ResolverDebug | None = None) -> FinalResponse:
+    from .shot_map_request import answer
+
+    output = answer(request, bootstrap, locale)
+    if output["status"] == "ok":
+        return _card_only_response(INTENT_TEAM_SHOT_MAP, output["answer_text"], include_debug=include_debug,
+                                   resolver_debug=resolver_debug, shot_map=output["shot_map"])
+    return FinalResponse(final_text=output["answer_text"], outcome=output["status"],
+                         supported=output["status"] != "needs_clarification",
+                         intent=INTENT_TEAM_SHOT_MAP, review_passed=True, llm_used=False,
+                         clarification_asked=output["status"] == "needs_clarification", route_source="deterministic")
 
 
 def _card_only_response(
@@ -3622,9 +3634,9 @@ def _try_session_orchestration_response(
         outcome = raw_outcome
     supported: bool = outcome not in ("unsupported", "unsupported_intent", "needs_clarification", "condition_not_applied")
 
-    # Same exemption and same projection as harness_adapter: a query answer keeps its own text.
+    # A structured answer supplies its own clarification.
     query_block = result.get("query")
-    if outcome == "needs_clarification" and query_block is None:
+    if outcome == "needs_clarification" and query_block is None and intent != INTENT_TEAM_SHOT_MAP:
         answer_text = _clarification_text_for_intent(intent, locale)
 
     # ---- semantic-shift fields (mirrors harness_adapter.to_ask_response step 4) ----

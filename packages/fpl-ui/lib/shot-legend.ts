@@ -8,5 +8,7 @@ export function useShotLegend() {
     onTarget: t('sm.legend.onTarget'),
     other: t('sm.legend.other'),
     size: t('sm.legend.size'),
+    filters: t('sm.legend.filters'),
+    empty: t('sm.legend.empty'),
   };
 }

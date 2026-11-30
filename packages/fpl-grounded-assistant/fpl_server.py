@@ -295,6 +295,12 @@ def _prune_expired_sessions() -> int:
 # Request / response schemas
 # ---------------------------------------------------------------------------
 
+class ShotMapContext(BaseModel):
+    team_id: StrictInt = Field(gt=0)
+    scope: dict[str, Any] | None = None
+    blocks: list[Literal["totals", "shot_map", "match_bars"]] | None = Field(default=None, min_length=1, max_length=3)
+
+
 class AskRequest(BaseModel):
     """Incoming question payload."""
 
@@ -325,6 +331,7 @@ class AskRequest(BaseModel):
     #: by the UI on the next turn so "who else can I sell?" keeps its target.
     #: Client input: validated field by field in ``plan_followup.sanitize_plan_state``.
     plan_state: dict[str, Any] | None = None
+    shot_map_context: ShotMapContext | None = None
 
 
 class AskResponse(BaseModel):
@@ -2589,6 +2596,8 @@ def ask(req: AskRequest, request: Request) -> AskResponse:
     if req.plan_state is not None:
         _turn_bootstrap = dict(_turn_bootstrap)
         _turn_bootstrap["_plan_state"] = req.plan_state
+    if req.shot_map_context is not None and req.intent_hint is None:
+        _turn_bootstrap = {**_turn_bootstrap, "_shot_map_context": req.shot_map_context.model_dump()}
     ask_v2_dict: dict[str, Any] = _ask_v2(
         effective_question,
         _turn_bootstrap,

@@ -141,12 +141,14 @@ from .final_text_guard import looks_like_raw_payload
 from .evaluator import MODEL_VIEW_KEY, EvaluatorVerdict, evaluate_response
 from .locale_types import DEFAULT_LOCALE, Locale
 from .renderer import render
+from .shot_map_request import MAP_WORDS, SHOT_MAP_SPEC, SHOT_MAP_TOOL, context_team, is_scope_followup
 from .tool_schema_registry import (
     _ALL_SCHEMAS,
     LEAGUE_EO_SCHEMA,
     TIER_EO_SCHEMA,
     NEAR_RANK_EO_SCHEMA,
     SEARCH_WEB_SCHEMA,
+    ToolSchema,
     get_offered_tool_names,
     get_offered_tool_schemas,
 )
@@ -702,6 +704,7 @@ _TOOL_OUTPUT_MAX_LIST_ITEMS: int = 10
 #: round 3 of the i108 gate). Dropped only from the payload serialised to the
 #: LLM here -- the real tool output, the trace and the audit keep them.
 _MODEL_HIDDEN_FIELDS: dict[str, frozenset[str]] = {
+    SHOT_MAP_TOOL: frozenset({"shot_map"}),
     "get_chip_advice": frozenset({"squad_fit", "squad_source", "linked_squad_error"}),
     # Player-card signals: UI pills (label + the question a tap sends). The
     # model has nothing to say about them; shown, it could echo the question.
@@ -1110,6 +1113,7 @@ def _build_tools(
     *,
     web_search_enabled: bool = False,
     football_intelligence_enabled: bool | None = None,
+    shot_map_enabled: bool = False,
 ) -> list[dict[str, Any]]:
     """Return a tool list in the appropriate wire format for *provider*.
 
@@ -1143,6 +1147,9 @@ def _build_tools(
         schemas = (*schemas, LEAGUE_EO_SCHEMA)
     if is_tier_eo_enabled():
         schemas = (*schemas, TIER_EO_SCHEMA)
+    if shot_map_enabled:
+        schemas = (*schemas, ToolSchema(name=SHOT_MAP_TOOL, description=SHOT_MAP_SPEC.description,
+                                        parameters=SHOT_MAP_SPEC.parameters))
     if provider == PROVIDER_OPENAI:
         return [s.to_openai() for s in schemas]
     if provider == PROVIDER_GEMINI:
@@ -1568,7 +1575,7 @@ def _run_synthesis_extra_round(
             raw_output=_out,
         ))
 
-    if _query_call(extra_executed) is not None:     # query owns the turn: no prose is asked for
+    if _structured_call(extra_executed) is not None:     # the card supplies the answer
         return None, 0, 0, 0
 
     # Same builder the first round uses, so the three provider wire formats
@@ -1766,16 +1773,25 @@ def _apply_condition_line(
 
 
 # ---------------------------------------------------------------------------
-# The query door: a ``query`` call owns the turn. Its text is code-written, so
-# no synthesis, evaluator, retry or extra round runs after it -- decided here,
-# off the executed calls, never off model text.
+# Structured answers are projected from the executed tool result. The model's
+# role ends once a typed query or card has been built.
 # ---------------------------------------------------------------------------
 
-def _query_call(calls: Any) -> "tuple[str | None, str | None, dict[str, Any], dict[str, Any]] | None":
-    """The last executed ``query`` call that produced a block. *calls* are executed tuples."""
+def _structured_call(calls: Any) -> "tuple[str | None, str | None, dict[str, Any], dict[str, Any]] | None":
+    """The last executed call whose validated result supplies the answer directly."""
     owned = [c for c in calls
              if c[1] == QUERY_TOOL_NAME and isinstance(c[3], dict) and isinstance(c[3].get("query"), dict)]
-    return owned[-1] if owned else None
+    maps = [c for c in calls if c[1] == SHOT_MAP_TOOL and isinstance(c[3], dict)
+            and isinstance(c[3].get("answer_text"), str)]
+    structured = maps or owned
+    return structured[-1] if structured else None
+
+
+def _structured_answer(call: tuple) -> tuple[str, str]:
+    _, name, _, output = call
+    if name == SHOT_MAP_TOOL:
+        return output["answer_text"], OUTCOME_OK
+    return query_final_text(output["query"]), OUTCOME_QUERY
 
 
 def _traced_calls(trace: Any) -> list:
@@ -1783,7 +1799,7 @@ def _traced_calls(trace: Any) -> list:
             for e in trace or () if isinstance(e, dict)]
 
 
-def _query_result(
+def _structured_result(
     *,
     question: str,
     call: "tuple[str | None, str | None, dict[str, Any], dict[str, Any]]",
@@ -1794,17 +1810,18 @@ def _query_result(
     prim_cache: int,
     rounds_used: int = 1,
 ) -> OrchestratorResult:
-    """The turn answered by the query block alone."""
+    """Build the response directly from a structured tool result."""
     _id, name, args, output = call
+    answer_text, outcome = _structured_answer(call)
     return OrchestratorResult(
         question=question,
         tool_chosen=name,
         tool_args=args,
         tool_output=output,
-        answer_text=query_final_text(output["query"]),
+        answer_text=answer_text,
         llm_used=True,                      # the model chose the call; it wrote none of the text
         model=model,
-        outcome=OUTCOME_QUERY,
+        outcome=outcome,
         primary_input_tokens=prim_in,
         primary_output_tokens=prim_out,
         primary_cache_read_tokens=prim_cache,
@@ -1840,17 +1857,22 @@ def _own_with_without(
                    model=result.model or model)
 
 
-def _give_query_the_slot(result: OrchestratorResult) -> OrchestratorResult:
-    """Last line of the rule: whichever return site produced *result*, a turn whose trace holds a ``query``
-    block is answered by that block."""
-    if result.outcome == OUTCOME_QUERY:
+def _give_structured_answer_the_slot(result: OrchestratorResult) -> OrchestratorResult:
+    """Use the executed structured answer even when it was produced on a retry."""
+    if result.outcome == OUTCOME_QUERY or _has_shot_map_answer(result):
         return result
-    call = _query_call(_traced_calls(result.tool_calls_trace))
+    call = _structured_call(_traced_calls(result.tool_calls_trace))
     if call is None:
         return result
+    answer_text, outcome = _structured_answer(call)
     return replace(result, tool_chosen=call[1], tool_args=call[2], tool_output=call[3],
-                   answer_text=query_final_text(call[3]["query"]), outcome=OUTCOME_QUERY, error=None,
+                   answer_text=answer_text, outcome=outcome, error=None,
                    synthesis_turn=False, tool_call_count=len(result.tool_calls_trace))
+
+
+def _has_shot_map_answer(result: OrchestratorResult) -> bool:
+    return (result.tool_chosen == SHOT_MAP_TOOL and not result.synthesis_turn
+            and isinstance(result.tool_output.get("answer_text"), str))
 
 
 def _attaches_tool_calls_trace(fn: Any) -> Any:
@@ -2278,10 +2300,10 @@ def _apply_evaluator(
             tool_args=_rtargs,
             raw_output=_retry_raw,
         ))
-        if _query_call(_retry_executed[-1:]) is not None:
+        if _structured_call(_retry_executed[-1:]) is not None:
             # The retry reached the query door: it owns the turn, with no retry synthesis.
             return replace(
-                _query_result(question=question, call=_retry_executed[-1], trace=_trace_with_retry,
+                _structured_result(question=question, call=_retry_executed[-1], trace=_trace_with_retry,
                               model=model, prim_in=_primary_input_tokens, prim_out=_primary_output_tokens,
                               prim_cache=_primary_cache_read_tokens),
                 evaluator_verdict=verdict, retry_attempted=True, evaluator_input_tokens=_eval_combined,
@@ -2675,10 +2697,10 @@ def _run_bounded_loop(
             0 if round_had_success else consecutive_failing_rounds + 1
         )
 
-        _query = _query_call(round_executed)
-        if _query is not None:
-            return _result_with_observability(_query_result(
-                question=question, call=_query, trace=trace, model=model, prim_in=prim_in,
+        _structured = _structured_call(round_executed)
+        if _structured is not None:
+            return _result_with_observability(_structured_result(
+                question=question, call=_structured, trace=trace, model=model, prim_in=prim_in,
                 prim_out=prim_out, prim_cache=prim_cache, rounds_used=rounds_used,
             ))
 
@@ -2842,13 +2864,11 @@ def ask_orchestrated(
         raw_question=raw_question,
         _guard_events=_guard_events,
     )
-    # The query door: its block owns the turn, and nothing below may add to it,
-    # reword it or compose over it.
-    result = _give_query_the_slot(result)
-    if is_query_layer_enabled():
+    result = _give_structured_answer_the_slot(result)
+    if is_query_layer_enabled() and not _has_shot_map_answer(result):
         # "Attack with and without a player" is answered by code, whatever the model did with it.
         result = _own_with_without(result, raw_question or question, bootstrap, locale, model)
-    if result.outcome == OUTCOME_QUERY:
+    if result.outcome == OUTCOME_QUERY or _has_shot_map_answer(result):
         if not result.llm_used:
             return result
         return replace(result, provider=provider if provider in _ALL_PROVIDERS else PROVIDER_ANTHROPIC)
@@ -3093,6 +3113,11 @@ def _ask_orchestrated_impl(
     # round alike. Tools that don't read it are unaffected.
     actual_bootstrap = dict(actual_bootstrap)
     actual_bootstrap[QUESTION_CONTEXT_KEY] = question
+    previous_map = actual_bootstrap.get("_shot_map_context")
+    map_team = context_team(previous_map, actual_bootstrap) if previous_map and is_scope_followup(question) else None
+    shot_map_enabled = MAP_WORDS.search(question) is not None or map_team is not None
+    if shot_map_enabled:
+        actual_bootstrap["_shot_map_locale"] = locale
     # Brief 0a: the user's text exactly as it arrived (``question`` may be a
     # session or intent_hint rewrite), and whether this turn follows others.
     # Absent raw text falls back to ``question`` in the ranking guard.
@@ -3170,6 +3195,7 @@ def _ask_orchestrated_impl(
         provider,
         web_search_enabled=web_search_enabled,
         football_intelligence_enabled=_fi_enabled,
+        shot_map_enabled=shot_map_enabled,
     )
     _valid_tool_names = get_offered_tool_names(
         _fi_enabled,
@@ -3178,6 +3204,8 @@ def _ask_orchestrated_impl(
         league_eo_enabled=is_league_eo_enabled(),
         tier_eo_enabled=is_tier_eo_enabled(),
     )
+    if shot_map_enabled:
+        _valid_tool_names = _valid_tool_names | {SHOT_MAP_TOOL}
     _provider_for_cache = provider if provider in _ALL_PROVIDERS else PROVIDER_ANTHROPIC
     if _provider_for_cache == PROVIDER_ANTHROPIC:
         tools = _apply_tools_cache_control(tools)
@@ -3196,12 +3224,21 @@ def _ask_orchestrated_impl(
         _dynamic_ctx_section: str = _CONTEXT_SECTION_HEADER + _ctx + _CONTEXT_SECTION_FOOTER
         if is_orch_experiment_output_enabled():
             _dynamic_ctx_section = _EXPERIMENT_OUTPUT_SUFFIX + _dynamic_ctx_section
-        system: str = _static_prompt + _dynamic_ctx_section
     except Exception:  # noqa: BLE001
         _dynamic_ctx_section = (
             _EXPERIMENT_OUTPUT_SUFFIX if is_orch_experiment_output_enabled() else ""
         )
-        system = _static_prompt + _dynamic_ctx_section
+    if shot_map_enabled:
+        _dynamic_ctx_section += (
+            "\nWhen the requested deliverable is a shot map, use get_team_shot_map even if the question mentions "
+            "a statistic, opponents or gameweeks. It composes a card from the requested parts and filters."
+        )
+        if map_team is not None:
+            _dynamic_ctx_section += (
+                f"\nThe previous answer was a shot map for {map_team['name']}. If the user is narrowing that map, "
+                "use the same shooting club and give only the changes to the scope."
+            )
+    system: str = _static_prompt + _dynamic_ctx_section
     # F4 fix: build Anthropic system blocks with cache_control ONLY on the static
     # _SYSTEM_PROMPT block.  The dynamic context section is a second block with NO
     # cache_control, so context changes do NOT invalidate the cached static prefix.
@@ -3458,9 +3495,9 @@ def _ask_orchestrated_impl(
             raw_output=_raw_output,
         ))
 
-    _query = _query_call(executed)
-    if _query is not None:
-        return _query_result(question=question, call=_query, trace=_trace, model=model,
+    _structured = _structured_call(executed)
+    if _structured is not None:
+        return _structured_result(question=question, call=_structured, trace=_trace, model=model,
                              prim_in=_prim_in, prim_out=_prim_out, prim_cache=_prim_cache)
 
     # Brief 0a: same rule as the bounded loop -- a refused season ranking that
@@ -3605,9 +3642,9 @@ def _ask_orchestrated_impl(
             (e.get("tool_call_id"), e.get("name"), e.get("args") or {}, e.get("output") or {})
             for e in _trace[_trace_before_extra:]
         ]
-        _query = _query_call(_extra_items)
-        if _query is not None:
-            return _query_result(question=question, call=_query, trace=_trace, model=model,
+        _structured = _structured_call(_extra_items)
+        if _structured is not None:
+            return _structured_result(question=question, call=_structured, trace=_trace, model=model,
                                  prim_in=_prim_in, prim_out=_prim_out, prim_cache=_prim_cache)
         _owner = _guard_owns_turn(_extra_items, _trace)
         if _owner is not None:

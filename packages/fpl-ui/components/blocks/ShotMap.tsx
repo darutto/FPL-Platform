@@ -1,26 +1,22 @@
 /**
  * ShotMap — one dot per shot on the half pitch: area follows xG, colour says goal / on target / other.
  *
- * Shared card block: props are data, no question logic. A block draws the strings it is given; sizes arrive as
- * numbers and only set geometry. It never reads a figure out of a string, picks wording or looks at which
- * question was asked. Dots only: it never writes a shot's figures out.
+ * Shared by club and player cards. The legend also toggles the visible layers.
  *
  * `frame="attack"`: the shooter faces the goal at the top and the shooter's left is the viewer's left, the
  * frame of every zone view. Coordinates are the shot store's: x grows toward the goal, y toward the
  * shooter's LEFT (so a high y is drawn on the left).
  */
+'use client';
+
+import { useState } from 'react';
+import { useSharedImage } from '@/lib/chat-ask';
+import { useShotLayers } from '@/lib/card-view';
 import { ACCENT_HEX } from '@/lib/theme';
+import type { ShotDot, ShotOutcome } from '@/lib/types';
 import { PitchLines } from '@/components/intents/PitchGeometry';
 
-export type ShotOutcome = 'goal' | 'on_target' | 'other';
-
-export interface Shot {
-  x: number;
-  y: number;
-  xg: number;
-  outcome: ShotOutcome;
-  minute?: number;
-  /** The dot's tooltip, as given. */
+export interface Shot extends ShotDot {
   label?: string;
 }
 
@@ -29,7 +25,7 @@ interface Props {
   frame: 'attack';
   /** Names the drawing for screen readers. */
   label: string;
-  legend: { goal: string; onTarget: string; other: string; size: string };
+  legend: { goal: string; onTarget: string; other: string; size: string; filters?: string; empty?: string };
   /** Indices of the shots to keep bright; the rest fade. */
   highlight?: number[];
 }
@@ -63,48 +59,104 @@ export function shotRadius(xg: number): number {
 }
 
 const STYLE: Record<ShotOutcome, { fill: string; fillOpacity: number; stroke: string }> = {
-  goal: { fill: ACCENT_HEX.gold, fillOpacity: 0.95, stroke: ACCENT_HEX.gold },
-  on_target: { fill: ACCENT_HEX.turquoise, fillOpacity: 0.5, stroke: ACCENT_HEX.turquoise },
+  goal: { fill: ACCENT_HEX.turquoise, fillOpacity: 0.95, stroke: ACCENT_HEX.turquoise },
+  on_target: { fill: ACCENT_HEX.gold, fillOpacity: 0.6, stroke: ACCENT_HEX.gold },
   other: { fill: ACCENT_HEX.gray, fillOpacity: 0.12, stroke: ACCENT_HEX.gray },
 };
 /** Drawing order: goals on top. */
 const ORDER: ShotOutcome[] = ['other', 'on_target', 'goal'];
 
 export default function ShotMap({ shots, label, legend, highlight }: Props) {
-  const drawn = shots
-    .map((shot, index) => ({ shot, index }))
-    .sort((a, b) => ORDER.indexOf(a.shot.outcome) - ORDER.indexOf(b.shot.outcome));
+  const sharedImage = useSharedImage();
+  const [hidden, setHidden] = useShotLayers();
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [focused, setFocused] = useState<number | null>(null);
   const names: Record<ShotOutcome, string> = { goal: legend.goal, on_target: legend.onTarget, other: legend.other };
+  const drawn = shots
+    .map((shot, index) => ({
+      shot,
+      index,
+      text: shot.label ?? (shot.outcome === 'other' ? null : `${names[shot.outcome]} · ${shot.xg.toFixed(2)} xG`),
+    }))
+    .filter(({ shot }) => !hidden.includes(shot.outcome))
+    .sort((a, b) => ORDER.indexOf(a.shot.outcome) - ORDER.indexOf(b.shot.outcome));
+  const active = sharedImage ? undefined : drawn.find(({ index }) => index === (hovered ?? focused));
+  const point = active && shotPoint(active.shot.x, active.shot.y);
+
+  function toggle(outcome: ShotOutcome) {
+    setHovered(null);
+    setFocused(null);
+    setHidden((current) => current.includes(outcome) ? current.filter((value) => value !== outcome) : [...current, outcome]);
+  }
+
   return (
     <figure className="space-y-1.5" data-testid="shot-map">
-      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block h-auto w-full" role="img" aria-label={label}>
-        {/* the edge-of-box band, as on the player zones pitch */}
-        <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="1.5" strokeDasharray="4 5" />
-        <PitchLines />
-        {drawn.map(({ shot, index }) => (
-          <circle
-            key={index}
-            data-testid="shot-dot"
-            data-outcome={shot.outcome}
-            {...shotPoint(shot.x, shot.y)}
-            r={shotRadius(shot.xg)}
-            {...STYLE[shot.outcome]}
-            strokeWidth={1.2}
-            opacity={highlight == null || highlight.includes(index) ? 1 : 0.2}
-          >
-            {shot.label != null && <title>{shot.label}</title>}
-          </circle>
-        ))}
-      </svg>
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-bf-gray">
-        {[...ORDER].reverse().map((outcome) => (
-          <span key={outcome} className="inline-flex items-center gap-1">
-            <svg aria-hidden="true" viewBox="0 0 10 10" className="h-2.5 w-2.5">
-              <circle cx="5" cy="5" r="4" {...STYLE[outcome]} strokeWidth={1.2} />
-            </svg>
-            {names[outcome]}
-          </span>
-        ))}
+      <div className="relative" onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          setHovered(null);
+          setFocused(null);
+        }
+      }}>
+        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block h-auto w-full" role="img" aria-label={label}>
+          {/* the edge-of-box band, as on the player zones pitch */}
+          <rect x="30" y="176" width="300" height="130" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="1.5" strokeDasharray="4 5" />
+          <PitchLines />
+          {drawn.map(({ shot, index, text }) => {
+            const interactive = Boolean(text) && !sharedImage;
+            return <circle
+              key={index}
+              data-testid="shot-dot"
+              data-outcome={shot.outcome}
+              {...shotPoint(shot.x, shot.y)}
+              r={shotRadius(shot.xg)}
+              {...STYLE[shot.outcome]}
+              strokeWidth={1.2}
+              opacity={highlight == null || highlight.includes(index) ? 1 : 0.2}
+              tabIndex={interactive ? 0 : undefined}
+              aria-label={interactive ? text ?? undefined : undefined}
+              className={interactive ? 'cursor-help' : undefined}
+              onMouseEnter={interactive ? () => setHovered(index) : undefined}
+              onMouseLeave={interactive ? () => setHovered(null) : undefined}
+              onFocus={interactive ? () => setFocused(index) : undefined}
+              onBlur={interactive ? () => setFocused(null) : undefined}
+            />;
+          })}
+        </svg>
+        {active?.text && point && (
+          <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[90%] rounded bg-bf-surface px-2 py-1 text-xs text-white shadow-lg"
+            style={{ left: `${Math.min(80, Math.max(20, point.cx / VIEW_W * 100))}%`, top: `${point.cy / VIEW_H * 100}%`,
+              transform: `translate(-50%, ${point.cy < 60 ? '8px' : 'calc(-100% - 8px)'})` }}>
+            {active.text}
+          </div>
+        )}
+        {drawn.length === 0 && legend.empty && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-bf-gray" role="status">
+            <span className="rounded bg-bf-surface px-2 py-1">{legend.empty}</span>
+          </div>
+        )}
+      </div>
+      <figcaption className="flex flex-wrap items-center gap-2 text-[12px] text-bf-gray">
+        <div className="flex flex-wrap gap-1.5" role={sharedImage ? undefined : 'group'} aria-label={legend.filters}>
+          {[...ORDER].reverse().map((outcome) => {
+            const item = <>
+              <svg aria-hidden="true" viewBox="0 0 10 10" className="h-2.5 w-2.5">
+                <circle cx="5" cy="5" r="4" {...STYLE[outcome]} strokeWidth={1.2} />
+              </svg>
+              {names[outcome]}
+            </>;
+            const visible = !hidden.includes(outcome);
+            return sharedImage ? (
+              visible && <span key={outcome} className="inline-flex items-center gap-1">{item}</span>
+            ) : (
+              <button key={outcome} type="button" aria-pressed={visible} onClick={() => toggle(outcome)}
+                className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2 focus-visible:outline focus-visible:outline-bf-turquoise ${
+                  visible ? 'border-white/20 text-white' : 'border-white/10 text-bf-gray line-through'
+                }`}>
+                {item}
+              </button>
+            );
+          })}
+        </div>
         <span>{legend.size}</span>
       </figcaption>
     </figure>

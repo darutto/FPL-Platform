@@ -117,11 +117,13 @@ def client(monkeypatch, tmp_path):
 
     import fpl_grounded_assistant.orchestrator as orch
     import fpl_grounded_assistant.reference_resolver as resolver
+    original = orch.ask_orchestrated
     monkeypatch.setattr(orch, "ask_orchestrated", boom)
     monkeypatch.setattr(resolver, "resolve_reference", boom)
     monkeypatch.setattr(resolver, "resolve_comparison_followup_llm", boom)
     http = TestClient(fpl_server.app)
     http.bootstrap = bootstrap
+    http.orchestrate = original
     return http
 
 
@@ -155,3 +157,100 @@ def test_session_serves_the_shot_map_even_with_context_to_resolve(client, monkey
 def test_other_answers_carry_no_shot_map_key(client):
     body = client.post("/ask", json={"question": CLUB}).json()
     assert body["intent"] == "team_card" and "shot_map" not in body, body
+
+
+@pytest.fixture
+def arsenal(client):
+    client.bootstrap["teams"] = [
+        {"id": 1, "name": "Arsenal", "short_name": "ARS"},
+        {"id": 2, "name": "Newcastle", "short_name": "NEW"},
+        {"id": 3, "name": "Chelsea", "short_name": "CHE"},
+    ]
+    # Shot-store and FPL IDs are independent; calendar pairing also handles a displaced GW.
+    client.bootstrap["team_fixtures"] = {1: [
+        {"opponent_team": 2, "is_home": True, "gameweek": 2},
+        {"opponent_team": 2, "is_home": False, "gameweek": 6},
+        {"opponent_team": 3, "is_home": True, "gameweek": 4},
+    ]}
+    client.bootstrap[shot_map.STORE_KEY] = pd.DataFrame([
+        _row(102, "2026-09-08T14:00:00", "Arsenal", "Newcastle United", "A", 0.9, 0.2, 0.3, "Goal"),
+        _row(104, "2026-09-15T14:00:00", "Arsenal", "Chelsea", "B", 0.8, 0.7, 0.1, "Saved Shot"),
+        _row(106, "2026-09-28T14:00:00", "Arsenal", "Newcastle United", "C", 0.7, 0.5, 0.2, "Missed Shot", home=False),
+    ])
+    return client
+
+
+@pytest.mark.parametrize(("question", "gameweeks", "xg"), [
+    ("Mapa de tiros de Arsenal vs Newcastle", [2, 6], 0.5),
+    ("Mapa de tiros de Arsenal en el partido vs Newcastle", [6], 0.2),
+    ("Mapa de tiros del Arsenal contra Newcastle y Chelsea entre GW2 y GW4", [2, 4], 0.4),
+    ("Mapa de tiros del Arsenal entre 2026-09-08 y 2026-09-15 contra Chelsea", [4], 0.1),
+    ("Arsenal shot map against Newcastle at home", [2], 0.3),
+    ("Arsenal shot map in the last 3 gameweeks", [4, 6], 0.3),
+    ("Mapa de tiros de Arsenal desde GW4", [4, 6], 0.3),
+    ("Mapa de tiros de Arsenal hasta GW4", [2, 4], 0.4),
+])
+def test_one_match_scope_drives_dots_totals_and_bars(arsenal, question, gameweeks, xg):
+    response = arsenal.post("/ask", json={"question": question}).json()
+    assert response["outcome"] == "ok", response
+    card = response["shot_map"]
+    assert [row["gameweek"] for row in card["matches"]] == gameweeks
+    assert len(card["shots"]) == card["totals"]["shots"] == sum(m["shots"] for m in card["matches"])
+    assert len(card["shots"]) == len(gameweeks)
+    assert sum(s["xg"] for s in card["shots"]) == pytest.approx(xg)
+    assert card["totals"]["xg"] == pytest.approx(xg)
+
+
+@pytest.mark.parametrize("surface", ["ask", "session"])
+def test_followup_keeps_the_shooting_club_and_the_existing_window(arsenal, surface):
+    path = "/ask" if surface == "ask" else f"/session/{arsenal.post('/session').json()['session_id']}/ask"
+    card = arsenal.post(path, json={"question": "mapa de tiros de Arsenal entre GW2 y GW4"}).json()["shot_map"]
+    body = {"question": "¿Y el partido vs Newcastle?"}
+    if surface == "ask":
+        body["shot_map_context"] = {"team_id": card["team"]["id"], "scope": card["scope"]}
+    filtered = arsenal.post(path, json=body).json()["shot_map"]
+    assert filtered["team"]["name"] == "Arsenal"
+    assert [m["gameweek"] for m in filtered["matches"]] == [2]
+    assert filtered["scope"]["opponents"] == ["Newcastle"]
+
+
+def test_empty_scope_does_not_return_the_whole_season(arsenal):
+    body = arsenal.post("/ask", json={"question": "mapa de tiros de Arsenal vs Chelsea en GW6"}).json()
+    assert body["outcome"] == "not_found" and "shot_map" not in body
+
+
+@pytest.mark.parametrize("loop", ["0", "1"])
+@pytest.mark.parametrize("surface", ["ask", "session"])
+@pytest.mark.parametrize("omitted_rival", [False, True])
+def test_paragraph_uses_a_validated_card_plan(arsenal, monkeypatch, loop, surface, omitted_rival):
+    from fpl_grounded_assistant import orchestrator
+    from test_query_door import Script, calls
+
+    monkeypatch.setenv("FPL_ORCH_LOOP_ENABLED", loop)
+    monkeypatch.setenv("FPL_ORCH_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(orchestrator, "ask_orchestrated", arsenal.orchestrate)
+    scope = {"gw_from": 2, "gw_to": 4}
+    if not omitted_rival:
+        scope["opponents"] = ["Newcastle"]
+    script = Script(calls((shot_map.SHOT_MAP_TOOL, {"team": "Arsenal", "scope": scope, "blocks": ["shot_map"]})))
+    create = script.create
+
+    def check_tool(**kwargs):
+        assert shot_map.SHOT_MAP_TOOL in {tool["name"] for tool in kwargs["tools"]}
+        return create(**kwargs)
+
+    script.create = check_tool
+    monkeypatch.setattr(orchestrator, "_get_anthropic_client", lambda **kwargs: script)
+    path = "/ask" if surface == "ask" else f"/session/{arsenal.post('/session').json()['session_id']}/ask"
+    payload = {"question": "Estoy repasando al Arsenal. Me interesa el mapa de tiros contra Newcastle entre GW2 y GW4. "
+                           "Con la canchita sola me alcanza."}
+    body = arsenal.post(path, json=payload).json()
+    assert not script.queue and script.extra == 0
+    assert body["intent"] == "team_shot_map", body
+    if omitted_rival:
+        assert body["outcome"] == "needs_clarification" and "shot_map" not in body
+    else:
+        assert body["outcome"] == "ok" and body["llm_used"] is False
+        assert body["shot_map"]["blocks"] == ["shot_map"]
+        assert [m["gameweek"] for m in body["shot_map"]["matches"]] == [2]

@@ -39,8 +39,8 @@ from fpl_player_registry import (POSITION_BY_ELEMENT_TYPE, RANK_AUTO_RESOLVE_MAX
                                  resolve_player_candidates)
 
 from fpl_grounded_assistant import query_catalogue as cat
-from fpl_grounded_assistant.query_spec import (PLAYER_PREDICATES, WINDOW_PREDICATES, Predicate, QuerySpec,
-                                               parse_date, unsupported_reasons)
+from fpl_grounded_assistant.match_scope import MatchScope, since_date, window_predicate as _window_predicate
+from fpl_grounded_assistant.query_spec import PLAYER_PREDICATES, Predicate, QuerySpec, unsupported_reasons
 from fpl_grounded_assistant.team_fixture_calendar import _resolve_team_result
 
 COMPLETE = "complete"
@@ -157,17 +157,6 @@ def finished_gameweeks(bootstrap: Mapping[str, Any]) -> tuple[int, ...]:
     return tuple(sorted(int(e["id"]) for e in bootstrap.get("events") or [] if e.get("finished")))
 
 
-def _window_predicate(preds: Iterable[Predicate]) -> Predicate:
-    return next((p for p in preds if p.pred in WINDOW_PREDICATES), Predicate("season", True))
-
-
-def _since(pred: Predicate) -> str:
-    year, _, _ = parse_date(pred.value)
-    if year is None:
-        raise ValueError("since_date has no year: assign it before running the query")
-    return pred.value
-
-
 def _window_gameweeks(preds: tuple[Predicate, ...], bootstrap: Mapping[str, Any]) -> tuple[int, ...]:
     """The gameweeks a set can touch. For ``since_date`` a superset: kickoff dates decide later."""
     window = _window_predicate(preds)
@@ -180,7 +169,7 @@ def _window_gameweeks(preds: tuple[Predicate, ...], bootstrap: Mapping[str, Any]
         return (window.value,)
     if window.pred == "gw_range":
         return tuple(range(window.value[0], window.value[1] + 1))
-    since = _since(window)
+    since = since_date(window).isoformat()
     deadlines = {int(e["id"]): str(e.get("deadline_time") or "")[:10] for e in bootstrap.get("events") or []}
     return tuple(gw for gw in finished if not deadlines.get(gw + 1) or deadlines[gw + 1] >= since)
 
@@ -316,14 +305,16 @@ class _Run:
         """(the window's gameweeks, the team matches in the set)."""
         window = _window_predicate(preds)
         gameweeks = _window_gameweeks(preds, self.bootstrap)
-        chosen = [m for m in self.matches if m.gameweek in set(gameweeks)]
+        venue = next((p.value for p in preds if p.pred == "venue"), None)
+        scope = MatchScope(gameweeks=frozenset(gameweeks),
+                           date_from=since_date(window) if window.pred == "since_date" else None)
+        chosen = scope.select(self.matches)
         if window.pred == "since_date":
-            chosen = [m for m in chosen if m.kickoff[:10] >= _since(window)]
             gameweeks = tuple(sorted({m.gameweek for m in chosen}))
+        if venue is not None:
+            chosen = MatchScope(home=venue == "home").select(chosen)
         for p in preds:
-            if p.pred == "venue":
-                chosen = [m for m in chosen if m.home == (p.value == "home")]
-            elif p.pred in PLAYER_PREDICATES:
+            if p.pred in PLAYER_PREDICATES:
                 pid = self.players[p.value]["id"]
                 club = self.players[p.value]["team_id"]
                 chosen = [m for m in chosen if m.team == club and self.joined_by(pid, m)]

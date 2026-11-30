@@ -203,6 +203,13 @@ def _club_mentions(text: str, words: list[_Word], bootstrap: Mapping[str, Any]) 
     return found
 
 
+def mentioned_clubs(text: str, bootstrap: Mapping[str, Any]) -> tuple[frozenset[int], bool]:
+    """Resolved club IDs in free text, and whether any club mention was ambiguous."""
+    mentions = _club_mentions(text, _words(text), bootstrap)
+    return (frozenset(m.ids[0] for m in mentions if m.kind == "club"),
+            any(m.kind == "club_ambiguous" for m in mentions))
+
+
 # ------------------------------------------------------------------------------------------------------ players
 
 def _name_words(bootstrap: Mapping[str, Any]) -> set[str]:
