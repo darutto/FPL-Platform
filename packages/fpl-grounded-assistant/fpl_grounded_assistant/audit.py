@@ -179,6 +179,8 @@ class AuditEntry:
     latency_ms: int | None = None
     # The reading pill a query-card tap changed (an enum, never its value).
     corrected_part: str | None = None
+    # A composed card's rung on the fallback ladder (composer: 1 template ... 5 composer error).
+    fallback_level: int | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -326,6 +328,8 @@ def write_audit_entry(entry: AuditEntry, log_dir: str | None = None) -> None:
         entry_dict["latency_ms"] = entry.latency_ms
     if entry.corrected_part is not None:
         entry_dict["corrected_part"] = entry.corrected_part
+    if entry.fallback_level is not None:
+        entry_dict["fallback_level"] = entry.fallback_level
 
     line = json.dumps(entry_dict, ensure_ascii=False, separators=(",", ":"))
 
@@ -422,6 +426,7 @@ def make_audit_entry(
     card_kind: str | None = None,
     latency_ms: int | None = None,
     corrected_part: str | None = None,
+    fallback_level: int | None = None,
 ) -> AuditEntry:
     """Convenience factory for building an AuditEntry from ask_v2() output.
 
@@ -468,4 +473,5 @@ def make_audit_entry(
         card_kind=card_kind,
         latency_ms=latency_ms,
         corrected_part=corrected_part,
+        fallback_level=fallback_level,
     )

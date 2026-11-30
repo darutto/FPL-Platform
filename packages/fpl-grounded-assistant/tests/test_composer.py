@@ -75,7 +75,7 @@ def block(card, block_id):
 
 # ----------------------------------------------------------------------------------- the map template
 
-def test_bournemouth_last_5_answers_with_its_shots():
+def test_a_clubs_last_5_answers_with_its_shots():
     card = compose(spec({"last_matches": {"n": 5, "of": "all"}}, presentation={"template_hint": "map"}),
                    world(), "es")
     assert (card["template"], card["fallback_level"]) == ("map", 1)
@@ -105,7 +105,7 @@ def test_the_stat_grid_counts_the_stated_selection_and_names_a_subset():
     assert block(hinted, "StatGrid") == block(full, "StatGrid")
 
 
-def test_arsenal_v_newcastle_is_their_last_meeting():
+def test_a_club_v_a_rival_is_their_last_meeting():
     card = compose(spec({"opponent": ["Birch City"]}), world(), "en")
     assert card["fallback_level"] == 1
     assert [p["gameweek"] for p in block(card, "MatchBars")["props"]["points"]] == ["GW6"]
@@ -193,3 +193,51 @@ def test_no_route_serves_shots_outside_a_card_body():
 
     paths = [getattr(r, "path", "") for r in fpl_server.app.routes]
     assert not [p for p in paths if "shot" in p.lower() or "export" in p.lower()]
+
+
+# ------------------------------------------------------------------------------------------- C4b follow-ups
+
+def test_a_club_that_does_not_resolve_is_a_level_4_card_with_the_nearest_chip():
+    card = compose(spec({"opponent": ["Nowhere Wanderers"]}), world(), "es")
+    assert (card["template"], card["fallback_level"]) == ("refusal", 4)
+    assert block(card, "ReadingLine")
+    assert "No encuentro: Nowhere Wanderers" in block(card, "SummaryLine")["fallback_text"]
+    chip = parse_spec_v2(card["chips"][0])
+    assert chip.selection.match_set.opponent == () and chip.selection.subject.clubs == ("Alder Town",)
+    assert compose(chip, world(), "es")["fallback_level"] in (1, 2)
+
+
+def test_a_composer_error_still_says_the_reading_line(monkeypatch):
+    from fpl_grounded_assistant import composer  # noqa: PLC0415
+
+    def boom(*a, **k):
+        raise RuntimeError("synthetic failure")
+    monkeypatch.setattr(composer, "_map", boom)
+    card = compose(spec({"last_matches": {"n": 5, "of": "all"}}), world(), "es")
+    assert card["fallback_level"] == 5
+    assert card["reading"]["text"].startswith("Últimos 5")
+    assert card["blocks"][0]["fallback_text"].startswith("Últimos 5")
+
+
+def test_the_open_gameweek_is_named_only_when_the_subject_plays_in_it():
+    data = world()
+    played = next(f for f in data.calendar if f["event"] == 7)
+    assert compose(spec({}), data, "es")["reading"]["text"].endswith("J7 en curso, aún fuera")
+    # the open gameweek's Alder match moved away: nothing left to wait for
+    data.calendar = [f for f in data.calendar if f is not played]
+    assert "en curso" not in compose(spec({}), data, "es")["reading"]["text"]
+
+
+def test_extras_this_pr_does_not_draw_are_listed_never_dropped():
+    card = compose(spec({}, presentation={"extras": ["FixtureStrip"]}), world(), "es")
+    assert card["extras_unused"] == ["FixtureStrip"]
+
+
+def test_the_audit_line_carries_the_fallback_level(tmp_path, monkeypatch):
+    import json  # noqa: PLC0415
+
+    monkeypatch.setenv("AUDIT_LOG_DIR", str(tmp_path))
+    card_route.audit_card(user_id="u", tier="free", kind="compose", outcome="ok", latency_ms=3, locale="es",
+                          fallback_level=3)
+    lines = [json.loads(l) for f in tmp_path.rglob("*") if f.is_file() for l in f.read_text().splitlines() if l]
+    assert lines and lines[-1]["fallback_level"] == 3 and lines[-1]["card_kind"] == "compose"
