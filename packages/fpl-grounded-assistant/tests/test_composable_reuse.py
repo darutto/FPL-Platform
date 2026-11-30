@@ -33,8 +33,9 @@ def ctx(bootstrap=None, batch=None, calendar=None):
 
 
 class Shots:
-    """A synthetic shot store keyed by fixture id (the PR 2 join is a seam). Two shots per side per match, except
-    the matches in *without*, which the store lacks; *extra* fixture ids are held but never selected."""
+    """A synthetic shot source already joined to fixture ids, with its manifest. Two shots per side per match,
+    except the matches in *without*, which the store lacks (not in the manifest); *extra* fixture ids are held but
+    never selected. *manifest* entries override the derived ones."""
 
     def __init__(self, calendar, without=(), extra=(), manifest=None):
         self._rows = []
@@ -48,7 +49,15 @@ class Shots:
                                               f"P{team}"))
         for fid in extra:
             self._rows.append(ShotRow(fid, 1, 0.9, 0.5, 0.3, "goal", "head", False, 5, "Ghost"))
-        self._manifest = manifest
+        derived: dict = {}
+        for r in self._rows:
+            derived.setdefault(r.fixture_id, {}).setdefault(r.team, 0)
+            derived[r.fixture_id][r.team] += 1
+        for fx in calendar:
+            if fx["id"] in derived:
+                for team in (fx["team_h"], fx["team_a"]):
+                    derived[fx["id"]].setdefault(team, 0)
+        self._manifest = {**derived, **(manifest or {})}
 
     def rows(self):
         return list(self._rows)
