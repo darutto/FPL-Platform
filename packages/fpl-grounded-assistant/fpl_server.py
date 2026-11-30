@@ -2247,7 +2247,7 @@ def card_endpoint(req: card_route.CardRequest, request: Request) -> dict[str, An
     def audit(outcome: str) -> None:
         card_route.audit_card(user_id=user_id, tier=tier, kind=req.kind, outcome=outcome,
                               latency_ms=int((time.monotonic() - started) * 1000), locale=locale,
-                              corrected_part=req.tap.part if req.tap is not None else None)
+                              corrected_part=card_route.tap_enum(req.tap))
 
     if not _CARD_LIMIT.allow(user_id):
         audit("rate_limited")
