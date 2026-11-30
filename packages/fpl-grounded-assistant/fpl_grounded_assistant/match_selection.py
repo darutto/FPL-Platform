@@ -1,0 +1,301 @@
+"""``select_matches``: the ONLY match selector (composable answers, PR 1). Every grain filters by its result.
+
+It starts from the matches the calendar expects (FPL fixtures), never from what a data source happens to hold.
+A match whose score is not in yet is ``pending``: it is returned apart (``Selected.pending``), never counted and
+never turned into zeros, and it never takes a ``last_matches`` slot.
+
+The order of a match set's filters is fixed, so the reading line can say it:
+
+    1. the window                (gameweeks / dates; ``pending`` matches split off here)
+    2. last_matches, of=all      (each subject club's last n finished matches)
+    3. opponent (OR) · group · venue · result · player conditions   (AND)
+    4. last_matches, of=filtered (the last n of what is left)
+
+Rows are one per club per fixture (team-match grain). With no subject club every club's rows are kept (a
+ranking); a player condition keeps his club's rows, from the day he joined (as the v1 engine does).
+
+PR 3 makes the v1 engine call this function; until then ``tests/test_composable_reuse.py`` holds the two to the
+same matches.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Mapping, Protocol, Sequence
+
+from fpl_player_registry import RANK_AUTO_RESOLVE_MAX, resolve_player_candidates
+
+from fpl_grounded_assistant.query_spec import QuerySpecError, parse_date
+from fpl_grounded_assistant.query_spec_v2 import MatchSet, Selection
+from fpl_grounded_assistant.team_fixture_calendar import _resolve_team_result
+
+FINISHED = "finished"
+PENDING = "pending"
+PLAYED_MINUTES = 60
+
+
+@dataclass(frozen=True)
+class TeamMatch:
+    fixture_id: int
+    gameweek: int
+    kickoff: str
+    team: int
+    opponent: int
+    home: bool
+    goals_for: int | None          # None while pending
+    goals_against: int | None
+    status: str                    # finished | pending
+
+    @property
+    def result(self) -> str | None:
+        if self.goals_for is None or self.goals_against is None:
+            return None
+        if self.goals_for > self.goals_against:
+            return "win"
+        return "draw" if self.goals_for == self.goals_against else "loss"
+
+
+@dataclass(frozen=True)
+class Selected:
+    """Finished matches in the set (counted), pending matches in its window (shown, never counted), and what could
+    not run (each id has a reading-line part)."""
+
+    matches: tuple[TeamMatch, ...]
+    pending: tuple[TeamMatch, ...] = ()
+    not_executable: tuple[str, ...] = ()
+    gameweeks: tuple[int, ...] = ()
+    #: last_matches of=all: the gameweeks of those last n, before the other filters (the reading line names them).
+    last_gameweeks: tuple[int, ...] = ()
+
+    @property
+    def fixture_ids(self) -> frozenset[int]:
+        return frozenset(m.fixture_id for m in self.matches)
+
+    @property
+    def pending_fixture_ids(self) -> frozenset[int]:
+        return frozenset(m.fixture_id for m in self.pending)
+
+
+class MinutesSource(Protocol):
+    """A player's minutes and start in one fixture. ``None``: not known (a source gap, not a zero)."""
+
+    def minutes(self, element_id: int, fixture_id: int, gameweek: int) -> int | None: ...
+
+    def started(self, element_id: int, fixture_id: int, gameweek: int) -> bool | None: ...
+
+
+@dataclass
+class Context:
+    bootstrap: Mapping[str, Any]
+    calendar: Sequence[Mapping[str, Any]]           # FPL fixture dicts: id, event, kickoff_time, team_h/a, scores
+    minutes: MinutesSource | None = None
+    _clubs: dict[str, int] = field(default_factory=dict)
+    _players: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    # -- names (the v1 engine's resolvers, so both name the same club and player) --------------------------
+
+    def club_id(self, written: str) -> int:
+        if written not in self._clubs:
+            outcome = _resolve_team_result(written, dict(self.bootstrap))
+            if outcome["status"] != "ok":
+                raise QuerySpecError(f"club_{outcome['status']}", "selection.club")
+            self._clubs[written] = int(outcome["team_data"]["id"])
+        return self._clubs[written]
+
+    def player(self, written: str) -> dict[str, Any]:
+        if written not in self._players:
+            elements = list(self.bootstrap.get("elements") or [])
+            found = resolve_player_candidates(written, elements, self.bootstrap.get("teams") or [],
+                                              allow_substring=False)
+            match = found.player
+            if match is None or match.rank > RANK_AUTO_RESOLVE_MAX:
+                raise QuerySpecError(f"player_{'not_found' if not found.matches else 'ambiguous'}",
+                                     "selection.player")
+            element = next(e for e in elements if int(e["id"]) == match.record.id)
+            self._players[written] = {"id": int(element["id"]), "team": int(element["team"]),
+                                      "joined": str(element.get("team_join_date") or "")[:10]}
+        return self._players[written]
+
+
+class BatchMinutes:
+    """The v1 engine's per-GW batch as a :class:`MinutesSource` (``fixture_minutes``; ``starts`` per GW row)."""
+
+    def __init__(self, batch: Any) -> None:
+        self.batch = batch
+
+    def minutes(self, element_id: int, fixture_id: int, gameweek: int) -> int | None:
+        data = self.batch.gameweeks.get(gameweek)
+        if data is None:
+            return None
+        return int(data.fixture_minutes.get(element_id, {}).get(fixture_id, 0))
+
+    def started(self, element_id: int, fixture_id: int, gameweek: int) -> bool | None:
+        data = self.batch.gameweeks.get(gameweek)
+        if data is None:
+            return None
+        per = data.fixture_minutes.get(element_id, {})
+        if len([f for f, m in per.items() if m]) > 1:
+            return None                                  # a double gameweek's starts are not per fixture
+        row = data.rows.get(element_id)
+        return bool(row and row.get("starts")) and bool(per.get(fixture_id))
+
+
+def calendar_from_batch(batch: Any) -> list[dict[str, Any]]:
+    return [dict(fx, event=fx.get("event", gw)) for gw, data in sorted(batch.gameweeks.items())
+            for fx in data.fixtures]
+
+
+# --------------------------------------------------------------------------------------------------- the rows
+
+def _rows(calendar: Iterable[Mapping[str, Any]]) -> list[TeamMatch]:
+    rows = []
+    for fx in calendar:
+        if fx.get("event") is None:                       # postponed with no gameweek: never guessed
+            continue
+        hs, as_ = fx.get("team_h_score"), fx.get("team_a_score")
+        status = FINISHED if hs is not None and as_ is not None else PENDING
+        for home in (True, False):
+            team, opp = (fx["team_h"], fx["team_a"]) if home else (fx["team_a"], fx["team_h"])
+            gf, ga = (hs, as_) if home else (as_, hs)
+            rows.append(TeamMatch(int(fx["id"]), int(fx["event"]), str(fx.get("kickoff_time") or ""), int(team),
+                                  int(opp), home, None if gf is None else int(gf), None if ga is None else int(ga),
+                                  status))
+    rows.sort(key=lambda m: (m.kickoff, m.fixture_id, m.team))
+    return rows
+
+
+def _events(bootstrap: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return list(bootstrap.get("events") or [])
+
+
+def _finished_gws(bootstrap: Mapping[str, Any]) -> tuple[int, ...]:
+    return tuple(sorted(int(e["id"]) for e in _events(bootstrap) if e.get("finished")))
+
+
+def _current_gw(bootstrap: Mapping[str, Any]) -> int | None:
+    current = [int(e["id"]) for e in _events(bootstrap) if e.get("is_current")]
+    return current[0] if current else None
+
+
+def _in_window(ms: MatchSet, rows: list[TeamMatch], bootstrap: Mapping[str, Any]) -> tuple[list[TeamMatch],
+                                                                                            tuple[int, ...]]:
+    """The window's rows (finished and pending) and its gameweeks. Gameweek windows are v1's: the finished
+    gameweeks, plus the current one, whose unplayed matches come back as pending."""
+    w = ms.window
+    finished = _finished_gws(bootstrap)
+    current = _current_gw(bootstrap)
+    started = tuple(sorted(set(finished) | ({current} if current else set())))
+    if w.kind == "season":
+        gws = started
+    elif w.kind == "last_n":
+        gws = finished[-w.value:] + ((current,) if current and current not in finished else ())
+    elif w.kind == "gw":
+        gws = (w.value,)
+    elif w.kind == "gw_range":
+        gws = tuple(range(w.value[0], w.value[1] + 1))
+    else:
+        gws = started
+    chosen = [m for m in rows if m.gameweek in set(gws)]
+    if w.kind == "since_date":
+        if parse_date(w.value)[0] is None:
+            raise ValueError("since_date has no year: assign it before selecting matches")
+        chosen = [m for m in chosen if m.kickoff[:10] >= w.value]
+        gws = tuple(sorted({m.gameweek for m in chosen}))
+    elif w.kind == "date_range":
+        chosen = [m for m in chosen if w.value[0] <= m.kickoff[:10] <= w.value[1]]
+        gws = tuple(sorted({m.gameweek for m in chosen}))
+    return chosen, tuple(gws)
+
+
+def _last(rows: list[TeamMatch], n: int) -> list[TeamMatch]:
+    """Each club's last *n* rows (rows are finished; a pending match never takes a slot)."""
+    by_team: dict[int, list[TeamMatch]] = {}
+    for m in rows:
+        by_team.setdefault(m.team, []).append(m)
+    keep = {m for team_rows in by_team.values() for m in team_rows[-n:]}
+    return [m for m in rows if m in keep]
+
+
+def table_today(calendar: Iterable[Mapping[str, Any]], team_ids: Iterable[int]) -> list[int]:
+    """Clubs in table order from every finished match: points, goal difference, goals for, then id."""
+    stats = {t: [0, 0, 0] for t in team_ids}
+    for m in _rows(calendar):
+        if m.status != FINISHED or m.team not in stats:
+            continue
+        s = stats[m.team]
+        s[0] += 3 if m.result == "win" else 1 if m.result == "draw" else 0
+        s[1] += m.goals_for - m.goals_against
+        s[2] += m.goals_for
+    return sorted(stats, key=lambda t: (-stats[t][0], -stats[t][1], -stats[t][2], t))
+
+
+def group_members(name: str, table: list[int]) -> frozenset[int]:
+    n = len(table)
+    picks = {"top6": table[:6], "bottom3": table[-3:], "top_half": table[: n // 2], "bottom_half": table[n // 2:]}
+    return frozenset(picks[name])
+
+
+# --------------------------------------------------------------------------------------------------- the selector
+
+def select_matches(selection: Selection, ctx: Context, which: str = "match_set") -> Selected:
+    """The team matches *selection* names (``which``: ``match_set`` or ``compare_to``)."""
+    ms: MatchSet | None = getattr(selection, which)
+    if ms is None:
+        raise QuerySpecError("missing", f"selection.{which}")
+    blocked = []
+    if ms.group is not None and ms.group.basis != "table_today":
+        blocked.append(f"group_basis_{ms.group.basis}")
+    if ms.group is not None and ms.group.name == "promoted":
+        blocked.append("group_promoted")
+    if any(p.condition == "started" for p in ms.players) and ctx.minutes is None:
+        blocked.append("player_started_source")
+    if blocked:
+        return Selected((), (), tuple(blocked))
+
+    rows = _rows(ctx.calendar)
+    clubs = {ctx.club_id(c) for c in selection.subject.clubs}
+    if clubs:
+        rows = [m for m in rows if m.team in clubs]
+    players = [(p, ctx.player(p.player)) for p in ms.players]
+    for _, who in players:                                # his club's matches, from the day he joined
+        rows = [m for m in rows if m.team == who["team"] and (not who["joined"] or m.kickoff[:10] >= who["joined"])]
+
+    windowed, gameweeks = _in_window(ms, rows, ctx.bootstrap)
+    done = [m for m in windowed if m.status == FINISHED]
+    pending = [m for m in windowed if m.status == PENDING]
+
+    last_gws: tuple[int, ...] = ()
+    if ms.last_matches is not None and ms.last_matches.of == "all":
+        done = _last(done, ms.last_matches.n)
+        last_gws = tuple(sorted({m.gameweek for m in done}))
+
+    def keep(m: TeamMatch, played: bool) -> bool:
+        if ms.opponent and m.opponent not in {ctx.club_id(o) for o in ms.opponent}:
+            return False
+        if ms.group is not None:
+            team_ids = [int(t["id"]) for t in ctx.bootstrap.get("teams") or []]
+            members = group_members(ms.group.name, table_today(ctx.calendar, team_ids))
+            if (m.opponent if ms.group.on == "opponent" else m.team) not in members:
+                return False
+        if ms.venue is not None and m.home != (ms.venue == "home"):
+            return False
+        if not played:
+            return True                                    # result and minutes are unknown until it is played
+        if ms.result is not None and m.result != ms.result:
+            return False
+        for cond, who in players:
+            minutes = ctx.minutes.minutes(who["id"], m.fixture_id, m.gameweek) if ctx.minutes else 0
+            minutes = minutes or 0
+            if cond.condition == "played_60" and minutes < PLAYED_MINUTES:
+                return False
+            if cond.condition == "absent" and minutes != 0:
+                return False
+            if cond.condition == "started" and not (ctx.minutes and ctx.minutes.started(who["id"], m.fixture_id,
+                                                                                          m.gameweek)):
+                return False
+        return True
+
+    done = [m for m in done if keep(m, True)]
+    pending = [m for m in pending if keep(m, False)]
+    if ms.last_matches is not None and ms.last_matches.of == "filtered":
+        done = _last(done, ms.last_matches.n)
+    return Selected(tuple(done), tuple(pending), (), gameweeks, last_gws)
