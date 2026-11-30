@@ -52,6 +52,7 @@ from fpl_tactical.strikerapi_client import (
     shots_of,
 )
 from fpl_tactical.strikerapi_raw import RawCache
+from fpl_tactical.strikerapi_manifest import build_manifest, ingested_at_of
 from fpl_tactical.teams import API_CODE_TO_STORE, store_name_from_api, store_name_from_fpl
 
 SHOT_COLUMNS: list[str] = [
@@ -331,8 +332,14 @@ def due_fixtures(fixtures: list[FplFixture], stored: pd.DataFrame | None, now: d
 # Validation (fail closed)
 # ---------------------------------------------------------------------------
 
-def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime) -> list[str]:
+def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
+                   fetched_final: Iterable[tuple[str, str]] = ()) -> list[str]:
     """Problems that block publishing. Empty list = all checks passed.
+
+    A side with no shots (or a match with no rows at all) is accepted only when two things hold: the source's
+    own game record says the match is final and it was fetched in this store (*fetched_final*, pairs of store
+    names), and every FPL goal of that side is an own goal by the other club (zero goals included). Then the side
+    is a confirmed zero in the manifest. Anything else is still a missing match or "no shots for one side".
 
     Something to check at all (shots, and at least one due match: with neither,
     every check below would pass by saying nothing); every due finished match
@@ -350,17 +357,27 @@ def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime) 
         problems.append("the load holds no shots")
     if not due:
         problems.append("nothing to check the shots against: no FPL match is finished and due")
-    absent = sum((f.home, f.away) not in by_pair for f in due)
+    fetched_final = set(fetched_final)
+
+    def zero_side_ok(f: FplFixture, home: bool) -> bool:
+        if (f.home, f.away) not in fetched_final or f.home_score is None or f.away_score is None:
+            return False
+        goals, own = (f.home_score, f.own_goals_for_home) if home else (f.away_score, f.own_goals_for_away)
+        return goals == own
+
+    absent = sum((f.home, f.away) not in by_pair and not (zero_side_ok(f, True) and zero_side_ok(f, False))
+                 for f in due)
     if absent:
         problems.append(f"incomplete load: {absent} of {len(due)} due matches are missing")
     for f in due:
         g = by_pair.get((f.home, f.away))
         label = f"{f.home}-{f.away} (GW{f.gameweek})"
         if g is None:
-            problems.append(f"missing match {label}")
+            if not (zero_side_ok(f, True) and zero_side_ok(f, False)):
+                problems.append(f"missing match {label}")
             continue
         h, a = g[g["is_home_shot"]], g[~g["is_home_shot"]]
-        if not len(h) or not len(a):
+        if (not len(h) and not zero_side_ok(f, True)) or (not len(a) and not zero_side_ok(f, False)):
             problems.append(f"match {label} has no shots for one side")
         if f.home_score is None or f.away_score is None:
             problems.append(f"match {label} has no FPL score to check")
@@ -553,7 +570,7 @@ def _api_season(season: str) -> int:
 
 def _build_pointer(df: pd.DataFrame, season: str, canaries: dict, fixtures: list[FplFixture],
                    now: datetime, flank_players: dict | None,
-                   flank_pending: Iterable[int] = ()) -> dict:
+                   flank_pending: Iterable[int] = (), manifest: list[dict] | None = None) -> dict:
     gw_by_pair = {(f.home, f.away): f.gameweek for f in fixtures if f.finished}
     gws = [gw_by_pair.get(p) for p in stored_pairs(df)]
     gws = [g for g in gws if g is not None]
@@ -574,6 +591,8 @@ def _build_pointer(df: pd.DataFrame, season: str, canaries: dict, fixtures: list
     }
     if flank_players:
         ptr["flank_players"] = flank_players
+    if manifest is not None:
+        ptr["matches"] = manifest      # strikerapi_manifest: coverage per match (confirmed zero vs missing)
     return ptr
 
 
@@ -699,9 +718,13 @@ def sync(
                           credits_remaining=client.credits_remaining, **base)
 
     frames = [normalize_shots(_shots_for_game(client, cache, gid), sched, season) for gid in todo]
-    # An empty answer has untyped columns: leave it out, validate_store reports the match as missing.
+    # An empty answer has untyped columns: leave it out. validate_store accepts its sides as confirmed zeros only
+    # when the source's game record is final and FPL's goals agree; else it reports the match as missing.
     merged = pd.concat([_store_frame(current)] + [f for f in frames if len(f)], ignore_index=True)
-    problems = validate_store(merged, fixtures, now)
+    prior_matches = list((prior or {}).get("matches") or [])
+    fetched_final = {(sched[g]["home"], sched[g]["away"]) for g in todo if sched[g]["final"]}
+    fetched_final |= {(e["home"], e["away"]) for e in prior_matches if e.get("final")}
+    problems = validate_store(merged, fixtures, now, fetched_final)
     players = (prior or {}).get("flank_players")
     pending = {int(m) for m in (prior or {}).get("flank_pending_matches") or []}
     pending |= {int(m) for frame in frames for m in frame["match_id"].unique()}
@@ -717,7 +740,12 @@ def sync(
     if problems:
         raise ValidationFailed(problems)
     canaries = {**(prior or {}).get("canaries", {}), "known_flank": flank}
-    write_working_store(merged, _build_pointer(merged, season, canaries, fixtures, now, players, pending), season)
+    # A manifest covers every stored match or none: a store from before the manifest gets it from the backfill.
+    manifest = (build_manifest(merged, sched, todo, fixtures,
+                               {g: ingested_at_of(cache, g, now) for g in todo}, prior_matches)
+                if "matches" in (prior or {}) else None)
+    write_working_store(merged, _build_pointer(merged, season, canaries, fixtures, now, players, pending, manifest),
+                        season)
     return SyncReport(action="synced", fetched=len(todo), credits_spent=client.credits_spent,
                       credits_remaining=client.credits_remaining, canaries=canaries, **base)
 
@@ -758,9 +786,9 @@ def _load_frame(team_shots: dict[str, list[dict]], from_teams: set[str], later_s
 
 
 def _check_load(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
-                backup: pd.DataFrame) -> tuple[list[str], dict, dict]:
+                backup: pd.DataFrame, fetched_final: Iterable[tuple[str, str]] = ()) -> tuple[list[str], dict, dict]:
     """Every first-load check: what blocks publishing, the canaries, and the flank players to record."""
-    problems = validate_store(df, fixtures, now)
+    problems = validate_store(df, fixtures, now, fetched_final)
     overlap = compare_with_backup(df, backup)
     if overlap["status"] != "ok":
         problems.append(f"backup canary {overlap['status']}: {overlap}")
@@ -927,10 +955,17 @@ def load_by_team(
             f"raise --max-credits on purpose"
         )
     df = _load_frame(team_shots, from_teams, [_shots_for_game(client, cache, gid) for gid in later], sched, season)
-    problems, canaries, flank_players = _check_load(df, fixtures, now, backup)
+    stored = sorted(from_teams | set(later), key=int)
+    fetched_final = {(sched[g]["home"], sched[g]["away"]) for g in stored if sched[g]["final"]}
+    problems, canaries, flank_players = _check_load(df, fixtures, now, backup, fetched_final)
     if problems:
         raise ValidationFailed(problems)
-    write_working_store(df, _build_pointer(df, season, canaries, fixtures, now, flank_players), season)
+    # A team file vouches for a match once both clubs' files were fetched after it was due: the later file.
+    when = {g: max(team_fetched[sched[g]["home"]], team_fetched[sched[g]["away"]]) for g in from_teams}
+    when.update({g: ingested_at_of(cache, g, now) for g in later})
+    manifest = build_manifest(df, sched, stored, fixtures, when)
+    write_working_store(df, _build_pointer(df, season, canaries, fixtures, now, flank_players, manifest=manifest),
+                        season)
     return SyncReport(action="synced", due=len(due_pairs), fetched=len(unpaid_teams) + len(later),
                       credits_estimated=cost + extra, credits_spent=client.credits_spent,
                       credits_remaining=client.credits_remaining, canaries=canaries)

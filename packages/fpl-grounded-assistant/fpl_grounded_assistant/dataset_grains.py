@@ -16,15 +16,15 @@ Coverage, per fixture and source:
     missing          a finished match the source lacks; drawn as missing and named, NEVER as zero
     pending          not played yet; neither covered nor missing
 
-Coverage is never inferred from the scoreline: a 0–0 can have shots and an own goal is not a shot.
-
-Until PR 2 joins the store's ``match_id`` to FPL's fixture id, a shot source hands over rows that already carry
-``fixture_id`` (the test seam), and with no manifest a finished match without rows is ``missing``.
+Coverage is never inferred from the scoreline (a 0–0 can have shots, an own goal is not a shot) and never from
+the shot rows: it is read from the store's match manifest (``fpl_tactical.strikerapi_manifest``, the pointer's
+``matches``). :func:`store_shot_source` joins the store's rows to FPL fixture ids through that manifest; a store
+without a manifest covers nothing (every finished match ``missing``) until the backfill writes one.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import Iterable, Mapping, Protocol
+from typing import Any, Iterable, Mapping, Protocol
 
 from fpl_grounded_assistant.match_selection import FINISHED, Selected, TeamMatch
 from fpl_grounded_assistant.query_spec_v2 import Events
@@ -89,11 +89,64 @@ GRAIN_FIELDS: Mapping[str, frozenset[str]] = {
 
 
 class ShotSource(Protocol):
-    def rows(self) -> Iterable[ShotRow]: ...
+    def rows(self) -> Iterable[ShotRow]:
+        """Shots already joined to FPL fixture ids (rows of unmapped matches are left out)."""
+        ...
 
     def manifest(self) -> Mapping[int, Mapping[int, int]] | None:
-        """{fixture_id: {team_id: shots}} for every ingested match (zero allowed); None before PR 2."""
+        """{fixture_id: {team_id: shots}} for every ingested final match (zero allowed); None = no manifest."""
         ...
+
+
+_OUTCOME = {"Goal": "goal", "Saved Shot": "on_target", "Missed Shot": "off_target", "Shot On Post": "off_target",
+            "Blocked Shot": "blocked"}
+_BODY = {"Left Foot": "left_foot", "Right Foot": "right_foot"}
+_PENALTY = "Penalty"
+
+
+class StoreShots:
+    """The owned shot store as a :class:`ShotSource`: rows and coverage both through the pointer's manifest."""
+
+    def __init__(self, shots: Any, pointer: Mapping[str, Any] | None, team_ids: Mapping[str, int]) -> None:
+        self._shots = shots
+        self._ids = {str(name).casefold(): int(i) for name, i in team_ids.items()}
+        entries = (pointer or {}).get("matches")
+        self._entries = None if entries is None else [e for e in entries if e.get("fixture_id") is not None]
+
+    def _team(self, name: Any) -> int | None:
+        return self._ids.get(str(name).casefold())
+
+    def manifest(self) -> Mapping[int, Mapping[int, int]] | None:
+        if self._entries is None:
+            return None
+        out: dict[int, dict[int, int]] = {}
+        for e in self._entries:
+            home, away = self._team(e["home"]), self._team(e["away"])
+            if home is None or away is None or not e.get("final"):
+                continue                                   # a club we cannot name, or not final: not vouched for
+            out[int(e["fixture_id"])] = {home: int(e["shots_home"]), away: int(e["shots_away"])}
+        return out
+
+    def rows(self) -> Iterable[ShotRow]:
+        if self._entries is None or self._shots is None:
+            return []
+        fixture_of = {int(e["match_id"]): int(e["fixture_id"]) for e in self._entries}
+        out = []
+        for r in self._shots.itertuples(index=False):
+            fixture_id, team = fixture_of.get(int(r.match_id)), self._team(r.shooting_team)
+            if fixture_id is None or team is None:
+                continue
+            minute = getattr(r, "minute", None)
+            out.append(ShotRow(fixture_id, team, float(r.x), float(r.y), float(r.xg),
+                               _OUTCOME.get(r.result, "off_target"), _BODY.get(r.shot_type, "other"),
+                               r.situation == _PENALTY, None if minute is None or minute != minute else int(minute),
+                               str(r.player)))
+        return out
+
+
+def store_shot_source(shots: Any, pointer: Mapping[str, Any] | None, team_ids: Mapping[str, int]) -> StoreShots:
+    """*shots*: the store's rows; *pointer*: its ``_tactical_latest.json``; *team_ids*: store club name -> FPL id."""
+    return StoreShots(shots, pointer, team_ids)
 
 
 @dataclass(frozen=True)
@@ -141,8 +194,9 @@ def shot_dataset(selected: Selected, source: ShotSource, side: str | None = None
                  events: Events | None = None) -> Dataset:
     """The shots of the selected matches only, for (default) or against each match's club, then the events.
 
-    Coverage is judged per match on the side asked, before the events filter: «solo los goles» in a covered match
-    with no goal is an empty covered match, not a missing one.
+    Coverage comes from the manifest alone, per match on the side asked, before the events filter: «solo los
+    goles» in a covered match with no goal is an empty covered match, not a missing one. No manifest, or a match
+    the manifest does not list, is ``missing``.
     """
     side = side or "for"
     wanted: dict[int, set[int]] = {}
@@ -156,13 +210,14 @@ def shot_dataset(selected: Selected, source: ShotSource, side: str | None = None
 
     coverage: dict[int, str] = {}
     for fixture_id, teams in wanted.items():
-        if by_fixture.get(fixture_id):
-            coverage[fixture_id] = COVERED
-        elif manifest is not None and fixture_id in manifest and all(
-                manifest[fixture_id].get(t) == 0 for t in teams):
-            coverage[fixture_id] = CONFIRMED_ZERO
-        else:
+        listed = (manifest or {}).get(fixture_id)
+        counts = [listed.get(t) for t in teams] if listed is not None else [None]
+        if any(c is None for c in counts):
             coverage[fixture_id] = MISSING
+        elif sum(counts) > 0:
+            coverage[fixture_id] = COVERED
+        else:
+            coverage[fixture_id] = CONFIRMED_ZERO
     for m in selected.pending:
         coverage.setdefault(m.fixture_id, PENDING)
 

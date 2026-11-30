@@ -210,6 +210,12 @@ def _check_strikerapi_pair(pointer_path: Path, parquet_path: Path) -> None:
     rows = len(pd.read_parquet(parquet_path))
     if rows != pointer.get("n_shots"):
         raise RuntimeError(f"parquet has {rows} rows, pointer says {pointer.get('n_shots')}")
+    if "matches" in pointer:                          # the match manifest (strikerapi_manifest), when present
+        from fpl_tactical.strikerapi_manifest import manifest_problems  # noqa: PLC0415
+
+        problems = manifest_problems(pointer["matches"], rows)
+        if problems:
+            raise RuntimeError("; ".join(problems))
 
 
 def publish_tactical_store_to_r2(
