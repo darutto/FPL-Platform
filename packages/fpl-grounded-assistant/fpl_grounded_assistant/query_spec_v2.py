@@ -60,7 +60,8 @@ DEFAULT_PATHS: Mapping[str, str] = {
 }
 FORM_N = 5
 
-_V1_PLAYER = {"player_played_60": "played_60", "player_absent": "absent"}
+_V1_PLAYER = {"player_played_60": "played_60", "player_absent": "absent", "player_started": "started"}
+_V2_PLAYER = {v: k for k, v in _V1_PLAYER.items()}
 
 
 def composer_enabled() -> bool:
@@ -498,16 +499,18 @@ def parse_spec_v2(raw: Any) -> QuerySpecV2:
 
 def _v1_match_set(preds: tuple[Predicate, ...]) -> MatchSet:
     window = Window("season")
-    venue = None
+    venue = result = None
     players = []
     for p in preds:
         if p.pred in WINDOW_PREDICATES:
             window = Window("season") if p.pred == "season" else Window(p.pred, p.value)
         elif p.pred == "venue":
             venue = p.value
+        elif p.pred == "result":
+            result = p.value
         elif p.pred in PLAYER_PREDICATES:
             players.append(PlayerCondition(_V1_PLAYER[p.pred], p.value))
-    return MatchSet(window=window, venue=venue,
+    return MatchSet(window=window, venue=venue, result=result,
                     players=tuple(sorted(players, key=lambda c: (PLAYER_CONDITIONS.index(c.condition),
                                                                  c.player.casefold()))))
 
@@ -527,6 +530,40 @@ def from_v1(spec: QuerySpec) -> QuerySpecV2:
 
 
 # ------------------------------------------------------------------------------------------- not executable yet
+
+def v1_match_set(ms: MatchSet) -> list[dict[str, Any]]:
+    """A v2 match set as v1 predicates (raw form). :class:`QuerySpecError` for what v1 cannot say."""
+    if ms.last_matches is not None or ms.opponent or ms.group is not None or ms.window.kind == "date_range":
+        raise QuerySpecError("not_expressible", "v1.match_set")
+    out: list[dict[str, Any]] = []
+    if ms.window.kind != "season":
+        out.append(Window(ms.window.kind, ms.window.value).to_dict() | {"pred": ms.window.kind})
+    if ms.venue is not None:
+        out.append({"pred": "venue", "value": ms.venue})
+    if ms.result is not None:
+        out.append({"pred": "result", "value": ms.result})
+    out += [{"pred": _V2_PLAYER[p.condition], "value": p.player} for p in ms.players]
+    return [{"pred": p["pred"], "value": p["value"]} for p in out] if out else [{"pred": "season", "value": True}]
+
+
+def to_v1(spec: QuerySpecV2) -> QuerySpec:
+    """A v2 spec that v1 can say, as v1 (the inverse of :func:`from_v1`). :class:`QuerySpecError` otherwise."""
+    c = spec.computation
+    if c is None:
+        raise QuerySpecError("not_expressible", "v1.computation")
+    raw: dict[str, Any] = {"metric": c.metric, "operator": c.operator, "shape": c.shape, "order": c.order,
+                           "top_n": c.top_n, "grain": spec.selection.subject.kind,
+                           "match_set": v1_match_set(spec.selection.match_set),
+                           "filters": [f.to_dict() for f in spec.selection.population]}
+    for key in ("metric_minus", "metric_plus"):
+        if getattr(c, key) is not None:
+            raw[key] = getattr(c, key)
+    if c.area is not None:
+        raw["filters"].append({"field": "zone", "op": "eq", "value": c.area})
+    if spec.selection.compare_to is not None:
+        raw["compare_to"] = v1_match_set(spec.selection.compare_to)
+    return parse_spec(raw)
+
 
 def not_executable(spec: QuerySpecV2) -> tuple[str, ...]:
     """Well formed, but not runnable in this delivery. Each id has a reading-line part (never silently dropped)."""

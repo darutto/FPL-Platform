@@ -57,7 +57,8 @@ def test_vocabulary_lists_match_the_freeze():
     assert list(cat.GRAINS) == VOCAB["grains"]
     assert list(cat.OPERATORS) == VOCAB["operators"]
     assert list(cat.OPS) == VOCAB["ops"]
-    assert list(cat.PREDICATES) == list(VOCAB["match_set_preds"])
+    assert list(cat.DOOR_PREDICATES) == list(VOCAB["match_set_preds"])     # the door's frozen list
+    assert list(cat.PREDICATES) == list(cat.DOOR_PREDICATES) + list(cat.COMPOSER_PREDICATES)
     assert list(cat.FILTER_FIELDS) == list(VOCAB["filters"]) + ADDED_FILTERS
     assert list(cat.UNSUPPORTED_KINDS) == VOCAB["unsupported_kinds"]
     assert dict(cat.METRIC_PHRASES) == VOCAB["metric_phrases"]

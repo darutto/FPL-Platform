@@ -32,7 +32,7 @@ from fpl_grounded_assistant import query_catalogue as cat
 SPEC_VERSION = 1
 
 WINDOW_PREDICATES = frozenset({"season", "last_n", "gw", "gw_range", "since_date"})
-PLAYER_PREDICATES = frozenset({"player_played_60", "player_absent"})
+PLAYER_PREDICATES = frozenset({"player_played_60", "player_absent", "player_started"})
 
 _KEYS = frozenset({"v", "shape", "grain", "metric", "operator", "metric_minus", "metric_plus", "match_set",
                    "compare_to", "filters", "order", "top_n"})
@@ -190,6 +190,8 @@ def _predicate(item: dict, path: str) -> Predicate:
             raise QuerySpecError("bad_value", where) from None
     elif pred == "venue":
         value = _enum(value, ("home", "away"), where)
+    elif pred == "result":
+        value = _enum(value, cat.RESULTS, where)
     else:
         value = _name(value, where)
     return Predicate(pred, value)
@@ -203,6 +205,8 @@ def _match_set(raw: Any, path: str) -> tuple[Predicate, ...]:
         raise QuerySpecError("conflict", f"{path}.window")
     if len([p for p in rest if p.pred == "venue"]) > 1:
         raise QuerySpecError("conflict", f"{path}.venue")
+    if len([p for p in rest if p.pred == "result"]) > 1:
+        raise QuerySpecError("conflict", f"{path}.result")
     players = [p for p in rest if p.pred in PLAYER_PREDICATES]
     if len({p.value.casefold() for p in players}) < len(players):     # present and absent at once
         raise QuerySpecError("conflict", f"{path}.player")
@@ -337,6 +341,12 @@ def parse_spec(raw: Any) -> QuerySpec:
                      order=order, top_n=top_n)
 
 
+def _composer_on() -> bool:
+    from fpl_grounded_assistant.query_spec_v2 import composer_enabled  # noqa: PLC0415
+
+    return composer_enabled()
+
+
 def unsupported_reasons(spec: QuerySpec) -> tuple[str, ...]:
     """Why a well-formed spec cannot be executed in this delivery; empty when it can.
 
@@ -351,8 +361,13 @@ def unsupported_reasons(spec: QuerySpec) -> tuple[str, ...]:
         out.append("season_only_metric")
     if cat.METRICS[spec.metric].group == "zone" and any(p.pred != "season" for p in preds):
         out.append("zone_season_only")
-    if spec.grain == "player" and any(p.pred == "venue" for p in preds):
+    composer = _composer_on()
+    if spec.grain == "player" and any(p.pred == "venue" for p in preds) and not composer:
         out.append("player_venue")
+    if any(p.pred == "player_started" for p in preds) and not composer:
+        out.append("started")
+    if any(p.pred == "result" for p in preds) and not composer:
+        out.append("result")
     if len({p.value.casefold() for p in preds if p.pred in PLAYER_PREDICATES}) > 1:
         out.append("several_players")
     if spec.shape == "comparison":

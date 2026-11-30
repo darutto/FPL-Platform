@@ -276,7 +276,7 @@ def test_two_different_questions_never_read_the_same(vocabulary_specs, lang):
 def test_the_generator_reaches_every_metric_predicate_and_filter(vocabulary_specs):
     specs = vocabulary_specs.values()
     assert {s.metric for s in specs} == set(cat.METRICS)
-    assert {p.pred for s in specs for p in s.match_set} == set(cat.PREDICATES)
+    assert {p.pred for s in specs for p in s.match_set} == set(cat.DOOR_PREDICATES)   # composer ones: below
     assert {f.field for s in specs for f in s.filters} == set(cat.FILTER_FIELDS)
     assert {s.operator for s in specs} == set(cat.OPERATORS)
 

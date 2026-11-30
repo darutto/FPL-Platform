@@ -401,12 +401,15 @@ def played_history(summary: "dict[str, Any] | None") -> list[dict[str, Any]]:
     is null, or when ``fixtures`` (the summary's pending matches) still lists its match as not finished. Rows
     from sources without those keys (the owned store, test injections) are kept.
     """
+    from fpl_grounded_assistant.match_selection import is_pending_fixture  # noqa: PLC0415 -- the one rule
+
     summary = summary or {}
-    pending = {f.get("id") for f in summary.get("fixtures") or []
-               if not (f.get("finished") or f.get("finished_provisional"))}
+    pending = {f.get("id") for f in summary.get("fixtures") or [] if is_pending_fixture({**f, "team_h_score": 0,
+                                                                                          "team_a_score": 0})}
     return [
         row for row in summary.get("history") or []
-        if not (("team_h_score" in row and row["team_h_score"] is None)
+        if not (("team_h_score" in row and is_pending_fixture({"team_h_score": row["team_h_score"],
+                                                                "team_a_score": row.get("team_a_score", 0)}))
                 or (row.get("fixture") is not None and row["fixture"] in pending))
     ]
 

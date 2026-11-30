@@ -97,56 +97,72 @@ def alternatives(spec: QuerySpec, floor_applied: int = 0) -> dict[str, tuple[Alt
 
 # ------------------------------------------------------------------------------------------------- one change
 
-def _with_window(preds: list[dict], window: Mapping[str, Any]) -> list[dict]:
-    return [dict(window)] + [p for p in preds if p["pred"] not in WINDOW_PREDICATES]
+def _v2_window(value: Mapping[str, Any]) -> dict[str, Any]:
+    if value["pred"] == "season":
+        return {"kind": "season"}
+    return {"kind": value["pred"], "value": value["value"]}
 
 
-def _with_filter(filters: list[dict], field: str, new: list[dict]) -> list[dict]:
-    return [f for f in filters if f["field"] != field] + new
+def _apply_v2(spec: QuerySpec, stated: Mapping[str, Any], cleared: tuple[str, ...] = ()) -> QuerySpec:
+    """The one edit path: v1 -> v2 -> ``apply_stated_v2`` -> v1."""
+    from fpl_grounded_assistant.query_spec_v2 import from_v1, to_v1  # noqa: PLC0415
+    from fpl_grounded_assistant.query_taps_v2 import apply_stated_v2  # noqa: PLC0415
+
+    return to_v1(apply_stated_v2(from_v1(spec), stated, cleared))
+
+
+def _filter_items(field: str, items: list[dict]) -> dict[str, Any]:
+    """v1 filters on one field, as the v2 statement that replaces that field."""
+    if field == "zone":
+        if not items:
+            raise QuerySpecError("bad_value", "tap.zone")
+        return {"computation": {"area": items[-1]["value"]}}
+    return {"selection": {"population": items}}
 
 
 def apply_tap(spec: QuerySpec, part: str, value: Any) -> QuerySpec:
-    """*spec* with the tapped part set to *value*. :class:`QuerySpecError` when the tap cannot apply."""
+    """*spec* with the tapped part set to *value*. :class:`QuerySpecError` when the tap cannot apply.
+
+    A thin wrapper over ``query_taps_v2``: only the v1 pill rules live here (which parts open, their value shapes).
+    """
     if part not in EDITABLE:
         raise QuerySpecError("bad_value", "tap.part")
-    raw = spec.to_dict()
     if part == "window":
         if not window_is_editable(spec) or not isinstance(value, dict) or set(value) != {"pred", "value"} \
                 or value["pred"] not in WINDOW_PREDICATES:
             raise QuerySpecError("bad_value", "tap.window")
-        raw["match_set"] = _with_window(raw["match_set"], value)
-        if "compare_to" in raw:
-            raw["compare_to"] = _with_window(raw["compare_to"], value)
-        return parse_spec(raw)
+        return _apply_v2(spec, {"selection": {"match_set": {"window": _v2_window(value)}}})
     field = _PART_FIELD[part]
-    if part == "zone" and (value is None or not any(f["field"] == "zone" for f in raw["filters"])):
+    if part == "zone" and (value is None or not any(f.field == "zone" for f in spec.filters)):
         raise QuerySpecError("bad_value", "tap.zone")             # a zone metric always has exactly one area
     if value is None:
-        new = []
-    elif part in ("position", "zone"):
+        return _apply_v2(spec, {}, (f"selection.population.{field}",))
+    if part in ("position", "zone"):
         new = [{"field": field, "op": "eq", "value": value}]
     elif isinstance(value, dict) and set(value) == {"op", "value"}:
         new = [{"field": field, "op": value["op"], "value": value["value"]}]
     else:
         raise QuerySpecError("bad_type", f"tap.{part}")
-    raw["filters"] = _with_filter(raw["filters"], field, new)
-    return parse_spec(raw)
+    return _apply_v2(spec, _filter_items(field, new))
 
 
 # ----------------------------------------------------------------------------------------- a typed follow-up
 
 _STATED_KEYS = frozenset({"grain", "metric", "operator", "metric_minus", "metric_plus", "match_set", "filters",
                           "order", "top_n"})
+_V1_TO_V2_PLAYER = {"player_played_60": "played_60", "player_absent": "absent", "player_started": "started"}
 
 
 def _family(pred: Mapping[str, Any]) -> str:
     if pred["pred"] in WINDOW_PREDICATES:
         return "window"
-    return "venue" if pred["pred"] == "venue" else "player"
+    if pred["pred"] in ("venue", "result"):
+        return pred["pred"]
+    return "player"
 
 
 def apply_stated(spec: QuerySpec,stated: Mapping[str, Any], cleared: tuple[str, ...] = ()) -> QuerySpec:
-    """*spec* with only the stated parts changed.
+    """*spec* with only the stated parts changed: a thin wrapper over ``query_taps_v2.apply_stated_v2``.
 
     *stated* is a partial flat spec: what the follow-up says and nothing else. *cleared* names filter parts it
     removes ("any price", "all positions"). Inside a part:
@@ -158,31 +174,14 @@ def apply_stated(spec: QuerySpec,stated: Mapping[str, Any], cleared: tuple[str, 
     unknown = set(stated) - _STATED_KEYS
     if unknown or set(cleared) - set(_PART_FIELD):
         raise QuerySpecError("unknown_key", "stated")
-    raw = spec.to_dict()
-
     if "grain" in stated and stated["grain"] != spec.grain:
         raise QuerySpecError("conflict", "stated.grain")          # another grain is a new question
-    if "metric" in stated:
-        raw.pop("metric_minus", None)
-        raw.pop("metric_plus", None)
-        metric = stated["metric"]
-        if spec.grain == "team" and isinstance(metric, str):
-            metric = cat.TEAM_GRAIN_METRIC_MAP.get(metric, metric)
-        raw["metric"] = metric
-        known = metric in cat.METRICS if isinstance(metric, str) else False
-        keep = (known and spec.operator in ("per_match", "per_90", "per_million")
-                and spec.operator in cat.operators_for(metric))
-        raw["operator"] = spec.operator if keep else "sum"
-        old, new = cat.METRICS[spec.metric], cat.METRICS.get(metric) if known else None
-        if new is not None and (old.default_order != new.default_order or spec.order == old.default_order):
-            raw["order"] = new.default_order
-    for key in ("operator", "metric_minus", "metric_plus", "order", "top_n"):
-        if key in stated:
-            raw[key] = stated[key]
-    if "operator" in stated:
-        for key in ("metric_minus", "metric_plus"):
-            if key not in stated and cat.OPERATORS.get(stated["operator"], {}).get("second_metric") != key:
-                raw.pop(key, None)
+
+    v2: dict[str, Any] = {}
+    comp = {k: stated[k] for k in ("metric", "operator", "metric_minus", "metric_plus", "order", "top_n")
+            if k in stated}
+    if comp:
+        v2["computation"] = comp
 
     new_preds = _stated_items(stated, "match_set", "pred")
     if new_preds:
@@ -191,16 +190,31 @@ def apply_stated(spec: QuerySpec,stated: Mapping[str, Any], cleared: tuple[str, 
             raise QuerySpecError("conflict", "stated.window")
         if "player" in replaced and spec.compare_to is not None:
             raise QuerySpecError("conflict", "stated.player")     # another with / without is a new question
-        for side in ("match_set", "compare_to"):
-            if side in raw:
-                raw[side] = [p for p in raw[side] if _family(p) not in replaced] + new_preds
+        ms: dict[str, Any] = {}
+        for p in new_preds:
+            family = _family(p)
+            if family == "window":
+                if p["pred"] not in WINDOW_PREDICATES:
+                    raise QuerySpecError("bad_value", "stated.match_set.pred")
+                ms["window"] = _v2_window(p)
+            elif family in ("venue", "result"):
+                ms[family] = p["value"]
+            elif p["pred"] in _V1_TO_V2_PLAYER:
+                ms.setdefault("players", []).append({"condition": _V1_TO_V2_PLAYER[p["pred"]], "player": p["value"]})
+            else:
+                raise QuerySpecError("bad_value", "stated.match_set.pred")
+        v2.setdefault("selection", {})["match_set"] = ms
 
     new_filters = _stated_items(stated, "filters", "field")
-    for part in cleared:
-        raw["filters"] = _with_filter(raw["filters"], _PART_FIELD[part], [])
-    for field in {f["field"] for f in new_filters}:
-        raw["filters"] = _with_filter(raw["filters"], field, [f for f in new_filters if f["field"] == field])
-    return parse_spec(raw)
+    population = [f for f in new_filters if f["field"] != "zone"]
+    if population:
+        v2.setdefault("selection", {})["population"] = population
+    zones = [f for f in new_filters if f["field"] == "zone"]
+    if zones:
+        v2.setdefault("computation", {})["area"] = zones[-1]["value"]
+    v2_cleared = tuple("computation.area" if part == "zone" else f"selection.population.{_PART_FIELD[part]}"
+                       for part in cleared)
+    return _apply_v2(spec, v2, v2_cleared)
 
 
 def _stated_items(stated: Mapping[str, Any], key: str, name: str) -> list[dict]:

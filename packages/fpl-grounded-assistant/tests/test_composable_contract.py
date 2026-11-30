@@ -214,10 +214,13 @@ def test_the_flag_is_off_by_default(monkeypatch):
     assert composer_enabled() is True
 
 
-def test_nothing_outside_the_contract_imports_it_yet():
-    """With the flag off there is no behaviour change because no runtime module reaches the new code."""
+#: PR 3 put the contract to work: the v1 engine selects through it, the v1 taps wrap it, the one "not played yet"
+#: rule serves every per-GW surface. Anything else reaching it is a new adopter and must be named here.
+ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form"}
+
+
+def test_only_the_named_adopters_import_the_contract():
     pattern = re.compile(r"\b(?:%s)\b" % "|".join(NEW))
-    for path in PKG.rglob("*.py"):
-        if path.stem in NEW:
-            continue
-        assert not pattern.search(path.read_text(encoding="utf-8")), path.name
+    users = {path.stem for path in PKG.rglob("*.py")
+             if path.stem not in NEW and pattern.search(path.read_text(encoding="utf-8"))}
+    assert users == ADOPTERS
