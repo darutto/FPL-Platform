@@ -44,6 +44,7 @@ WORDS: dict[str, dict[str, str]] = {
         "player.played_60": "Con {player} (60′+)", "player.absent": "Sin {player}",
         "player.started": "{player} titular",
         "pending": "{gws} pendiente", "pending_many": "{gws} pendientes", "no_matches": "sin partidos",
+        "open_gw": "{gws} en curso, aún fuera",
         "not_executable": "(aún no disponible: {what})", "sep": " · ",
     },
     "en": {
@@ -62,6 +63,7 @@ WORDS: dict[str, dict[str, str]] = {
         "player.played_60": "With {player} (60'+)", "player.absent": "Without {player}",
         "player.started": "{player} started",
         "pending": "{gws} pending", "pending_many": "{gws} pending", "no_matches": "no matches",
+        "open_gw": "{gws} in progress, not counted yet",
         "not_executable": "(not available yet: {what})", "sep": " · ",
     },
 }
@@ -144,6 +146,8 @@ def _word(part: ReadingPart, lang: str) -> str:
     if key == "pending":
         gws = p["gws"]
         return w["pending" if len(gws) == 1 else "pending_many"].format(gws=gameweeks_text(gws, lang))
+    if key == "open_gw":
+        return w[key].format(gws=gameweeks_text(p["gws"], lang))
     if key == "not_executable":
         return w[key].format(what=", ".join(p["what"]))
     return w[key]

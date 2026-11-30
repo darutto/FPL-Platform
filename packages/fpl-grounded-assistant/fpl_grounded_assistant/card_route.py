@@ -38,6 +38,15 @@ class QueryTap(BaseModel):
     value: Any
 
 
+class ComposeTap(BaseModel):
+    """A pill on a composed card: a spec path (``query_taps_v2.PILL_PATHS``) and its new value (None clears)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(max_length=80)
+    value: Any = None
+
+
 class CardRequest(BaseModel):
     """``team``: ``team_id``. ``query``: the card's ``spec`` with the ``tap`` to apply to it; without a tap the
     spec is run as sent (a clarify chip)."""
@@ -45,18 +54,22 @@ class CardRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     v: Literal[1] = 1
-    kind: Literal["team", "query"]
+    kind: Literal["team", "query", "compose"]
     team_id: StrictInt | None = Field(default=None, gt=0, lt=1000)
     spec: dict[str, Any] | None = None
-    tap: QueryTap | None = None
+    tap: QueryTap | ComposeTap | None = None
     locale: str | None = Field(default=None, max_length=8)
 
     @model_validator(mode="after")
     def _fields_of_the_kind(self) -> "CardRequest":
         if self.kind == "team" and (self.team_id is None or self.spec is not None or self.tap is not None):
             raise ValueError("a team card takes team_id only")
-        if self.kind == "query" and (self.spec is None or self.team_id is not None):
+        if self.kind == "query" and (self.spec is None or self.team_id is not None
+                                     or isinstance(self.tap, ComposeTap)):
             raise ValueError("a query card takes spec and an optional tap")
+        if self.kind == "compose" and (self.spec is None or self.team_id is not None
+                                       or isinstance(self.tap, QueryTap)):
+            raise ValueError("a composed card takes a v2 spec and an optional path tap")
         return self
 
 
@@ -94,6 +107,17 @@ def audit_card(*, user_id: str, tier: str, kind: str, outcome: str, latency_ms: 
         _LOG.exception("audit write failed: %s", exc)
 
 
+def tap_enum(tap: "QueryTap | ComposeTap | None") -> str | None:
+    """What the audit may name of a tap: the v1 part, or a v2 pill path from the closed list (never free text)."""
+    from fpl_grounded_assistant.query_taps_v2 import PILL_PATHS  # noqa: PLC0415
+
+    if tap is None:
+        return None
+    if isinstance(tap, QueryTap):
+        return tap.part
+    return tap.path if tap.path in PILL_PATHS else "unknown_path"
+
+
 def card_locale(value: str | None) -> Locale:
     v = (value or "").strip().lower()
     return v if v in ("es", "en") else DEFAULT_LOCALE  # type: ignore[return-value]
@@ -103,6 +127,8 @@ def build_card(req: CardRequest, bootstrap: dict[str, Any], locale: Locale) -> d
     """The response body, or ``None`` when the subject does not exist."""
     if req.kind == "query":
         return query_card_body(req.spec, req.tap, bootstrap, locale)
+    if req.kind == "compose":
+        return compose_card_body(req.spec, req.tap, bootstrap, locale)
     return card_body(req.team_id, bootstrap, locale)
 
 
@@ -124,6 +150,24 @@ def query_card_body(raw: dict[str, Any], tap: QueryTap | None, bootstrap: dict[s
     return {"v": CARD_VERSION, "kind": "query", "card": block, "final_text": query_contract.final_text(block),
             "outcome": projected["outcome"], "supported": projected["supported"],
             "review_passed": projected["review_passed"], "data_stamp": None}
+
+
+def compose_card_body(raw: dict[str, Any], tap: "ComposeTap | None", bootstrap: dict[str, Any], locale: Locale,
+                      data: Any = None) -> dict[str, Any] | None:
+    """A composed card (composable answers, PR 4): ``parse_spec_v2`` -> ``apply_tap_v2`` -> ``compose``. ``None``
+    (a 404) while ``FPL_COMPOSER`` is off. :class:`QuerySpecError` on a spec or tap the strict parse refuses."""
+    from fpl_grounded_assistant.composer import compose, server_data  # noqa: PLC0415
+    from fpl_grounded_assistant.query_spec_v2 import composer_enabled, parse_spec_v2  # noqa: PLC0415
+    from fpl_grounded_assistant.query_taps_v2 import apply_tap_v2  # noqa: PLC0415
+
+    if not composer_enabled():
+        return None
+    spec = parse_spec_v2(raw)
+    if tap is not None:
+        spec = apply_tap_v2(spec, tap.path, tap.value)
+    card = compose(spec, data if data is not None else server_data(bootstrap, locale), locale)
+    return {"v": CARD_VERSION, "kind": "compose", "card": card, "final_text": card["reading"]["text"],
+            "data_stamp": None}
 
 
 def card_body(team_id: int, bootstrap: dict[str, Any], locale: Locale) -> dict[str, Any] | None:
