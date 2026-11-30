@@ -202,7 +202,8 @@ def test_a_club_that_does_not_resolve_is_a_level_4_card_with_the_nearest_chip():
     assert (card["template"], card["fallback_level"]) == ("refusal", 4)
     assert block(card, "ReadingLine")
     assert "No encuentro: Nowhere Wanderers" in block(card, "SummaryLine")["fallback_text"]
-    chip = parse_spec_v2(card["chips"][0])
+    assert card["chips"][0]["label"] == "Sin los nombres no encontrados"
+    chip = parse_spec_v2(card["chips"][0]["spec"])
     assert chip.selection.match_set.opponent == () and chip.selection.subject.clubs == ("Alder Town",)
     assert compose(chip, world(), "es")["fallback_level"] in (1, 2)
 

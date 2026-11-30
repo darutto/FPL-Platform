@@ -216,7 +216,8 @@ def test_the_flag_is_off_by_default(monkeypatch):
 
 #: PR 3 put the contract to work: the v1 engine selects through it, the v1 taps wrap it, the one "not played yet"
 #: rule serves every per-GW surface. Anything else reaching it is a new adopter and must be named here.
-ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer", "card_route"}
+ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer", "card_route",
+            "query_alternatives_v2"}
 
 
 def test_only_the_named_adopters_import_the_contract():
