@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "cards": [
     {
       "id": "s1",
@@ -2937,6 +2937,18 @@
       "title": "Nivel de concesión en la tarjeta zonal",
       "desc": "Fusionada (PR #744, 28/11). get_zonal_weakness y get_zonal_opportunity suman xG concedido por partido, rank, media de liga y goles concedidos, y cuando el total del equipo está sobre la media la lectura cambia a «sin zona claramente más débil» en vez de marcar una zona floja que no es real.",
       "tags": [
+        "Datos",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s109",
+      "col": "shipped",
+      "title": "Motor de tarjetas componibles (QuerySpec v2)",
+      "desc": "Fusionada (PR #754, #755, #756, #757, #758; 30/11). Contrato QuerySpecV2 con selector único de partidos (select_matches), manifest de shots con cobertura covered/confirmed_zero/missing/pending, motor v1 migrado a ese selector y composer con plantilla de mapa de tiros y escalera de fallback de 5 niveles, todo detrás del flag FPL_COMPOSER (apagado por defecto, sin cambio de comportamiento visible).",
+      "tags": [
+        "Backend",
         "Datos",
         "FPL Asistente"
       ],
