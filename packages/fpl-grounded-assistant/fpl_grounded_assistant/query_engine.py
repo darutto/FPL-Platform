@@ -130,6 +130,8 @@ class QueryResult:
     cross_check: str = "not_applicable"                   # team xG: agree | range | unavailable
     revisions: Mapping[int, str] = field(default_factory=dict)
     sum_check: str = "not_applicable"                     # complete only: passed | not_checked | not_applicable
+    #: Unfinished matches a gameweek window asked by number left out, as (gw, home code, away code): named, never 0.
+    left_out: tuple[tuple[int, str, str], ...] = ()
 
 
 class _Stop(Exception):
@@ -223,6 +225,8 @@ class _Run:
         self.matches: list[_Match] = []
         self.cross_check = "not_applicable"
         self.pending: list[Any] = []
+        #: (gw, fixture, home id, away id) of the unfinished matches a gameweek window asked by number leaves out
+        self.left_out: set[tuple[int, int, int, int]] = set()
 
     # -- names ----------------------------------------------------------------
 
@@ -325,12 +329,14 @@ class _Run:
 
         ctx = Context(self.bootstrap, calendar_from_batch(self.batch), BatchMinutes(self.batch))
         for written, info in self.players.items():
-            joined = self.elements[info["id"]].get("team_join_date")
-            ctx._players[written] = {"id": info["id"], "team": info["team_id"], "joined": str(joined or "")[:10]}
+            ctx.seed_player(written, info["id"], info["team_id"], self.elements[info["id"]].get("team_join_date"))
         selected = select_matches(Selection(match_set=_v1_match_set(preds)), ctx)
         by_key = {(m.fixture, m.team): m for m in self.matches}
         chosen = [by_key[(t.fixture_id, t.team)] for t in selected.matches]
         self.pending = list(selected.pending)
+        if _window_predicate(preds).pred in ("gw", "gw_range"):      # asked by number: name what is left out
+            self.left_out |= {(t.gameweek, t.fixture_id, t.team if t.home else t.opponent,
+                               t.opponent if t.home else t.team) for t in selected.pending}
         gameweeks = _window_gameweeks(preds, self.bootstrap)
         if _window_predicate(preds).pred == "since_date":
             gameweeks = tuple(sorted({m.gameweek for m in chosen}))
@@ -533,8 +539,11 @@ def _player_list(run: _Run) -> dict[str, Any]:
     whole_gameweeks = not per_fixture and _window_predicate(spec.match_set).pred != "since_date"
     if has_player_set:
         floor_basis = len({m.fixture for m in chosen})
-    elif per_fixture:                                     # venue / result: the matches a club has in the set
-        floor_basis = round(len(chosen) / max(1, len({m.team for m in chosen})))
+    elif per_fixture:                                     # venue / result: the most matches any club has in it
+        per_club: dict[int, int] = {}
+        for m in chosen:
+            per_club[m.team] = per_club.get(m.team, 0) + 1
+        floor_basis = max(per_club.values(), default=0)
     else:
         floor_basis = len(gameweeks)
     floor = cat.minutes_floor(spec.metric, spec.operator, spec.order, floor_basis)
@@ -772,8 +781,9 @@ def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None,
             extra.setdefault("gameweeks", _window_gameweeks(spec.match_set, bootstrap))
         return QueryResult(stop.state, spec, reason=stop.reason, players=run.players, clubs=run.clubs, **extra)
     used = () if snapshot else needed_gameweeks(spec, bootstrap)
+    left_out = tuple((gw, run.code(h), run.code(a)) for gw, _, h, a in sorted(run.left_out))
     return QueryResult(
-        COMPLETE, spec, players=run.players, clubs=run.clubs, cross_check=run.cross_check,
+        COMPLETE, spec, players=run.players, clubs=run.clubs, cross_check=run.cross_check, left_out=left_out,
         sum_check=_sum_check(spec, batch, used),
         provisional=any(batch.gameweeks[gw].status != "final" for gw in used),
         revisions={gw: batch.gameweeks[gw].revision for gw in used}, **out)

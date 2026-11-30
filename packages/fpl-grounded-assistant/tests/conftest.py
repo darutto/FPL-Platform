@@ -120,3 +120,10 @@ def _no_network_element_summary(monkeypatch):
 
     monkeypatch.setattr(plan_trend, "_fetch_summary", _injected_only)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _composer_flag_off(monkeypatch):
+    """FPL_COMPOSER (composable answers) is off unless a test turns it on: a shell with it set must not flip the
+    flag-off contract tests (gated predicates refused, outputs byte-identical)."""
+    monkeypatch.delenv("FPL_COMPOSER", raising=False)

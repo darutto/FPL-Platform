@@ -146,3 +146,59 @@ def test_started_selects_his_starts(monkeypatch):
     out = run_query(parse_spec(STARTED), bootstrap, batch)
     assert out.state in (COMPLETE, "data_unavailable")
     assert unsupported_reasons(parse_spec(STARTED)) == ()
+
+
+# ---------------------------------------------------------------------------- what is left out is named
+
+def _half_played_gw8():
+    """GW8 with one match not yet played and one being played (score in, not finished)."""
+    bootstrap, batch = world()
+    fixtures = _fixtures(batch, 8)
+    unplayed, live = fixtures[0], fixtures[1]
+    unplayed["team_h_score"] = unplayed["team_a_score"] = None
+    unplayed["finished"] = False
+    live["finished"], live["finished_provisional"] = False, False
+    codes = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
+    names = sorted(f"{codes[f['team_h']]}–{codes[f['team_a']]}" for f in (unplayed, live))
+    return bootstrap, batch, names
+
+
+@pytest.mark.parametrize("raw", [
+    {"metric": "team_goals", "match_set": [{"pred": "gw", "value": 8}]},
+    {"metric": "total_points", "match_set": [{"pred": "gw", "value": 8}]},
+])
+def test_a_gameweek_asked_by_number_names_the_matches_it_leaves_out(raw):
+    from fpl_grounded_assistant.query_contract import build, final_text  # noqa: PLC0415
+
+    bootstrap, batch, names = _half_played_gw8()
+    result = run_query(parse_spec(raw), bootstrap, batch)
+    assert result.state == COMPLETE
+    assert sorted(f"{h}–{a}" for _, h, a in result.left_out) == names
+    for lang, line in (("es", f"J8 sin contar: {', '.join(names)} (sin terminar)"),
+                       ("en", f"GW8 not counted: {', '.join(names)} (unfinished)")):
+        block = build(parse_spec(raw), result, bootstrap, lang)["query"]
+        assert line in block["notes"]
+        assert line in final_text(block)
+
+
+def test_a_season_window_says_nothing_of_the_open_gameweek():
+    bootstrap, batch, _ = _half_played_gw8()
+    for e in bootstrap["events"]:
+        if e["id"] == 8:
+            e["finished"], e["is_current"] = False, True
+    result = run_query(parse_spec({"metric": "team_goals"}), bootstrap, batch)
+    assert result.left_out == ()
+    assert 8 not in result.gameweeks
+
+
+def test_the_floor_with_venue_uses_the_busiest_club(monkeypatch):
+    monkeypatch.setenv("FPL_COMPOSER", "true")
+    bootstrap, batch = world()
+    raw = {"metric": "total_points", "operator": "per_90", "match_set": [{"pred": "venue", "value": "home"}]}
+    out = run_query(parse_spec(raw), bootstrap, batch)
+    per_club: dict = {}
+    for data in batch.gameweeks.values():
+        for fx in data.fixtures:
+            per_club[fx["team_h"]] = per_club.get(fx["team_h"], 0) + 1
+    assert out.min_minutes == cat.minutes_floor("total_points", "per_90", "desc", max(per_club.values())) or \
+        out.state != COMPLETE

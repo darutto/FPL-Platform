@@ -29,6 +29,7 @@ TEXT: dict[str, dict[str, Any]] = {
     "es": {
         "player": "Jugador", "team": "Equipo", "club": "Club", "matches": "PJ", "minutes": "Min",
         "price": "Precio", "owned": "Propiedad", "empty": "Nadie cumple esas condiciones.",
+        "unfinished": "{gw} sin contar: {matches} (sin terminar)",
         "side": "{label}: {value} ({n} partidos)", "side_metrics": "{label}: {metrics} ({n} partidos)",
         "per_match_hero": "{name} por partido", "total_hero": "{name} en total", "n_matches": "{n} partidos",
         "one_match": "1 partido", "venue_line": "Local {home} · visita {away}", "fdr_line": "FDR medio (hoy) {fdr}",
@@ -70,6 +71,7 @@ TEXT: dict[str, dict[str, Any]] = {
     "en": {
         "player": "Player", "team": "Team", "club": "Club", "matches": "MP", "minutes": "Min",
         "price": "Price", "owned": "Owned", "empty": "Nobody meets those conditions.",
+        "unfinished": "{gw} not counted: {matches} (unfinished)",
         "side": "{label}: {value} ({n} matches)", "side_metrics": "{label}: {metrics} ({n} matches)",
         "per_match_hero": "{name} per match", "total_hero": "{name} in total", "n_matches": "{n} matches",
         "one_match": "1 match", "venue_line": "Home {home} · away {away}", "fdr_line": "Mean FDR (today) {fdr}",
@@ -221,6 +223,11 @@ def _notes(result: QueryResult, comparison: Mapping[str, Any] | None, lang: str)
         notes += [result.data_stamp, words["no_penalties"]]
     if result.cross_check == "range":
         notes.append(words["range"])
+    by_gw: dict[int, list[str]] = {}
+    for gw, home, away in result.left_out:                 # task W bug 1: an unfinished match is named, never 0
+        by_gw.setdefault(gw, []).append(f"{home}–{away}")
+    for gw, matches in sorted(by_gw.items()):
+        notes.append(words["unfinished"].format(gw=gameweeks_text((gw,), lang), matches=", ".join(matches)))
     return notes
 
 

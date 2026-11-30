@@ -93,6 +93,10 @@ class Context:
 
     # -- names (the v1 engine's resolvers, so both name the same club and player) --------------------------
 
+    def seed_player(self, written: str, element_id: int, team: int, joined: str = "") -> None:
+        """A player the caller already resolved (the v1 engine, with its club hint): used as is."""
+        self._players[written] = {"id": int(element_id), "team": int(team), "joined": str(joined or "")[:10]}
+
     def club_id(self, written: str) -> int:
         if written not in self._clubs:
             outcome = _resolve_team_result(written, dict(self.bootstrap))
