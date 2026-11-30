@@ -2244,10 +2244,10 @@ def card_endpoint(req: card_route.CardRequest, request: Request) -> dict[str, An
     user_id = hash_user_id(raw_user) if raw_user is not None else "anonymous"
     locale = card_route.card_locale(req.locale)
 
-    def audit(outcome: str) -> None:
+    def audit(outcome: str, fallback_level: int | None = None) -> None:
         card_route.audit_card(user_id=user_id, tier=tier, kind=req.kind, outcome=outcome,
                               latency_ms=int((time.monotonic() - started) * 1000), locale=locale,
-                              corrected_part=card_route.tap_enum(req.tap))
+                              corrected_part=card_route.tap_enum(req.tap), fallback_level=fallback_level)
 
     if not _CARD_LIMIT.allow(user_id):
         audit("rate_limited")
@@ -2267,7 +2267,7 @@ def card_endpoint(req: card_route.CardRequest, request: Request) -> dict[str, An
     if body is None:
         audit("not_found")
         raise HTTPException(status_code=404, detail="not_found")
-    audit("ok")
+    audit("ok", (body.get("card") or {}).get("fallback_level") if body.get("kind") == "compose" else None)
     return body
 
 

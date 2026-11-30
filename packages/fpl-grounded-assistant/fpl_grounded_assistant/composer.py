@@ -23,6 +23,9 @@ Visual toggles are card state on the UI side and never reach this function.
 Shot detail (player, minute, opponent, xG, outcome) goes out per view only: the shots of this card's selection,
 never a season dump, never an export (StrikerAPI terms, read 2026-11-29).
 
+``presentation.extras``: this PR adds no extra block (each extra needs props the UI draws, PR 5); the card lists
+them in ``extras_unused`` so nothing asked for is dropped without a trace.
+
 Behind ``FPL_COMPOSER`` (``POST /card`` kind ``compose`` is off without it).
 """
 from __future__ import annotations
@@ -55,6 +58,7 @@ WORDS: dict[str, dict[str, str]] = {
            "covered": "Con datos: {gws}", "missing": "{gws} sin datos aún", "pending": "{gws} por jugar",
            "zero": "{gws} sin tiros", "nothing": "Sin partidos en esa selección.",
            "not_yet": "Aún no disponible: {what}", "error": "No pude armar la tarjeta.",
+           "unresolved": "No encuentro: {names}",
            "map_label": "Mapa de tiros: {n} tiros", "goals_for": "Goles", "conceded": "Goles en contra",
            "clean_sheets": "Porterías a cero", "per_gw": "por partido", "stamp": "Datos de tiros: {label}"},
     "en": {"shots": "Shots", "goals": "Goals", "xg": "xG", "per_match": "Shots per match",
@@ -64,6 +68,7 @@ WORDS: dict[str, dict[str, str]] = {
            "covered": "With data: {gws}", "missing": "{gws} no data yet", "pending": "{gws} to be played",
            "zero": "{gws} no shots", "nothing": "No matches in that selection.",
            "not_yet": "Not available yet: {what}", "error": "I could not build the card.",
+           "unresolved": "Not found: {names}",
            "map_label": "Shot map: {n} shots", "goals_for": "Goals", "conceded": "Goals conceded",
            "clean_sheets": "Clean sheets", "per_gw": "per match", "stamp": "Shot data: {label}"},
 }
@@ -98,7 +103,9 @@ def _current_open_gw(bootstrap: Mapping[str, Any]) -> int | None:
 def _reading(spec: QuerySpecV2, selected: Selected | None, data: ComposeData, lang: str) -> dict[str, Any]:
     parts = reading_parts(spec, selected)
     open_gw = _current_open_gw(data.bootstrap)
-    if open_gw is not None and spec.selection.match_set.window.kind not in ("gw", "gw_range"):
+    # Only when this selection has a match in the open gameweek still to come: otherwise there is nothing to wait for.
+    if (open_gw is not None and selected is not None and spec.selection.match_set.window.kind not in ("gw", "gw_range")
+            and any(m.gameweek == open_gw for m in selected.pending)):
         parts.append(ReadingPart("open_gw", {"gws": (open_gw,)}))
     return {"parts": [{"key": p.key, "text": reading_line([p], lang)} for p in parts],
             "text": reading_line(parts, lang)}
@@ -148,7 +155,8 @@ def _card(template: str, level: int, spec: QuerySpecV2, reading: dict[str, Any],
         raise AssertionError(f"block contract broken: {errors}")
     return {"v": COMPOSE_VERSION, "kind": "compose", "template": template, "fallback_level": level,
             "reason": reason, "spec": spec.to_dict(), "reading": reading,
-            "blocks": [b.to_dict() for b in blocks], "coverage": dict(coverage or {}), "chips": chips or []}
+            "blocks": [b.to_dict() for b in blocks], "coverage": dict(coverage or {}), "chips": chips or [],
+            "extras_unused": list(spec.presentation.extras)}
 
 
 def _reading_block(reading: Mapping[str, Any]) -> Block:
@@ -331,17 +339,44 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
                          reason="metric_over_v2_selection", chips=[_wider_chip(spec)])
         return _map(spec, data, selected, lang)
-    except QuerySpecError as exc:                           # a name that does not resolve: say which part
-        reading = {"parts": [], "text": ""}
-        text = WORDS[lang]["not_yet"].format(what=exc.path)
-        return _card("refusal", LEVEL_UNSUPPORTED, spec, reading, [Block("SummaryLine", {"text": text}, text)],
-                     reason=exc.code, chips=[])
-    except Exception:  # noqa: BLE001 -- level 5: never an empty answer
+    except QuerySpecError as exc:                           # a name that does not resolve: level 4, named
+        reading = _reading(spec, None, data, lang)
+        text = WORDS[lang]["unresolved"].format(names=", ".join(_unresolved(spec, data)) or exc.path)
+        return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
+                     [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                     reason=exc.code, chips=[_without_unresolved(spec, data).to_dict()])
+    except Exception:  # noqa: BLE001 -- level 5: never an empty answer; the reading line when it can be said
         _LOG.exception("compose failed")
-        text = WORDS[lang]["error"]
+        try:
+            reading = _reading(spec, None, data, lang)
+        except Exception:  # noqa: BLE001
+            reading = {"parts": [], "text": ""}
+        text = " · ".join(t for t in (reading["text"], WORDS[lang]["error"]) if t)
         return {"v": COMPOSE_VERSION, "kind": "compose", "template": "error", "fallback_level": LEVEL_ERROR,
-                "reason": "composer_error", "spec": spec.to_dict(), "reading": {"parts": [], "text": text},
-                "blocks": [Block("SummaryLine", {"text": text}, text).to_dict()], "coverage": {}, "chips": []}
+                "reason": "composer_error", "spec": spec.to_dict(), "reading": reading,
+                "blocks": [Block("SummaryLine", {"text": text}, text).to_dict()], "coverage": {}, "chips": [],
+                "extras_unused": list(spec.presentation.extras)}
+
+
+def _unresolved(spec: QuerySpecV2, data: ComposeData) -> list[str]:
+    """The club names of *spec* that do not resolve (subject clubs and opponents)."""
+    ctx = Context(data.bootstrap, data.calendar, data.minutes)
+    out = []
+    for name in spec.selection.subject.clubs + spec.selection.match_set.opponent:
+        try:
+            ctx.club_id(name)
+        except QuerySpecError:
+            out.append(name)
+    return out
+
+
+def _without_unresolved(spec: QuerySpecV2, data: ComposeData) -> QuerySpecV2:
+    """The nearest selection that runs: the same spec without the names that do not resolve."""
+    bad = set(_unresolved(spec, data))
+    subject = replace(spec.selection.subject, clubs=tuple(c for c in spec.selection.subject.clubs if c not in bad))
+    ms = replace(spec.selection.match_set, opponent=tuple(o for o in spec.selection.match_set.opponent
+                                                          if o not in bad))
+    return replace(spec, selection=replace(spec.selection, subject=subject, match_set=ms), defaults_applied=())
 
 
 def server_data(bootstrap: Mapping[str, Any], lang: str = "es") -> ComposeData:

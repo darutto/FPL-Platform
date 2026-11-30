@@ -96,11 +96,12 @@ class WindowLimit:
 
 
 def audit_card(*, user_id: str, tier: str, kind: str, outcome: str, latency_ms: int, locale: str,
-               corrected_part: str | None = None) -> None:
-    """One line per call. No question, no text, no names."""
+               corrected_part: str | None = None, fallback_level: int | None = None) -> None:
+    """One line per call. No question, no text, no names. A composed card adds its ``fallback_level``."""
     entry = make_audit_entry(user_id=user_id, tier=tier, question="", branch="card", outcome=outcome,
                              intent=None, tokens={}, provider=None, model=None, locale=locale,
-                             card_kind=kind, latency_ms=latency_ms, corrected_part=corrected_part)
+                             card_kind=kind, latency_ms=latency_ms, corrected_part=corrected_part,
+                             fallback_level=fallback_level)
     try:
         write_audit_entry(entry)
     except Exception as exc:  # noqa: BLE001
