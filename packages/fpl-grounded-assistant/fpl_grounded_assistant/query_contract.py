@@ -437,6 +437,10 @@ def _message(block: Mapping[str, Any], result: QueryResult | None, lang: str,
 
 def final_text(block: Mapping[str, Any]) -> str:
     """The whole answer, for the text surface and any client that cannot draw the card."""
+    if block.get("v") == 2:                           # door v2: one answer, several parts
+        from fpl_grounded_assistant.query_tool_v2 import final_text_v2  # noqa: PLC0415
+
+        return final_text_v2(block)
     lang = block["lang"]
     lines: list[str] = []
     if block["reading"] is not None:

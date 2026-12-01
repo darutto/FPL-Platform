@@ -21,6 +21,7 @@ from fpl_tool_runner.specs import ToolSpec
 from fpl_grounded_assistant import query_catalogue as cat
 from fpl_grounded_assistant import query_contract as contract
 from fpl_grounded_assistant.gw_live_cache import default_cache
+from fpl_grounded_assistant.orch_config import is_query_door_v2_enabled
 from fpl_grounded_assistant.query_brakes import apply_brakes
 from fpl_grounded_assistant.query_door_text import QUERY_DESCRIPTION, QUERY_PARAMETERS, QUERY_TOOL_NAME
 from fpl_grounded_assistant.query_engine import ZoneData, needed_gameweeks, run_query
@@ -82,8 +83,13 @@ def _today(bootstrap: dict[str, Any]) -> dt.date:
 
 
 def answer_call(args: Any, bootstrap: dict[str, Any]) -> dict[str, Any]:
-    """One ``query`` call -> the tool output ``{status, query, query_audit}``. Never raises."""
+    """One ``query`` call -> the tool output ``{status, query, query_audit}``. Never raises. With door v2 on, the
+    call is the v2 form (``query_tool_v2``)."""
     lang = "en" if bootstrap.get(LOCALE_KEY) == "en" else "es"
+    if is_query_door_v2_enabled():
+        from fpl_grounded_assistant.query_tool_v2 import answer_call_v2  # noqa: PLC0415
+
+        return answer_call_v2(args, bootstrap, lang)
     try:
         return _answer(args, bootstrap, lang)
     except QuerySpecError as error:

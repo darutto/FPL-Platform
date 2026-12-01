@@ -309,6 +309,7 @@ def test_route_accepts_no_context_argument() -> None:
 #: The serving side (i118) will be a separate, deliberate entry here.
 ALLOWED_REFERENCES: dict[str, str] = {
     "fpl_grounded_assistant/harness.py": "i116 shadow hook, flag-gated, lazy import",
+    "fpl_grounded_assistant/query_turn_v2.py": "door v2 pre-route (composable answers PR 6), flag-gated, lazy import",
 }
 
 
