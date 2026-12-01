@@ -165,6 +165,39 @@ def test_the_pre_route_is_audited_when_the_model_never_calls_query(monkeypatch, 
     assert [e.query_preroute["reason"] for e in audit] == ["no_api_key"]
 
 
+@pytest.mark.parametrize("spec", [
+    {"selection": {"subject": {"kind": "player"}, "match_set": {"last_matches": {"n": 5, "of": "all"}}}},
+    club("Alder Town", last_matches={"n": 5, "of": "all"}),
+], ids=["no_club", "with_a_club"])
+def test_a_ranking_asked_of_a_view_with_no_ranking_is_never_answered_with_a_map(monkeypatch, spec):
+    text = "Alder Town most shots in the last 5"
+    out = run(monkeypatch, text, [part({**spec, "presentation": {"template_hint": "ranking"}}, text)],
+              context_ignored=[{"quote": text}])
+    found = out["query"]["parts"][0]
+    assert (found["state"], found["reason"], found["reason_kind"]) == (
+        "not_supported", "template_ranking", "unsupported_template")
+    assert found["card"] is None and found["spec"]["presentation"]["template_hint"] == "ranking"
+    assert project(out["query"])["outcome"] != "ok"
+
+
+def test_a_card_of_another_template_than_the_one_asked_for_is_dropped(monkeypatch):
+    spec = {**club("Alder Town"), "computation": {"metric": "team_goals"},
+            "presentation": {"template_hint": "zone"}}
+    data = world()
+    monkeypatch.setattr(door, "compose", lambda *_a: {"fallback_level": 1, "reason": None, "template": "ranking"})
+    on(monkeypatch)
+    out = query_tool.answer_call({"parts": [part(spec, "Alder Town")]},
+                                 {**data.bootstrap, "_question": "Alder Town", door.DATA_KEY: data})
+    found = out["query"]["parts"][0]
+    assert (found["state"], found["reason_kind"], found["card"]) == ("not_supported", "unsupported_template", None)
+
+
+def test_the_view_asked_for_is_answered_when_the_composer_draws_it(monkeypatch):
+    spec = {**club("Alder Town"), "presentation": {"template_hint": "map"}}
+    out = run(monkeypatch, "Alder Town shot map", [part(spec, "Alder Town shot map")])
+    assert states(out) == ["answered"] and out["query"]["parts"][0]["card"]["template"] == "map"
+
+
 def test_a_part_that_fails_never_sinks_the_rest(monkeypatch):
     real = door.compose
 

@@ -42,10 +42,10 @@ PART_STATES = (ANSWERED, CLARIFICATION, NOT_SUPPORTED, PENDING)
 MAX_CHIPS = 2
 #: Why a part is ``not_supported``, for the audit and the UI (``reason`` keeps the exact id):
 #: a base that does not execute today, a constraint the form cannot state (the ownership of a past moment too),
-#: a past season, or a metric this selection cannot compute yet.
-UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC = (
-    "unsupported_base", "not_expressible", "past_season", "unsupported_metric")
-NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC)
+#: a past season, a metric this selection cannot compute yet, or a view (``template_hint``) the composer cannot draw.
+UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE = (
+    "unsupported_base", "not_expressible", "past_season", "unsupported_metric", "unsupported_template")
+NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE)
 
 #: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
 CONTEXT_KEY = "_query_context"
@@ -67,6 +67,7 @@ WORDS: dict[str, dict[str, Any]] = {
                  "group_promoted": "los recién ascendidos",
                  "group_basis_table_before_match": "la tabla antes de cada partido",
                  "group_basis_last_season_final": "la tabla de la temporada pasada"},
+        "view": "esa vista",
         "pending": "Esta parte no la he podido calcular ahora.",
         "unread": "No he usado: {names}.",
         "nothing": "No he entendido bien la consulta. ¿Puedes decirlo de otra forma?",
@@ -84,6 +85,7 @@ WORDS: dict[str, dict[str, Any]] = {
                  "group_promoted": "promoted clubs",
                  "group_basis_table_before_match": "the table before each match",
                  "group_basis_last_season_final": "last season's table"},
+        "view": "that view",
         "pending": "I couldn't work this part out right now.",
         "unread": "Not used: {names}.",
         "nothing": "I did not quite get that. Can you say it another way?",
@@ -232,6 +234,13 @@ def _lacks_subject(spec: QuerySpecV2) -> bool:
             and not sel.subject.my_squad and (sel.events is None or sel.events.shooter is None))
 
 
+def _unsupported_template(part: _Part, lang: str) -> None:
+    """The view asked for is not one the composer can draw. No card: another view would answer another question."""
+    part.card = None
+    part.end(NOT_SUPPORTED, f"template_{part.spec.presentation.template_hint}",
+             WORDS[lang]["not_supported"].format(what=WORDS[lang]["view"]), kind=UNSUPPORTED_TEMPLATE)
+
+
 def _name_question(part: _Part, mention: Any, bootstrap: Mapping[str, Any], lang: str) -> None:
     """B2: a name the part's own words hold and its spec does not use."""
     w, spec, chips = WORDS[lang], part.spec, []
@@ -295,6 +304,9 @@ def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstra
     if date_problem:
         part.end(CLARIFICATION, date_problem, w["ask"]["date"])
         return
+    if part.spec.computation is None and part.spec.presentation.template_hint not in (None, "map"):
+        _unsupported_template(part, lang)
+        return
     if _lacks_subject(part.spec):
         teams = {int(t["id"]): t for t in bootstrap.get("teams") or []}
         ids = [i for m in brakes.club_mentions(" ".join(part.quotes), bootstrap) for i in m.ids]
@@ -306,6 +318,10 @@ def _compose(part: _Part, data: ComposeData, lang: str) -> None:
     card = compose(part.spec, data, lang)
     part.card = card
     level, reason = card["fallback_level"], card["reason"]
+    hint = part.spec.presentation.template_hint
+    if level <= LEVEL_EMPTY and hint is not None and card["template"] != hint:
+        _unsupported_template(part, lang)
+        return
     if level == LEVEL_ERROR:
         part.end(PENDING, reason or "composer_error", WORDS[lang]["pending"])
     elif level == LEVEL_UNSUPPORTED:
