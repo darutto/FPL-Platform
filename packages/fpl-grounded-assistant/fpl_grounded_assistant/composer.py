@@ -43,7 +43,8 @@ from fpl_grounded_assistant.query_reading import WORDS as READING_WORDS, gamewee
 from fpl_grounded_assistant.query_alternatives_v2 import alternatives, chip
 from fpl_grounded_assistant.query_reading_v2 import ReadingPart, reading_line, reading_parts
 from fpl_grounded_assistant.query_spec import QuerySpecError
-from fpl_grounded_assistant.query_spec_v2 import (MatchSet, QuerySpecV2, Window, map_events, not_executable,
+from fpl_grounded_assistant.shooter_names import AMBIGUOUS, NO_PROFILE, ShooterMatch, resolve_shooter, roster_of
+from fpl_grounded_assistant.query_spec_v2 import (Events, MatchSet, QuerySpecV2, Window, map_events, not_executable,
                                                   unsayable)
 
 _LOG = logging.getLogger(__name__)
@@ -69,7 +70,12 @@ WORDS: dict[str, dict[str, str]] = {
                       "population": "el filtro de filas", "compare_to": "la comparación",
                       "computation.area": "la zona", "subject.clubs": "un total que no es de un solo equipo"},
            "chip.ranking": "Clasificación de equipos (temporada)",
-           "no_shooter": "No encuentro tiros con ese nombre: {name}",
+           "shooter_not_found": "No encuentro tiros con ese nombre: {name}",
+           "shooter_no_profile": "Sin tiros registrados de {name} en estas jornadas",
+           "shooter_moved": "{name} cambió de club y aún no tengo tiros suyos con el actual, así que no puedo "
+                            "emparejarlo",
+           "shooter_unmatched": "No puedo saber qué tiros son de {name}",
+           "shooter_ambiguous": "¿Qué jugador es «{name}»?",
            "map_label": "Mapa de tiros: {n} tiros", "goals_for": "Goles", "conceded": "Goles en contra",
            "clean_sheets": "Porterías a cero", "per_gw": "por partido", "stamp": "Datos de tiros: {label}"},
     "en": {"shots": "Shots", "goals": "Goals", "xg": "xG", "per_match": "Shots per match",
@@ -88,7 +94,12 @@ WORDS: dict[str, dict[str, str]] = {
                       "population": "the row filter", "compare_to": "the comparison",
                       "computation.area": "the area", "subject.clubs": "a total that is not one club's"},
            "chip.ranking": "Team ranking (season)",
-           "no_shooter": "I find no shots under that name: {name}",
+           "shooter_not_found": "I find no shots under that name: {name}",
+           "shooter_no_profile": "No shots on record for {name} in these gameweeks",
+           "shooter_moved": "{name} changed clubs and I have no shot of his for the current one yet, so I cannot "
+                            "match him",
+           "shooter_unmatched": "I cannot tell which shots are {name}'s",
+           "shooter_ambiguous": "Which player is “{name}”?",
            "map_label": "Shot map: {n} shots", "goals_for": "Goals", "conceded": "Goals conceded",
            "clean_sheets": "Clean sheets", "per_gw": "per match", "stamp": "Shot data: {label}"},
 }
@@ -105,6 +116,7 @@ class ComposeData:
     minutes: MinutesSource | None = None
     stamp: str | None = None                      # the shot store's provenance, already in words
     batch: Any = None                             # the v1 engine's per-GW batch (ranking / comparison)
+    roster: Mapping[str, Any] | None = None       # every shooter in the store (shooter_names.roster_of)
 
 
 # ----------------------------------------------------------------------------------------------------- helpers
@@ -194,27 +206,52 @@ def _wider_chip(spec: QuerySpecV2, lang: str) -> dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------------- templates
 
+def _club_ids(spec: QuerySpecV2, data: ComposeData) -> set[int]:
+    ctx = Context(data.bootstrap, data.calendar, data.minutes)
+    return {ctx.club_id(name) for name in spec.selection.subject.clubs}
+
+
+def _with_shooter(spec: QuerySpecV2, shooter: str | None) -> QuerySpecV2:
+    """*spec* with its player filter set to *shooter* (None: nobody's), wherever the player was stated."""
+    sel = spec.selection
+    events = replace(sel.events or Events(), shooter=shooter)
+    return replace(spec, selection=replace(sel, subject=replace(sel.subject, players=()),
+                                           events=events if events.to_dict() else None), defaults_applied=())
+
+
+def _no_shooter(spec: QuerySpecV2, shooter: ShooterMatch, data: ComposeData, selected: Selected,
+                reading: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Level 4: no shot can be said to be his. Said, and never drawn as «0 shots»."""
+    text = WORDS[lang][shooter.reason].format(name=shooter.name)
+    blocks = [_reading_block(reading), Block("SummaryLine", {"text": text}, text)]
+    coverage: dict[str, Any] = {}
+    if shooter.reason == NO_PROFILE:              # the matches «these gameweeks» means, named
+        coverage, coverage_block = _coverage(shot_dataset(selected, data.shots, spec.selection.side), selected, lang)
+        blocks.append(coverage_block)
+    if shooter.reason == AMBIGUOUS:               # each chip holds the player's id: the one unambiguous spelling
+        chips = [{"label": label, "spec": _with_shooter(spec, str(element_id)).to_dict()}
+                 for element_id, label in shooter.candidates[:2]]
+    else:
+        chips = [chip("without_unapplied", _with_shooter(spec, None), lang)]
+    return _card("refusal", LEVEL_UNSUPPORTED, spec, reading, blocks, coverage, reason=shooter.reason, chips=chips)
+
+
 def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) -> dict[str, Any]:
     w = WORDS[lang]
     reading = _reading(spec, selected, data, lang)
+    events = map_events(spec)
     if data.shots is None:
         dataset = Dataset("shot", (), {**{m.fixture_id: MISSING for m in selected.matches},
                                        **{m.fixture_id: PENDING for m in selected.pending}})
     else:
-        dataset = shot_dataset(selected, data.shots, spec.selection.side, map_events(spec))
-    events = map_events(spec)
-    if events is not None and events.shooter is not None and data.shots is not None:
-        # The shot filter keeps exact names only, so a name the store never holds would draw «0 shots» for a
-        # player who is not there under it. That is said, never drawn. (No second name resolver here.)
-        known = {r.shooter.casefold() for r in data.shots.rows()}
-        if known and events.shooter.casefold() not in known:
-            text = w["no_shooter"].format(name=events.shooter)
-            anyone = replace(spec, selection=replace(
-                spec.selection, subject=replace(spec.selection.subject, players=()),
-                events=replace(events, shooter=None)), defaults_applied=())
-            return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
-                         [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                         reason="shooter_not_found", chips=[chip("without_unapplied", anyone, lang)])
+        if events is not None and events.shooter is not None:
+            known = {r.shooter.casefold() for r in data.shots.rows()}
+            if known:                             # an empty store says its matches are missing, further down
+                shooter = resolve_shooter(events.shooter, _club_ids(spec, data), data.bootstrap, known, data.roster)
+                if shooter.reason is not None:
+                    return _no_shooter(spec, shooter, data, selected, reading, lang)
+                events = replace(events, shooter=shooter.store_name)
+        dataset = shot_dataset(selected, data.shots, spec.selection.side, events)
     coverage, coverage_block = _coverage(dataset, selected, lang)
     stand_on = set(dataset.in_state(COVERED)) | set(dataset.in_state(CONFIRMED_ZERO))
     if not stand_on:                                           # level 3: nothing to draw, and it says why
@@ -526,14 +563,15 @@ def server_data(bootstrap: Mapping[str, Any], lang: str = "es") -> ComposeData:
     from fpl_grounded_assistant.player_snapshot_zonal import get_fixture_states  # noqa: PLC0415
 
     fixtures, _ = get_fixture_states(dict(bootstrap))
-    shots = stamp = None
+    shots = stamp = roster = None
     try:
         rows = zw._load_shots(None)
         if rows is not None:
             ids = {zonal._team_to_store_name(t): int(t["id"]) for t in bootstrap.get("teams") or []}
             shots = store_shot_source(rows, zw._read_pointer(None), ids)
+            roster = roster_of(rows)
             prov = zw._provenance_for(None, zonal._live_season(dict(bootstrap)), lang, zw.gw_events_of(dict(bootstrap)))
             stamp = str(prov.get("label") or "") or None
     except Exception:  # noqa: BLE001 -- no shot store: the map says its matches are missing
         _LOG.exception("compose: shot store unavailable")
-    return ComposeData(bootstrap, list(fixtures or []), shots=shots, stamp=stamp)
+    return ComposeData(bootstrap, list(fixtures or []), shots=shots, stamp=stamp, roster=roster)
