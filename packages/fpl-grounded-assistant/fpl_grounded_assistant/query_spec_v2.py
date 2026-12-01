@@ -546,15 +546,60 @@ def v1_match_set(ms: MatchSet) -> list[dict[str, Any]]:
     return [{"pred": p["pred"], "value": p["value"]} for p in out] if out else [{"pred": "season", "value": True}]
 
 
+#: How a card is built: v1's arithmetic, a team series over score rows, or a view with no arithmetic.
+PATHS = ("v1", "series", "map")
+
+
+def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
+    """The stated fields *path* (:data:`PATHS`) has no way to apply. A card is never built over one of them: it is
+    refused and the field is named. A field is applied or refused, never dropped.
+
+    ``presentation`` is not listed: it never changes a number.
+    """
+    sel = spec.selection
+    found = {
+        "subject.players": bool(sel.subject.players),
+        "subject.my_squad": sel.subject.my_squad,
+        "versus": sel.versus is not None,
+    }
+    if path == "map":                     # shots: clubs, match set, side and events apply
+        found["subject.positions"] = bool(sel.subject.positions)
+        found["compare_to"] = sel.compare_to is not None
+    else:                                 # arithmetic: no shot predicate applies
+        found["side"] = sel.side is not None
+        found["events"] = sel.events is not None
+        found["subject.positions"] = bool(sel.subject.positions) and sel.subject.kind == "team"
+    if path == "series":                  # score rows: no row filter, no area, one list
+        found["population"] = bool(sel.population)
+        found["compare_to"] = sel.compare_to is not None
+        found["computation.area"] = spec.computation is not None and spec.computation.area is not None
+    return tuple(name for name, stated in found.items() if stated)
+
+
+def _row_filter(field_name: str, values: tuple[str, ...]) -> dict[str, Any]:
+    return ({"field": field_name, "op": "eq", "value": values[0]} if len(values) == 1
+            else {"field": field_name, "op": "in", "value": list(values)})
+
+
 def to_v1(spec: QuerySpecV2) -> QuerySpec:
-    """A v2 spec that v1 can say, as v1 (the inverse of :func:`from_v1`). :class:`QuerySpecError` otherwise."""
+    """A v2 spec that v1 can say, as v1 (the inverse of :func:`from_v1`). :class:`QuerySpecError` otherwise: for
+    arithmetic v1 does not have, and for any field it cannot apply (:func:`unsayable`). The subject's clubs and
+    positions are v1's row filters."""
     c = spec.computation
     if c is None:
         raise QuerySpecError("not_expressible", "v1.computation")
+    lost = unsayable(spec, "v1")
+    if lost:
+        raise QuerySpecError("not_expressible", f"v1.{lost[0]}")
+    filters = [f.to_dict() for f in spec.selection.population]
+    for field_name, values in (("club", spec.selection.subject.clubs),
+                               ("position", spec.selection.subject.positions)):
+        if values:
+            filters.append(_row_filter(field_name, values))
     raw: dict[str, Any] = {"metric": c.metric, "operator": c.operator, "shape": c.shape, "order": c.order,
                            "top_n": c.top_n, "grain": spec.selection.subject.kind,
                            "match_set": v1_match_set(spec.selection.match_set),
-                           "filters": [f.to_dict() for f in spec.selection.population]}
+                           "filters": filters}
     for key in ("metric_minus", "metric_plus"):
         if getattr(c, key) is not None:
             raw[key] = getattr(c, key)
