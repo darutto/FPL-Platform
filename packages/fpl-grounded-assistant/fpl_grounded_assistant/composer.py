@@ -40,6 +40,7 @@ from fpl_grounded_assistant.dataset_grains import (CONFIRMED_ZERO, COVERED, MISS
                                                    shot_dataset, team_match_dataset)
 from fpl_grounded_assistant.match_selection import Context, MinutesSource, Selected, select_matches
 from fpl_grounded_assistant.query_reading import gameweeks_text
+from fpl_grounded_assistant.query_alternatives_v2 import alternatives, chip
 from fpl_grounded_assistant.query_reading_v2 import ReadingPart, reading_line, reading_parts
 from fpl_grounded_assistant.query_spec import QuerySpecError
 from fpl_grounded_assistant.query_spec_v2 import QuerySpecV2, Window, not_executable
@@ -107,7 +108,8 @@ def _reading(spec: QuerySpecV2, selected: Selected | None, data: ComposeData, la
     if (open_gw is not None and selected is not None and spec.selection.match_set.window.kind not in ("gw", "gw_range")
             and any(m.gameweek == open_gw for m in selected.pending)):
         parts.append(ReadingPart("open_gw", {"gws": (open_gw,)}))
-    return {"parts": [{"key": p.key, "text": reading_line([p], lang)} for p in parts],
+    return {"parts": [{"key": p.key, "text": reading_line([p], lang), "alternatives": alternatives(spec, p.key, lang)}
+                      for p in parts],
             "text": reading_line(parts, lang)}
 
 
@@ -160,13 +162,15 @@ def _card(template: str, level: int, spec: QuerySpecV2, reading: dict[str, Any],
 
 
 def _reading_block(reading: Mapping[str, Any]) -> Block:
-    return Block("ReadingLine", {"parts": list(reading["parts"])}, reading["text"] or "·")
+    # Alternatives travel on the card's ``reading`` (taps hold spec values); the block keeps its words only.
+    parts = [{k: v for k, v in p.items() if k != "alternatives"} for p in reading["parts"]]
+    return Block("ReadingLine", {"parts": parts}, reading["text"] or "·")
 
 
-def _wider_chip(spec: QuerySpecV2) -> dict[str, Any]:
+def _wider_chip(spec: QuerySpecV2, lang: str) -> dict[str, Any]:
     """The nearest wider selection: the whole season, other dimensions kept."""
     ms = replace(spec.selection.match_set, window=Window("season"), last_matches=None)
-    return replace(spec, selection=replace(spec.selection, match_set=ms), defaults_applied=()).to_dict()
+    return chip("wider", replace(spec, selection=replace(spec.selection, match_set=ms), defaults_applied=()), lang)
 
 
 # ------------------------------------------------------------------------------------------------- templates
@@ -183,7 +187,7 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
     stand_on = set(dataset.in_state(COVERED)) | set(dataset.in_state(CONFIRMED_ZERO))
     if not stand_on:                                           # level 3: nothing to draw, and it says why
         return _card("map", LEVEL_EMPTY, spec, reading, [_reading_block(reading), coverage_block], coverage,
-                     reason="not_covered" if selected.matches else "no_matches", chips=[_wider_chip(spec)])
+                     reason="not_covered" if selected.matches else "no_matches", chips=[_wider_chip(spec, lang)])
 
     codes = _codes(data.bootstrap)
     opponent = {(m.fixture_id, m.team): m.opponent for m in selected.matches}
@@ -241,7 +245,7 @@ def _team_series(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang:
     coverage, coverage_block = _coverage(dataset, selected, lang)
     if not selected.matches:
         return _card("series", LEVEL_EMPTY, spec, reading, [_reading_block(reading), coverage_block], coverage,
-                     reason="no_matches", chips=[_wider_chip(spec)])
+                     reason="no_matches", chips=[_wider_chip(spec, lang)])
     metric = spec.computation.metric
     value_of = {"team_goals": lambda m: m.goals_for, "team_goals_conceded": lambda m: m.goals_against,
                 "team_clean_sheets": lambda m: int(m.goals_against == 0)}[metric]
@@ -281,7 +285,8 @@ def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | Non
     else:
         result = run_query(v1, data.bootstrap, data.batch)
         block = build(v1, result, data.bootstrap, lang)["query"]
-    reading = {"parts": [{"key": p["kind"], "text": p["label"]} for p in block["reading"]["parts"]],
+    reading = {"parts": [{"key": p["kind"], "text": p["label"], "alternatives": alternatives(spec, p["kind"], lang)}
+                         for p in block["reading"]["parts"]],
                "text": block["reading"]["text"]}
     template = "comparison" if spec.computation.shape == "comparison" else "ranking"
     if block.get("table"):
@@ -301,7 +306,7 @@ def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | Non
     return _card(template, LEVEL_EMPTY, spec, reading,
                  [_reading_block(reading), Block("SummaryLine", {"text": block.get("message") or reading["text"]},
                                                  block.get("message") or reading["text"])],
-                 reason=reason, chips=[_wider_chip(spec)])
+                 reason=reason, chips=[_wider_chip(spec, lang)])
 
 
 # ------------------------------------------------------------------------------------------------------ entry
@@ -323,7 +328,7 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
                 spec.selection.match_set, group=None)), defaults_applied=())
             return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                         reason=blocked[0], chips=[nearest.to_dict()])
+                         reason=blocked[0], chips=[chip("without_group", nearest, lang)])
         selected = select_matches(spec.selection, Context(data.bootstrap, data.calendar, data.minutes))
         if _wants_map(spec):
             return _map(spec, data, selected, lang)
@@ -337,14 +342,18 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
             text = WORDS[lang]["not_yet"].format(what=spec.computation.metric)
             return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                         reason="metric_over_v2_selection", chips=[_wider_chip(spec)])
+                         reason="metric_over_v2_selection", chips=[_wider_chip(spec, lang)])
         return _map(spec, data, selected, lang)
     except QuerySpecError as exc:                           # a name that does not resolve: level 4, named
-        reading = _reading(spec, None, data, lang)
+        try:
+            reading = _reading(spec, None, data, lang)
+        except Exception:  # noqa: BLE001 -- as level 5: the card still says which names did not resolve
+            _LOG.exception("compose: reading line failed at level 4")
+            reading = {"parts": [], "text": ""}
         text = WORDS[lang]["unresolved"].format(names=", ".join(_unresolved(spec, data)) or exc.path)
         return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
                      [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                     reason=exc.code, chips=[_without_unresolved(spec, data).to_dict()])
+                     reason=exc.code, chips=[chip("without_unresolved", _without_unresolved(spec, data), lang)])
     except Exception:  # noqa: BLE001 -- level 5: never an empty answer; the reading line when it can be said
         _LOG.exception("compose failed")
         try:
