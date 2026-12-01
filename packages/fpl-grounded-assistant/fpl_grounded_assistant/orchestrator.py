@@ -127,6 +127,7 @@ from .orch_config import (
 from .query_contract import final_text as query_final_text
 from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
 from .query_door_v2_text import rewrite_prompt_v2
+from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY
 from .query_turn_v2 import prepare_turn
 from . import query_with_without
 from .query_tool import LOCALE_KEY as QUERY_LOCALE_KEY
@@ -659,6 +660,9 @@ class OrchestratorResult:
     guarded_raw_answer_text: str | None = None
     # i125(b): one of RETRY_DELIVERIES when ``retry_attempted``, else None.
     retry_delivery:          str | None = None
+    #: Door v2: the Jev pre-route's verdict (enums and counts), on every turn it was asked, whatever the model
+    #: then did. None with the door off.
+    query_preroute: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -2831,6 +2835,7 @@ def ask_orchestrated(
     once, rather than at each of the body's ~20 return sites.
     """
     _guard_events: list[Any] = []
+    _turn_notes: dict[str, Any] = {}
     result = _ask_orchestrated_impl(
         question,
         bootstrap,
@@ -2848,7 +2853,10 @@ def ask_orchestrated(
         locale=locale,
         raw_question=raw_question,
         _guard_events=_guard_events,
+        _turn_notes=_turn_notes,
     )
+    if _turn_notes:
+        result = replace(result, **_turn_notes)
     # The query door: its block owns the turn, and nothing below may add to it,
     # reword it or compose over it.
     result = _give_query_the_slot(result)
@@ -3002,6 +3010,7 @@ def _ask_orchestrated_impl(
     locale: Locale = DEFAULT_LOCALE,
     raw_question: str | None = None,
     _guard_events: "list[Any] | None" = None,
+    _turn_notes: "dict[str, Any] | None" = None,
 ) -> OrchestratorResult:
     """Run a single LLM tool-use cycle and return a grounded result.
 
@@ -3244,6 +3253,8 @@ def _ask_orchestrated_impl(
     _max_retries = get_orch_max_retries()
     # Door v2: the pre-route, and a note of the card on screen. Off: the question as it is.
     _model_question = prepare_turn(question, actual_bootstrap)
+    if _turn_notes is not None and QUERY_PREROUTE_KEY in actual_bootstrap:
+        _turn_notes["query_preroute"] = dict(actual_bootstrap[QUERY_PREROUTE_KEY])
     orch_call: OrchCallResult = call_orch_provider(
         _provider_label,
         model=model,

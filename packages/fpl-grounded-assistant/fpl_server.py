@@ -2689,6 +2689,7 @@ def ask(req: AskRequest, request: Request) -> AskResponse:
         card_prose_raw_answer_text=ask_v2_dict.get("card_prose_raw_answer_text"),
         # i116: present only when the Jev shadow ran on this turn.
         turn_id=_routing_trace.get("jev_shadow_turn_id"),
+        query_preroute=_routing_trace.get("query_preroute"),
         locale=locale,
         question_lang=_question_lang,
         # Same routing_trace keys the harness stamps; absent -> None -> no key in the line.
@@ -2994,6 +2995,8 @@ def session_ask(session_id: str, req: AskRequest, request: Request) -> SessionAs
         guarded_raw_answer_text=_sess_guarded_raw,
         **_sess_prose,
         turn_id=_sess_turn_id,
+        query_preroute=((_sess_orch.get("routing_trace") or {}).get("query_preroute")
+                        if _sess_orch is not None else None),
         locale=locale,
         question_lang=_question_lang,
         # Same routing_trace keys /ask projects; None (no key in the line) when ask_v2 did not run.
