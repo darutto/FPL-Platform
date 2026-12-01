@@ -14,7 +14,7 @@ Part states:
 
 One part never sinks another: each is run inside its own guard. The model writes nothing the user reads.
 Offered only with ``FPL_QUERY_DOOR_V2`` and ``FPL_COMPOSER`` both on. ``presentation.reading`` is carried in the
-spec and has no effect yet.
+spec; it asks for a short reading only with ``FPL_CARD_READING`` on (``card_reading``), after the cards are built.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from typing import Any, Mapping
 from fpl_grounded_assistant import query_brakes_v2 as brakes
 from fpl_grounded_assistant import query_catalogue as cat
 from fpl_grounded_assistant import query_contract as contract
+from fpl_grounded_assistant.card_reading import add_reading, wants_reading
 from fpl_grounded_assistant.composer import (LEVEL_EMPTY, LEVEL_ERROR, LEVEL_UNSUPPORTED, ComposeData, compose,
                                              server_data)
 from fpl_grounded_assistant.query_door_v2_text import MAX_PARTS, QUERY_V2_PARAMETERS, UNCLEAR_FIELDS
@@ -33,6 +34,7 @@ from fpl_grounded_assistant.query_spec import QuerySpecError
 from fpl_grounded_assistant.query_spec_v2 import SPEC_VERSION, QuerySpecV2, not_executable, parse_spec_v2
 from fpl_grounded_assistant.query_taps_v2 import apply_tap_v2, followup
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
+from fpl_grounded_assistant.short_reading import reading_enabled
 
 _LOG = logging.getLogger(__name__)
 
@@ -50,6 +52,9 @@ NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORT
 #: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
 CONTEXT_KEY = "_query_context"
 PREROUTE_KEY = "_query_preroute"
+#: The short reading (``FPL_CARD_READING``): the turn's model call and its one budget, set by the orchestrator.
+READER_KEY = "_query_reader"
+READING_BUDGET_KEY = "_query_reading_budget"
 #: Test seam: the composer's inputs; absent = the live calendar and shot store.
 DATA_KEY = "_query_compose_data"
 
@@ -406,8 +411,26 @@ def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             _LOG.exception("query v2: part %d failed to compose", index)
             part.end(PENDING, "internal_error", WORDS[lang]["pending"])
+    _read(parts, data, lang, bootstrap)
     return _output(lang, parts, ignored, reports, list(dict.fromkeys(unread)), is_followup, bootstrap,
                    dropped=dropped)
+
+
+def _read(parts: list[_Part], data: ComposeData | None, lang: str, bootstrap: Mapping[str, Any]) -> None:
+    """The short reading, for the first answered part that asks for one and has something to read. A reading that
+    fails leaves every card as it was."""
+    reader, budget = bootstrap.get(READER_KEY), bootstrap.get(READING_BUDGET_KEY)
+    if data is None or reader is None or budget is None or not reading_enabled():
+        return
+    for part in parts:
+        if part.state != ANSWERED or not wants_reading(part.spec):
+            continue
+        try:
+            if add_reading(part.card, part.spec, data, lang, budget, reader):
+                return
+        except Exception:  # noqa: BLE001 -- the answer never depends on its reading
+            _LOG.exception("query v2: the short reading failed")
+            return
 
 
 # ------------------------------------------------------------------------------------------------------ the block
@@ -447,9 +470,11 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
         "parts": [{"state": p.state, "reason": p.reason, "reason_kind": p.reason_kind,
                    "fallback_level": p.card["fallback_level"] if p.card else None} for p in parts],
     }
-    # The two budgets are counted apart: what it cost to read the question, and what it cost to write a reading
-    # (no reading is written yet).
+    # The two budgets are counted apart: what it cost to read the question, and what it cost to write a reading.
     budget: dict[str, Any] = {"interpretation_calls": 1, "reading_calls": 0}
+    reading = bootstrap.get(READING_BUDGET_KEY)
+    if reading and reading["reading_outcome"] is not None:     # the turn's totals: counts and an outcome, no text
+        budget.update(reading)
     preroute = bootstrap.get(PREROUTE_KEY)
     if preroute:
         budget["preroute"] = dict(preroute)

@@ -127,8 +127,10 @@ from .orch_config import (
 from .query_contract import final_text as query_final_text
 from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
 from .query_door_v2_text import rewrite_prompt_v2
-from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY
+from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY, READER_KEY, READING_BUDGET_KEY
 from .query_turn_v2 import prepare_turn
+from .card_reading import new_budget as new_reading_budget, tokens_of as reading_tokens_of
+from .short_reading import MAX_OUTPUT_TOKENS as READING_MAX_TOKENS, TIMEOUT_S as READING_TIMEOUT_S, Reply, reading_enabled
 from . import query_with_without
 from .query_tool import LOCALE_KEY as QUERY_LOCALE_KEY
 from .provider_client import (
@@ -660,6 +662,10 @@ class OrchestratorResult:
     guarded_raw_answer_text: str | None = None
     # i125(b): one of RETRY_DELIVERIES when ``retry_attempted``, else None.
     retry_delivery:          str | None = None
+    #: The short reading's own call (``FPL_CARD_READING``), counted apart from interpretation; in ``total_tokens``.
+    reading_input_tokens:      int = 0
+    reading_output_tokens:     int = 0
+    reading_cache_read_tokens: int = 0
     #: Door v2: the Jev pre-route's verdict (enums and counts), on every turn it was asked, whatever the model
     #: then did. None with the door off.
     query_preroute: dict[str, Any] | None = None
@@ -1863,6 +1869,35 @@ def _give_query_the_slot(result: OrchestratorResult) -> OrchestratorResult:
                    synthesis_turn=False, tool_call_count=len(result.tool_calls_trace))
 
 
+def _count_reading(result: OrchestratorResult) -> OrchestratorResult:
+    """Add the short reading's tokens to the turn, once, whichever return site produced *result*."""
+    if result.outcome != OUTCOME_QUERY:
+        return result
+    used_in, used_out, used_cache = reading_tokens_of(result.tool_output or {})
+    if not (used_in or used_out or used_cache):
+        return result
+    return replace(result, reading_input_tokens=used_in, reading_output_tokens=used_out,
+                   reading_cache_read_tokens=used_cache,
+                   total_tokens=result.total_tokens + used_in + used_out + used_cache)
+
+
+def _card_reader(provider_label: str, model: str, client: Any, api_key: "str | None") -> Any:
+    """The short reading's model call: its own prompt, no tools, one attempt, on the turn's provider and model."""
+    def read(system: str, user: str) -> Reply:
+        call = call_orch_provider(
+            provider_label, model=model, system=system, tools=[], messages=[{"role": "user", "content": user}],
+            max_tokens=READING_MAX_TOKENS, timeout_s=READING_TIMEOUT_S, max_retries=0, client=client,
+            api_key=api_key,
+        )
+        text = None
+        if call.error_code is None and call.response is not None:
+            text = _extract_text_from_response(call.response, provider_label) or ""
+        return Reply(text, call.input_tokens or 0, call.output_tokens or 0, call.cache_read_tokens or 0,
+                     timed_out="timeout" in str(call.error_code or "").lower())
+
+    return read
+
+
 def _attaches_tool_calls_trace(fn: Any) -> Any:
     """Attach the supplied ``tool_calls_trace`` to every result *fn* returns.
 
@@ -2860,6 +2895,7 @@ def ask_orchestrated(
     # The query door: its block owns the turn, and nothing below may add to it,
     # reword it or compose over it.
     result = _give_query_the_slot(result)
+    result = _count_reading(result)
     if is_query_layer_enabled() and not is_query_door_v2_enabled():   # a v1 card: never over door v2
         # "Attack with and without a player" is answered by code, whatever the model did with it.
         result = _own_with_without(result, raw_question or question, bootstrap, locale, model)
@@ -3253,6 +3289,11 @@ def _ask_orchestrated_impl(
     _max_retries = get_orch_max_retries()
     # Door v2: the pre-route, and a note of the card on screen. Off: the question as it is.
     _model_question = prepare_turn(question, actual_bootstrap)
+    # The short reading: one budget for the whole turn, shared by every ``query`` call. Not with the test request
+    # override, which stands in for the interpretation call only.
+    if is_query_door_v2_enabled() and reading_enabled() and _orch_request_fn is None:
+        actual_bootstrap[READING_BUDGET_KEY] = new_reading_budget()
+        actual_bootstrap[READER_KEY] = _card_reader(_provider_label, model, resolved_client, api_key)
     if _turn_notes is not None and QUERY_PREROUTE_KEY in actual_bootstrap:
         _turn_notes["query_preroute"] = dict(actual_bootstrap[QUERY_PREROUTE_KEY])
     orch_call: OrchCallResult = call_orch_provider(

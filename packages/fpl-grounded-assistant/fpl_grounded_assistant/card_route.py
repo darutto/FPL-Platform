@@ -10,6 +10,7 @@ import logging
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
@@ -166,6 +167,9 @@ def compose_card_body(raw: dict[str, Any], tap: "ComposeTap | None", bootstrap: 
     spec = parse_spec_v2(raw)
     if tap is not None:
         spec = apply_tap_v2(spec, tap.path, tap.value)
+        # A pill edit refreshes the card: the old reading belonged to the old numbers. This route never calls a
+        # model, so the card that comes back asks for none.
+        spec = replace(spec, presentation=replace(spec.presentation, reading="none"))
     card = compose(spec, data if data is not None else server_data(bootstrap, locale), locale)
     return {"v": CARD_VERSION, "kind": "compose", "card": card, "final_text": card["reading"]["text"],
             "data_stamp": None}
