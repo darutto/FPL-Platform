@@ -2,8 +2,7 @@
  * @jest-environment jsdom
  *
  * ComposedCard, drawn from compose()'s own output on a synthetic league (fixtures written and checked by
- * fpl-grounded-assistant/tests/test_composer_ui_fixtures.py). Pills and labelled chips are added by hand in
- * the shape the server will send them.
+ * fpl-grounded-assistant/tests/test_composer_ui_fixtures.py), its pills and labelled chips included.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -117,24 +116,20 @@ describe('blocks', () => {
 });
 
 describe('pills and chips', () => {
-  const tap = { path: 'selection.match_set.venue', value: 'home' };
-  const withPill = (): ComposedCardData => {
-    const data = copy('map');
-    data.reading.parts = data.reading.parts.map((part, i) => ({
-      ...part,
-      alternatives: i === 0 ? [{ label: 'En casa', tap }] : [],
-    }));
-    return data;
-  };
-
-  test('a pill posts the card spec with its tap, and the card is replaced', async () => {
+  test.each([
+    ['sets a path', 'map', 0],
+    ['clears a path (value null)', 'series', 1],
+  ])('a pill that %s posts the card spec with its tap, and the card is replaced', async (_, name, index) => {
+    const part = cards[name].reading.parts[index];
+    const { label, tap } = part.alternatives![0];
+    if (name === 'series') expect(tap.value).toBeNull();
     answers(copy('empty'));
-    render(<ComposedCard initial={withPill()} />);
-    fireEvent.click(screen.getByRole('button', { name: cards.map.reading.parts[0].text }));
-    fireEvent.click(screen.getByRole('button', { name: 'En casa' }));
+    render(<ComposedCard initial={copy(name)} />);
+    fireEvent.click(screen.getByRole('button', { name: part.text }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
     await waitFor(() => expect(screen.getByTestId('composed-card')).toHaveAttribute('data-level', '3'));
     expect(fetchMock.mock.calls[0][0]).toBe('/api/fpl-card');
-    expect(sent()).toEqual({ v: 1, kind: 'compose', spec: cards.map.spec, tap, locale: 'es' });
+    expect(sent()).toEqual({ v: 1, kind: 'compose', spec: cards[name].spec, tap, locale: 'es' });
   });
 
   test.each([
@@ -142,8 +137,7 @@ describe('pills and chips', () => {
     ['bare', 'Toda la temporada'],
   ])('a %s chip posts its own spec', async (shape, name) => {
     const data = copy('empty');
-    const first = data.chips[0] as Record<string, unknown>;
-    const chipSpec = (first.spec ?? first) as Record<string, unknown>;
+    const chipSpec = (data.chips[0] as { spec: Record<string, unknown> }).spec;
     data.chips = [shape === 'labelled' ? { label: 'Synthetic chip', spec: chipSpec } : chipSpec];
     answers(copy('map'));
     render(<ComposedCard initial={data} />);

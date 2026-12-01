@@ -37,15 +37,38 @@
    "parts": [
     {
      "key": "last.all",
-     "text": "Últimos 5 (J2–J6)"
+     "text": "Últimos 5 (J2–J6)",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
     },
     {
      "key": "pending",
-     "text": "J7 pendiente"
+     "text": "J7 pendiente",
+     "alternatives": []
     },
     {
      "key": "open_gw",
-     "text": "J7 en curso, aún fuera"
+     "text": "J7 en curso, aún fuera",
+     "alternatives": []
     }
    ],
    "text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
@@ -652,15 +675,38 @@
    "parts": [
     {
      "key": "last.all",
-     "text": "Last 5 (GW2–6)"
+     "text": "Last 5 (GW2–6)",
+     "alternatives": [
+      {
+       "label": "Last 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Season",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
     },
     {
      "key": "pending",
-     "text": "GW7 pending"
+     "text": "GW7 pending",
+     "alternatives": []
     },
     {
      "key": "open_gw",
-     "text": "GW7 in progress, not counted yet"
+     "text": "GW7 in progress, not counted yet",
+     "alternatives": []
     }
    ],
    "text": "Last 5 (GW2–6) · GW7 pending · GW7 in progress, not counted yet"
@@ -1275,11 +1321,42 @@
    "parts": [
     {
      "key": "window.season",
-     "text": "Temporada"
+     "text": "Temporada",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      }
+     ]
     },
     {
      "key": "group.opponent",
-     "text": "vs mitad de arriba (tabla de hoy)"
+     "text": "vs mitad de arriba (tabla de hoy)",
+     "alternatives": [
+      {
+       "label": "Todos los rivales",
+       "tap": {
+        "path": "selection.match_set.group",
+        "value": null
+       }
+      }
+     ]
     }
    ],
    "text": "Temporada · vs mitad de arriba (tabla de hoy)"
@@ -1408,15 +1485,38 @@
    "parts": [
     {
      "key": "last.all",
-     "text": "Últimos 5 (J2–J6)"
+     "text": "Últimos 5 (J2–J6)",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
     },
     {
      "key": "pending",
-     "text": "J7 pendiente"
+     "text": "J7 pendiente",
+     "alternatives": []
     },
     {
      "key": "open_gw",
-     "text": "J7 en curso, aún fuera"
+     "text": "J7 en curso, aún fuera",
+     "alternatives": []
     }
    ],
    "text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
@@ -1468,26 +1568,29 @@
   },
   "chips": [
    {
-    "v": 2,
-    "selection": {
-     "subject": {
-      "kind": "team",
-      "clubs": [
-       "Alder Town"
-      ],
-      "players": [],
-      "positions": [],
-      "my_squad": false
-     },
-     "match_set": {
-      "window": {
-       "kind": "season"
+    "label": "Toda la temporada",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
+      },
+      "match_set": {
+       "window": {
+        "kind": "season"
+       }
       }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
      }
-    },
-    "presentation": {
-     "extras": [],
-     "reading": "none"
     }
    }
   ],
@@ -1531,15 +1634,47 @@
    "parts": [
     {
      "key": "window.season",
-     "text": "Temporada"
+     "text": "Temporada",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      }
+     ]
     },
     {
      "key": "group.opponent",
-     "text": "vs Top 6 (tabla final de la temporada pasada)"
+     "text": "vs Top 6 (tabla final de la temporada pasada)",
+     "alternatives": [
+      {
+       "label": "Todos los rivales",
+       "tap": {
+        "path": "selection.match_set.group",
+        "value": null
+       }
+      }
+     ]
     },
     {
      "key": "not_executable",
-     "text": "(aún no disponible: group_basis_last_season_final)"
+     "text": "(aún no disponible: group_basis_last_season_final)",
+     "alternatives": []
     }
    ],
    "text": "Temporada · vs Top 6 (tabla final de la temporada pasada) · (aún no disponible: group_basis_last_season_final)"
@@ -1576,26 +1711,29 @@
   "coverage": {},
   "chips": [
    {
-    "v": 2,
-    "selection": {
-     "subject": {
-      "kind": "team",
-      "clubs": [
-       "Alder Town"
-      ],
-      "players": [],
-      "positions": [],
-      "my_squad": false
-     },
-     "match_set": {
-      "window": {
-       "kind": "season"
+    "label": "Sin el grupo",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
+      },
+      "match_set": {
+       "window": {
+        "kind": "season"
+       }
       }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
      }
-    },
-    "presentation": {
-     "extras": [],
-     "reading": "none"
     }
    }
   ],
@@ -1637,7 +1775,38 @@
    "parts": [
     {
      "key": "last.meeting",
-     "text": "Último partido vs Nowhere Wanderers (sin partidos)"
+     "text": "Último partido vs Nowhere Wanderers (sin partidos)",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
     }
    ],
    "text": "Último partido vs Nowhere Wanderers (sin partidos)"
@@ -1666,30 +1835,33 @@
   "coverage": {},
   "chips": [
    {
-    "v": 2,
-    "selection": {
-     "subject": {
-      "kind": "team",
-      "clubs": [
-       "Alder Town"
-      ],
-      "players": [],
-      "positions": [],
-      "my_squad": false
-     },
-     "match_set": {
-      "window": {
-       "kind": "season"
+    "label": "Sin los nombres no encontrados",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
       },
-      "last_matches": {
-       "n": 1,
-       "of": "filtered"
+      "match_set": {
+       "window": {
+        "kind": "season"
+       },
+       "last_matches": {
+        "n": 1,
+        "of": "filtered"
+       }
       }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
      }
-    },
-    "presentation": {
-     "extras": [],
-     "reading": "none"
     }
    }
   ],
@@ -1732,7 +1904,28 @@
    "parts": [
     {
      "key": "last.all",
-     "text": "Últimos 5 (sin partidos)"
+     "text": "Últimos 5 (sin partidos)",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
     }
    ],
    "text": "Últimos 5 (sin partidos)"
