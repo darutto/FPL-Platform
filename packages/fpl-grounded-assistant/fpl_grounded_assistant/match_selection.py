@@ -264,8 +264,10 @@ def select_matches(selection: Selection, ctx: Context, which: str = "match_set")
         blocked.append(f"group_basis_{ms.group.basis}")
     if ms.group is not None and ms.group.name == "promoted":
         blocked.append("group_promoted")
-    if any(p.condition == "started" for p in ms.players) and ctx.minutes is None:
-        blocked.append("player_started_source")
+    if ms.players and ctx.minutes is None:
+        # Played, absent and started all read minutes. With no source, unknown is not zero: «without him» would
+        # keep every match and «with him» none.
+        blocked.append("player_minutes_source")
     if blocked:
         return Selected((), (), tuple(blocked))
 

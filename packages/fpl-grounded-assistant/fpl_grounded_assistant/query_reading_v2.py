@@ -69,9 +69,10 @@ WORDS: dict[str, dict[str, str]] = {
 }
 
 
-def _gws(selected: Selected | None, of: str = "filtered") -> tuple[int, ...]:
+def _gws(selected: Selected | None, of: str = "filtered") -> tuple[int, ...] | None:
+    """The gameweeks to name; None when nothing was selected (a refusal), which is not «no matches»."""
     if selected is None:
-        return ()
+        return None
     if of == "all":
         return selected.last_gameweeks
     return tuple(sorted({m.gameweek for m in selected.matches}))
@@ -132,10 +133,10 @@ def _word(part: ReadingPart, lang: str) -> str:
         return w[key].format(n=value, date=value)
     if key.startswith("last."):
         rest = w["sep"].join(_word(r, lang) for r in p["rest"])
-        gws = gameweeks_text(p["gws"], lang) if p["gws"] else w["no_matches"]
+        gws = "" if p["gws"] is None else gameweeks_text(p["gws"], lang) if p["gws"] else w["no_matches"]
         if key == "last.all" and not rest:
             key = "last.all_alone"
-        return w[key].format(n=p["n"], rest=rest, gws=gws)
+        return w[key].format(n=p["n"], rest=rest, gws=gws).replace(" ()", "")
     if key == "opponent":
         return w["opponent"].format(clubs=w["or"].join(p["clubs"]))
     if key.startswith("group."):

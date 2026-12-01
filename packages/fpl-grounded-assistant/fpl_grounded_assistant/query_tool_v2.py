@@ -333,6 +333,8 @@ def _compose(part: _Part, data: ComposeData, lang: str) -> None:
         text = next((b["fallback_text"] for b in card["blocks"] if b["id"] == "SummaryLine"), None)
         if reason == "not_expressible":              # a stated field this card cannot apply
             part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=NOT_EXPRESSIBLE)
+        elif reason == "player_minutes_source":
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_BASE)
         elif reason == "metric_over_v2_selection":
             part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_METRIC)
         elif str(reason).endswith("_ambiguous"):
