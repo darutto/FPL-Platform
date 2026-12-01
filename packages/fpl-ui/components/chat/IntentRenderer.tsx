@@ -47,6 +47,8 @@ import InjuriesTable from '@/components/intents/InjuriesTable';
 import InjuryListTable from '@/components/intents/InjuryListTable';
 import GenericCard from '@/components/intents/GenericCard';
 import QueryCard from '@/components/intents/QueryCard';
+import QueryAnswerV2 from '@/components/intents/QueryAnswerV2';
+import { isQueryV2 } from '@/lib/query-v2';
 import WebSearchCard from '@/components/intents/WebSearchCard';
 
 interface Props {
@@ -57,7 +59,8 @@ export default function IntentRenderer({ response }: Props) {
   const view = selectIntentView(response);
 
   if (view === 'query' && response.query != null) {
-    return <QueryCard data={response.query} />;
+    // Door v2 first: its states are v1's words, its body is not.
+    return isQueryV2(response.query) ? <QueryAnswerV2 data={response.query} /> : <QueryCard data={response.query} />;
   }
   if (view === 'captain' && response.captain != null) {
     return <CaptainCard data={response.captain} />;

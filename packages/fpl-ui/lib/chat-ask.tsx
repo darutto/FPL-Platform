@@ -10,6 +10,8 @@
  * `useChatAsk()` returns null: a card must then render nothing tappable.
  */
 import { createContext, useContext, type ReactNode } from 'react';
+import type { ComposedCardData } from './composed-card';
+import type { QueryBlockV2 } from './query-v2';
 import type { QueryBlock, QueryCardChange } from './types';
 
 export type ChatAsk = (question: string) => void;
@@ -30,6 +32,10 @@ export interface QueryActions {
   edit: (card: QueryBlock, change: QueryCardChange) => Promise<void>;
   /** "Not this": put the cursor in the composer for the correction. */
   correct: () => void;
+  /** Door v2: part `index` of `answer` now shows `card`. */
+  updatePart?: (answer: QueryBlockV2, index: number, card: ComposedCardData) => void;
+  /** Door v2: the flip set of `answer` shows page `index`. */
+  showPart?: (answer: QueryBlockV2, index: number) => void;
 }
 
 const SharedImageContext = createContext(false);

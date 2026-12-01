@@ -152,6 +152,7 @@ const READERS: Record<string, (props: Props) => ReactNode> = {
   MatchBars: matchBars,
   StatTable: statTable,
   SummaryLine: summaryLine,
+  ReadingSlot: summaryLine,
   ProvenanceStamp: provenanceStamp,
 };
 

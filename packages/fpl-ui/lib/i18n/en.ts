@@ -724,6 +724,7 @@ export const en: typeof es = {
   'composed.chip.without': 'Try without it',
   'composed.previous': 'Previous card',
   'composed.next': 'Next card',
+  'composed.unused': 'Not used',
   'query.notThis': 'Not this',
   'query.retry': 'Couldn\u2019t update. Tap again.',
   'query.total': 'Total',
