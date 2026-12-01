@@ -32,13 +32,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from fpl_grounded_assistant import query_catalogue as cat
 from fpl_grounded_assistant.block_contract import Block, block_errors, formatted
 from fpl_grounded_assistant.dataset_grains import (CONFIRMED_ZERO, COVERED, MISSING, PENDING, Dataset, ShotSource,
                                                    shot_dataset, team_match_dataset)
-from fpl_grounded_assistant.match_selection import Context, MinutesSource, Selected, select_matches
+from fpl_grounded_assistant.match_selection import BatchMinutes, Context, MinutesSource, Selected, select_matches
 from fpl_grounded_assistant.query_reading import WORDS as READING_WORDS, gameweeks_text
 from fpl_grounded_assistant.query_alternatives_v2 import alternatives, chip
 from fpl_grounded_assistant.query_reading_v2 import ReadingPart, reading_line, reading_parts
@@ -117,6 +117,9 @@ class ComposeData:
     stamp: str | None = None                      # the shot store's provenance, already in words
     batch: Any = None                             # the v1 engine's per-GW batch (ranking / comparison)
     roster: Mapping[str, Any] | None = None       # every shooter in the store (shooter_names.roster_of)
+    #: gameweeks -> a minutes source (the engine's own batch as ``BatchMinutes``). Called only for a card that has
+    #: a player condition and stands on its own selection.
+    load_minutes: Callable[[tuple[int, ...]], MinutesSource] | None = None
 
 
 # ----------------------------------------------------------------------------------------------------- helpers
@@ -150,8 +153,9 @@ def _gws_text(fixture_ids: set[int], by_fixture: Mapping[int, int], lang: str) -
 
 def _coverage(dataset: Dataset, selected: Selected, lang: str) -> tuple[dict[str, Any], Block]:
     w = WORDS[lang]
-    gw_of = {m.fixture_id: m.gameweek for m in selected.matches + selected.pending}
-    states = {state: {f for f, s in dataset.coverage.items() if s == state}
+    gw_of = {m.fixture_id: m.gameweek for m in selected.matches + selected.pending + selected.unknown}
+    covered = {**{m.fixture_id: MISSING for m in selected.unknown}, **dataset.coverage}
+    states = {state: {f for f, s in covered.items() if s == state}
               for state in (COVERED, CONFIRMED_ZERO, MISSING, PENDING)}
     lines = []
     if states[COVERED]:
@@ -256,7 +260,8 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
     stand_on = set(dataset.in_state(COVERED)) | set(dataset.in_state(CONFIRMED_ZERO))
     if not stand_on:                                           # level 3: nothing to draw, and it says why
         return _card("map", LEVEL_EMPTY, spec, reading, [_reading_block(reading), coverage_block], coverage,
-                     reason="not_covered" if selected.matches else "no_matches", chips=[_wider_chip(spec, lang)])
+                     reason="not_covered" if selected.matches or selected.unknown else "no_matches",
+                     chips=[_wider_chip(spec, lang)])
 
     codes = _codes(data.bootstrap)
     opponent = {(m.fixture_id, m.team): m.opponent for m in selected.matches}
@@ -283,7 +288,7 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
     stat_text = " · ".join(f"{s['label']} {s['value'].display}" for s in stats)
 
     per_match = []
-    gw_of = {m.fixture_id: m for m in selected.matches + selected.pending}
+    gw_of = {m.fixture_id: m for m in selected.matches + selected.pending + selected.unknown}
     for fixture_id in sorted(gw_of, key=lambda f: (gw_of[f].kickoff, f)):
         m = gw_of[fixture_id]
         state = dataset.coverage.get(fixture_id, MISSING)
@@ -314,7 +319,7 @@ def _team_series(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang:
     coverage, coverage_block = _coverage(dataset, selected, lang)
     if not selected.matches:
         return _card("series", LEVEL_EMPTY, spec, reading, [_reading_block(reading), coverage_block], coverage,
-                     reason="no_matches", chips=[_wider_chip(spec, lang)])
+                     reason="not_covered" if selected.unknown else "no_matches", chips=[_wider_chip(spec, lang)])
     metric = spec.computation.metric
     value_of = {"team_goals": lambda m: m.goals_for, "team_goals_conceded": lambda m: m.goals_against,
                 "team_clean_sheets": lambda m: int(m.goals_against == 0)}[metric]
@@ -326,6 +331,8 @@ def _team_series(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang:
               for m in selected.matches]
     points += [{"label": codes.get(m.opponent, ""), "gameweek": gameweeks_text((m.gameweek,), lang),
                 "status": PENDING, "size": formatted(0), "text": "—"} for m in selected.pending]
+    points += [{"label": codes.get(m.opponent, ""), "gameweek": gameweeks_text((m.gameweek,), lang),
+                "status": MISSING, "size": formatted(0), "text": "—"} for m in selected.unknown]
     total = sum(value_of(m) for m in selected.matches)
     blocks = [_reading_block(reading),
               Block("StatGrid", {"columns": formatted(1), "stats": [{"label": word, "value": formatted(total)}]},
@@ -416,7 +423,7 @@ def _cannot_apply(spec: QuerySpecV2, lost: tuple[str, ...], data: ComposeData, s
                   lang: str) -> dict[str, Any]:
     """Level 4: a stated field this card cannot apply, named. No number is shown over a spec that was not applied
     whole."""
-    reading = _reading(spec, selected, data, lang)
+    reading = _reading(spec, None if selected.not_executable else selected, data, lang)
     text = WORDS[lang]["cannot_apply"].format(what=", ".join(WORDS[lang]["fields"][name] for name in lost))
     if "subject.clubs" not in lost:
         chips = [chip("without_unapplied", _without(spec, lost), lang)]
@@ -466,6 +473,19 @@ def _no_source(spec: QuerySpecV2, selected: Selected, data: ComposeData, lang: s
                  reason=blocked, chips=[chip("without_unapplied", nearest, lang)])
 
 
+def _with_minutes(spec: QuerySpecV2, data: ComposeData) -> ComposeData:
+    """*data* with the engine's minutes for the gameweeks this match set can touch. A gameweek the batch could not
+    load answers None, so its matches are unknown; a source that cannot be had at all leaves none."""
+    from fpl_grounded_assistant.query_engine import selector_gameweeks  # noqa: PLC0415
+
+    try:
+        wanted = selector_gameweeks(spec.selection.match_set, data.bootstrap, data.calendar)
+        return replace(data, minutes=data.load_minutes(wanted))
+    except Exception:  # noqa: BLE001 -- no source: the card says it cannot apply the condition
+        _LOG.exception("compose: no minutes source")
+        return data
+
+
 def _wants_map(spec: QuerySpecV2) -> bool:
     if spec.computation is not None:
         return False
@@ -494,6 +514,10 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
             card = _v1(spec, data, lang)
             if card is not None:
                 return card
+        if (selected.not_executable and data.minutes is None and data.load_minutes is not None
+                and spec.selection.match_set.players):
+            data = _with_minutes(spec, data)
+            selected = select_matches(spec.selection, Context(data.bootstrap, data.calendar, data.minutes))
         if selected.not_executable:
             return _no_source(spec, selected, data, lang)
         if _wants_map(spec):
@@ -574,4 +598,12 @@ def server_data(bootstrap: Mapping[str, Any], lang: str = "es") -> ComposeData:
             stamp = str(prov.get("label") or "") or None
     except Exception:  # noqa: BLE001 -- no shot store: the map says its matches are missing
         _LOG.exception("compose: shot store unavailable")
-    return ComposeData(bootstrap, list(fixtures or []), shots=shots, stamp=stamp, roster=roster)
+    def load_minutes(gameweeks: tuple[int, ...]) -> MinutesSource:
+        from fpl_grounded_assistant.gw_live_cache import default_cache  # noqa: PLC0415
+        from fpl_grounded_assistant.query_tool import CACHE_KEY  # noqa: PLC0415
+
+        cache = bootstrap.get(CACHE_KEY) or default_cache()          # the query engine's own cache: no new fetch
+        return BatchMinutes(cache.load(gameweeks, bootstrap))
+
+    return ComposeData(bootstrap, list(fixtures or []), shots=shots, stamp=stamp, roster=roster,
+                       load_minutes=load_minutes)

@@ -95,6 +95,30 @@ def test_a_moved_player_the_store_only_has_at_his_old_club_says_why():
     assert not [b for b in card["blocks"] if b["id"] == "ShotMap"]
 
 
+def test_once_a_moved_player_has_a_shot_at_his_new_club_both_clubs_shots_count():
+    """His latest club in the store is then his current one, and the filter is by name: «his shots» are his."""
+    data = world()
+    rows = [{"match_id": match, "shooting_team": team, "conceding_team": other, "is_home_shot": team == home,
+             "player": "Cedric Ombrage", "minute": 20, "x": 0.85, "y": 0.5, "xg": 0.1, "situation": "Open Play",
+             "shot_type": "Right Foot", "result": "Saved Shot"}
+            for match, home, team, other in ((9001, "Arsenal", "Arsenal", "Chelsea"),          # two at his old club
+                                             (9001, "Arsenal", "Arsenal", "Chelsea"),
+                                             (9002, "Chelsea", "Chelsea", "Arsenal"))]         # one at the new one
+    frame = pd.DataFrame(rows)
+    pointer = {"matches": [
+        {"match_id": 9001, "fixture_id": 101, "home": "Arsenal", "away": "Chelsea", "date": "", "ingested_at": "",
+         "final": True, "shots_home": 2, "shots_away": 0},
+        {"match_id": 9002, "fixture_id": 102, "home": "Chelsea", "away": "Arsenal", "date": "", "ingested_at": "",
+         "final": True, "shots_home": 1, "shots_away": 0}]}
+    data.calendar.append({"id": 102, "event": 2, "team_h": 2, "team_a": 1, "team_h_score": 0, "team_a_score": 0,
+                          "finished": True, "kickoff_time": "2026-09-08T15:00:00Z"})
+    data.bootstrap["events"].append({"id": 2, "finished": True})
+    data.shots = store_shot_source(frame, pointer, {"Arsenal": 1, "Chelsea": 2})
+    data.roster = roster_of(frame)
+    card = compose(parse_spec_v2({"v": 2, "selection": {"events": {"shooter": "Ombrage"}}}), data, "en")
+    assert card["fallback_level"] == 1 and shooters_on(card) == ["Cedric Ombrage"] * 3
+
+
 def test_a_name_of_nobody_is_not_found_and_a_store_only_name_still_matches():
     assert shot_map("Nobody Atall")["reason"] == "shooter_not_found"
     assert shooters_on(shot_map("Only In Store")) == ["Only In Store"]
