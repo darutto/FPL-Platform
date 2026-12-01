@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "cards": [
     {
       "id": "s1",
@@ -2953,6 +2953,42 @@
         "FPL Asistente"
       ],
       "progress": 100
+    },
+    {
+      "id": "i166",
+      "col": "idea",
+      "title": "Comparar jugadores: misma pregunta, misma respuesta (enrutamiento)",
+      "desc": "Hallazgo 2026-12-01: dos usuarios hicieron la misma pregunta (portero Verbruggen vs Trafford) y recibieron respuestas distintas. 'quién para portero? Verbruggen vs BOU (A) Trafford vs City (A)' no entra a la regla determinista de comparación (router.py `_try_route_comparison`: la guarda de 3 palabras antes del 'vs' falla con 4, hay dos 'vs' y los '(A)/(H)' confunden) y acabó como ficha de un solo jugador (solo Verbruggen). 'A quien pongo de titular… TRAFFORD O Verbruguen' tampoco la captura (' o ' solo vale con prefijo) pero el clasificador LLM la mandó a compare_players.\n\nHACER: que 'quién/a quién pongo… X o/vs Y' y 'quién para <posición>? X vs Y' vayan siempre a compare_players; leer '(A)/(H)' como pista de local/visitante y no como ruido; ignorar los rivales sueltos cuando ya hay dos jugadores. Tests con ambas frases literales.",
+      "tags": [
+        "Backend",
+        "FPL Asistente",
+        "IA"
+      ],
+      "progress": 0
+    },
+    {
+      "id": "i167",
+      "col": "idea",
+      "title": "Comparar jugadores: mostrar y ponderar los próximos rivales",
+      "desc": "Hoy compare_players usa solo el FDR de la próxima jornada (ajustado local/visitante) y el calendario completo (`fixture_context`, FI3a) es aditivo: nunca cambia puntaje, ganador ni margen, y la tarjeta de comparación no muestra rivales (la ficha de un jugador sí muestra la secuencia BOU, NFO, EVE…).\n\nHACER: mostrar en la tarjeta los próximos 3–5 rivales de cada jugador con su dificultad, y que entren en el puntaje (no solo como dato adicional). Criterio de producto (Leo, 2026-12-01): siempre considerar rivales, y además forma y stats de cada jugador.",
+      "tags": [
+        "Backend",
+        "UI",
+        "FPL Asistente"
+      ],
+      "progress": 0
+    },
+    {
+      "id": "i168",
+      "col": "idea",
+      "title": "Comparar porteros: puntaje propio por posición",
+      "desc": "El puntaje de compare_players (57.4 vs 48.1 en el caso Trafford/Verbruggen) combina forma, FDR, xGI/90 y riesgo de minutos, que es la lógica de capitán. Para un portero xGI/90 casi no cuenta (Verbruggen 0.02). La tarjeta muestra atajadas/90 y vallas invictas/90, pero no deciden el pick.\n\nHACER: ponderación específica para GKP (vallas invictas, atajadas/90, FDR defensivo = fuerza ofensiva del rival, forma) sin xGI. Cambia números que ya ven los usuarios: Leo debe validar los pesos antes de implementar. Depende de i167 para el FDR por varios partidos.",
+      "tags": [
+        "Backend",
+        "FPL Asistente",
+        "Datos"
+      ],
+      "progress": 0
     }
   ]
 }
