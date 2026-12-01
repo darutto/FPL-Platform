@@ -196,6 +196,12 @@ def _card(template: str, level: int, spec: QuerySpecV2, reading: dict[str, Any],
             "extras_unused": list(spec.presentation.extras)}
 
 
+def _pinned(spec: QuerySpecV2, template: str) -> QuerySpecV2:
+    """*spec* as a card echoes it back: with its template. A tap edits that spec and keeps its presentation, so the
+    edited card stays the same kind of card, or refuses; it never turns into another."""
+    return replace(spec, presentation=replace(spec.presentation, template_hint=template))
+
+
 def _reading_block(reading: Mapping[str, Any]) -> Block:
     # Alternatives travel on the card's ``reading`` (taps hold spec values); the block keeps its words only.
     parts = [{k: v for k, v in p.items() if k != "alternatives"} for p in reading["parts"]]
@@ -314,6 +320,7 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
 def _team_series(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) -> dict[str, Any]:
     """Level 2: a score metric over team-match rows (no v1 equivalent, e.g. vs a group)."""
     w = WORDS[lang]
+    spec = _pinned(spec, "series")
     reading = _reading(spec, selected, data, lang)
     dataset = team_match_dataset(selected)
     coverage, coverage_block = _coverage(dataset, selected, lang)
@@ -397,6 +404,7 @@ def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | Non
                              for p in block["reading"]["parts"]],
                    "text": block["reading"]["text"]}
     template = "comparison" if spec.computation.shape == "comparison" else "ranking"
+    spec = _pinned(spec, template)
     if block.get("table"):
         table = block["table"]
         blocks = [_reading_block(reading),
@@ -433,7 +441,8 @@ def _cannot_apply(spec: QuerySpecV2, lost: tuple[str, ...], data: ComposeData, s
             tuple(n for n in lost if n != "subject.clubs"), ).to_dict()}
             for club in spec.selection.subject.clubs[:2]]
     else:                                          # no club: every club apart, over the season
-        ranking = _without(replace(spec, selection=replace(spec.selection, match_set=MatchSet())),
+        ranking = _without(replace(spec, selection=replace(spec.selection, match_set=MatchSet()),
+                                   presentation=replace(spec.presentation, template_hint=None)),
                            tuple(n for n in lost if n != "subject.clubs"))
         chips = [{"label": WORDS[lang]["chip.ranking"], "spec": ranking.to_dict()}]
     return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
@@ -510,7 +519,9 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
             return _cannot_apply(spec, lost, data, selected, lang)
         # A v1 ranking or comparison reads its minutes from its own gameweek batch; every other card stands on
         # ``selected``, so what the selector could not run is said and never drawn.
-        if spec.computation is not None and not _wants_map(spec):
+        # A card pinned as a series (its own echo, after a tap) is built as one even when v1 could now say it.
+        hint = spec.presentation.template_hint
+        if spec.computation is not None and not _wants_map(spec) and hint != "series":
             card = _v1(spec, data, lang)
             if card is not None:
                 return card
@@ -523,7 +534,8 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
         if _wants_map(spec):
             return _map(spec, data, selected, lang)
         if spec.computation is not None:
-            if spec.computation.metric in SCORE_METRICS and spec.selection.subject.kind == "team":
+            if (hint not in ("ranking", "comparison") and spec.computation.metric in SCORE_METRICS
+                    and spec.selection.subject.kind == "team"):
                 lost = unsayable(spec, "series")
                 if lost:
                     return _cannot_apply(spec, lost, data, selected, lang)
