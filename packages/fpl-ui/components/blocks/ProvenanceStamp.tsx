@@ -10,12 +10,12 @@
 
 export interface Provenance {
   label: string;
-  /** Anything but 'current' is drawn as a notice. */
-  status: string;
+  /** Anything but 'current' is drawn as a notice; a payload that states none is drawn muted. */
+  status?: string;
 }
 
 export default function ProvenanceStamp({ provenance }: { provenance: Provenance }) {
-  const stale = provenance.status !== 'current';
+  const stale = provenance.status != null && provenance.status !== 'current';
   return (
     <p
       data-testid="zonal-provenance"

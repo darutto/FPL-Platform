@@ -720,6 +720,10 @@ export const en: typeof es = {
   'fx.page.intro': 'Two-axis difficulty with run detection. Tap a team or a gameweek to go deeper in the chat.',
 
   // --- Query card (the answer's own words come from the server) ---
+  'composed.chip.season': 'Whole season',
+  'composed.chip.without': 'Try without it',
+  'composed.previous': 'Previous card',
+  'composed.next': 'Next card',
   'query.notThis': 'Not this',
   'query.retry': 'Couldn\u2019t update. Tap again.',
   'query.total': 'Total',

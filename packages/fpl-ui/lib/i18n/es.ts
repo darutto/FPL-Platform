@@ -722,6 +722,10 @@ export const es = {
   'fx.page.intro': 'Dificultad de dos ejes con detección de rachas. Toca un equipo o una jornada para profundizar en el chat.',
 
   // --- Query card (the answer's own words come from the server) ---
+  'composed.chip.season': 'Toda la temporada',
+  'composed.chip.without': 'Probar sin esto',
+  'composed.previous': 'Tarjeta anterior',
+  'composed.next': 'Tarjeta siguiente',
   'query.notThis': 'No es esto',
   'query.retry': 'No se pudo actualizar. Toca de nuevo.',
   'query.total': 'Total',
