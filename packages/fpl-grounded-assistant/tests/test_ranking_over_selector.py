@@ -175,3 +175,19 @@ def test_through_the_door_the_ranking_is_answered(monkeypatch):
          "_query_locale": "en"})
     found = out["query"]["parts"][0]
     assert (found["state"], found["card"]["template"]) == ("answered", "ranking")
+
+
+def test_a_double_gameweek_the_v2_set_cuts_in_half_is_unavailable_never_split():
+    """The world's double gameweek: home-only keeps one of a club's two matches in it, and the batch has one row
+    for both. Through the selector path the answer is v1's own refusal, with no table."""
+    given = data()
+    asked = spec({"last_matches": {"n": 38, "of": "all"}, "venue": "home"})
+    result = run(asked, given)
+    assert (result.state, result.reason) == ("data_unavailable", "double_gameweek_split") and not result.rows
+    doubled = {gw for gw in result.missing_gameweeks
+               for team in {m.team for m in result.selected.matches}
+               if sum(team in (f["team_h"], f["team_a"]) for f in given.batch.gameweeks[gw].fixtures) > 1}
+    assert result.missing_gameweeks and doubled == set(result.missing_gameweeks)
+    card = compose(asked, given, "en")
+    assert (card["fallback_level"], card["reason"]) == (3, "double_gameweek_split")
+    assert not [b for b in card["blocks"] if b["id"] == "StatTable"]

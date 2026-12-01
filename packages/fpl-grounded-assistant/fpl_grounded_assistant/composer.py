@@ -61,6 +61,7 @@ WORDS: dict[str, dict[str, str]] = {
            "zero": "{gws} sin tiros", "nothing": "Sin partidos en esa selección.",
            "not_yet": "Aún no disponible: {what}", "error": "No pude armar la tarjeta.",
            "unresolved": "No encuentro: {names}",
+           "player_minutes_source": "partidos con o sin un jugador (aquí no tengo sus minutos)",
            "cannot_apply": "Todavía no puedo aplicar aquí: {what}",
            "fields": {"subject.players": "un jugador como sujeto", "subject.positions": "la posición",
                       "subject.my_squad": "tu equipo", "versus": "dos sujetos cara a cara",
@@ -79,6 +80,7 @@ WORDS: dict[str, dict[str, str]] = {
            "zero": "{gws} no shots", "nothing": "No matches in that selection.",
            "not_yet": "Not available yet: {what}", "error": "I could not build the card.",
            "unresolved": "Not found: {names}",
+           "player_minutes_source": "matches with or without a player (I have no minutes for him here)",
            "cannot_apply": "I can't apply this here yet: {what}",
            "fields": {"subject.players": "a player as the subject", "subject.positions": "the position",
                       "subject.my_squad": "your squad", "versus": "two subjects head to head",
@@ -415,6 +417,18 @@ def _without(spec: QuerySpecV2, lost: tuple[str, ...]) -> QuerySpecV2:
     return replace(spec, selection=replace(sel, **changes), computation=computation, defaults_applied=())
 
 
+def _no_source(spec: QuerySpecV2, selected: Selected, data: ComposeData, lang: str) -> dict[str, Any]:
+    """Level 4: the selector could not run this match set on these inputs. Its empty result is not «no matches»."""
+    reading = _reading(spec, None, data, lang)
+    blocked = selected.not_executable[0]
+    text = WORDS[lang]["not_yet"].format(what=WORDS[lang].get(blocked, blocked))
+    nearest = replace(spec, selection=replace(spec.selection, match_set=replace(
+        spec.selection.match_set, players=())), defaults_applied=())
+    return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
+                 [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                 reason=blocked, chips=[chip("without_unapplied", nearest, lang)])
+
+
 def _wants_map(spec: QuerySpecV2) -> bool:
     if spec.computation is not None:
         return False
@@ -437,12 +451,17 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
         lost = unsayable(spec, "map" if spec.computation is None else "v1")
         if lost:
             return _cannot_apply(spec, lost, data, selected, lang)
-        if _wants_map(spec):
-            return _map(spec, data, selected, lang)
-        if spec.computation is not None:
+        # A v1 ranking or comparison reads its minutes from its own gameweek batch; every other card stands on
+        # ``selected``, so what the selector could not run is said and never drawn.
+        if spec.computation is not None and not _wants_map(spec):
             card = _v1(spec, data, lang)
             if card is not None:
                 return card
+        if selected.not_executable:
+            return _no_source(spec, selected, data, lang)
+        if _wants_map(spec):
+            return _map(spec, data, selected, lang)
+        if spec.computation is not None:
             if spec.computation.metric in SCORE_METRICS and spec.selection.subject.kind == "team":
                 lost = unsayable(spec, "series")
                 if lost:
