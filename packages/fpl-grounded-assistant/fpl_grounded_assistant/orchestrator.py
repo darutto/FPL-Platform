@@ -121,10 +121,13 @@ from .orch_config import (
     is_orch_experiment_output_enabled,
     is_orch_loop_enabled,
     is_orch_loop_prompt_enabled,
+    is_query_door_v2_enabled,
     is_query_layer_enabled,
 )
 from .query_contract import final_text as query_final_text
 from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
+from .query_door_v2_text import rewrite_prompt_v2
+from .query_turn_v2 import prepare_turn
 from . import query_with_without
 from .query_tool import LOCALE_KEY as QUERY_LOCALE_KEY
 from .provider_client import (
@@ -978,7 +981,9 @@ def static_system_prompt(locale: Locale = DEFAULT_LOCALE, *, web_enabled: bool =
     the default keeps every existing caller and the pinned bytes unchanged.
     """
     base = _LOOP_SYSTEM_PROMPT if is_orch_loop_prompt_enabled() else _SYSTEM_PROMPT
-    if is_query_layer_enabled():                  # the ranking is withdrawn: the prompt points at the door
+    if is_query_door_v2_enabled():
+        base = rewrite_prompt_v2(base)
+    elif is_query_layer_enabled():                # the ranking is withdrawn: the prompt points at the door
         base = rewrite_prompt(base)
     prompt = base + _EN_LOCALE_LINE if locale == "en" else base
     return prompt if web_enabled else prompt + _WEB_OFF_LINE
@@ -2513,9 +2518,10 @@ def _run_bounded_loop(
     primary_output_tokens: int,
     primary_cache_read_tokens: int,
     locale: Locale = DEFAULT_LOCALE,
+    model_question: str | None = None,
 ) -> OrchestratorResult:
     """Execute cumulative provider-native tool rounds until convergence or cap."""
-    messages: list[Any] = [{"role": "user", "content": question}]
+    messages: list[Any] = [{"role": "user", "content": model_question or question}]
     response = initial_response
     rounds_used = 0
     consecutive_failing_rounds = 0
@@ -2846,7 +2852,7 @@ def ask_orchestrated(
     # The query door: its block owns the turn, and nothing below may add to it,
     # reword it or compose over it.
     result = _give_query_the_slot(result)
-    if is_query_layer_enabled():
+    if is_query_layer_enabled() and not is_query_door_v2_enabled():   # a v1 card: never over door v2
         # "Attack with and without a player" is answered by code, whatever the model did with it.
         result = _own_with_without(result, raw_question or question, bootstrap, locale, model)
     if result.outcome == OUTCOME_QUERY:
@@ -3099,7 +3105,7 @@ def _ask_orchestrated_impl(
     # Absent raw text falls back to ``question`` in the ranking guard.
     if isinstance(raw_question, str) and raw_question.strip():
         actual_bootstrap[RAW_QUESTION_KEY] = raw_question
-    if is_query_layer_enabled():
+    if is_query_layer_enabled() or is_query_door_v2_enabled():
         actual_bootstrap[QUERY_LOCALE_KEY] = locale
     if _guard_events is not None:
         actual_bootstrap[EVENTS_KEY] = _guard_events
@@ -3236,12 +3242,14 @@ def _ask_orchestrated_impl(
     _provider_label = provider if provider in _ALL_PROVIDERS else PROVIDER_ANTHROPIC
     _timeout_s   = get_orch_timeout()
     _max_retries = get_orch_max_retries()
+    # Door v2: the pre-route, and a note of the card on screen. Off: the question as it is.
+    _model_question = prepare_turn(question, actual_bootstrap)
     orch_call: OrchCallResult = call_orch_provider(
         _provider_label,
         model=model,
         system=system,
         tools=tools,
-        messages=_with_locale_note(_provider_label, locale, [{"role": "user", "content": question}]),
+        messages=_with_locale_note(_provider_label, locale, [{"role": "user", "content": _model_question}]),
         max_tokens=max_tokens,
         temperature=temperature,
         top_p=top_p,
@@ -3315,6 +3323,7 @@ def _ask_orchestrated_impl(
         return _run_bounded_loop(
             locale=locale,
             question=question,
+            model_question=_model_question,
             initial_response=response,
             actual_bootstrap=actual_bootstrap,
             provider_label=_provider_label,
@@ -3490,7 +3499,7 @@ def _ask_orchestrated_impl(
 
     follow_up_messages = _build_multi_tool_follow_up(
         _provider_label,
-        [{"role": "user", "content": question}],
+        [{"role": "user", "content": _model_question}],
         response,
         executed,
     )

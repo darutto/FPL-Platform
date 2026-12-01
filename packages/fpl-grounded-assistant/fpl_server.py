@@ -326,6 +326,10 @@ class AskRequest(BaseModel):
     #: Client input: validated field by field in ``plan_followup.sanitize_plan_state``.
     plan_state: dict[str, Any] | None = None
 
+    #: Door v2: the ``spec`` of the card on screen, sent back so a typed follow-up edits that card. Client input:
+    #: parsed strictly by ``parse_spec_v2`` before anything reads it.
+    query_context: dict[str, Any] | None = None
+
 
 class AskResponse(BaseModel):
     """FinalResponse-compatible JSON response.
@@ -2598,6 +2602,9 @@ def ask(req: AskRequest, request: Request) -> AskResponse:
     if req.plan_state is not None:
         _turn_bootstrap = dict(_turn_bootstrap)
         _turn_bootstrap["_plan_state"] = req.plan_state
+    if req.query_context is not None:                    # door v2: the spec of the card on screen
+        _turn_bootstrap = dict(_turn_bootstrap)
+        _turn_bootstrap["_query_context"] = dict(req.query_context)
     ask_v2_dict: dict[str, Any] = _ask_v2(
         effective_question,
         _turn_bootstrap,
@@ -2888,6 +2895,9 @@ def session_ask(session_id: str, req: AskRequest, request: Request) -> SessionAs
     if req.main_league_id is not None:
         _session_bootstrap = dict(_session_bootstrap)
         _session_bootstrap["_my_league_id"] = req.main_league_id
+    if req.query_context is not None:                    # door v2: the spec of the card on screen
+        _session_bootstrap = dict(_session_bootstrap)
+        _session_bootstrap["_query_context"] = dict(req.query_context)
 
     if req.selected_player_id is not None:
         r = entry.session.respond_to_selected_player_id(
