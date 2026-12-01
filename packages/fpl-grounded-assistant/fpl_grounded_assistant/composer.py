@@ -39,7 +39,7 @@ from fpl_grounded_assistant.block_contract import Block, block_errors, formatted
 from fpl_grounded_assistant.dataset_grains import (CONFIRMED_ZERO, COVERED, MISSING, PENDING, Dataset, ShotSource,
                                                    shot_dataset, team_match_dataset)
 from fpl_grounded_assistant.match_selection import Context, MinutesSource, Selected, select_matches
-from fpl_grounded_assistant.query_reading import gameweeks_text
+from fpl_grounded_assistant.query_reading import WORDS as READING_WORDS, gameweeks_text
 from fpl_grounded_assistant.query_alternatives_v2 import alternatives, chip
 from fpl_grounded_assistant.query_reading_v2 import ReadingPart, reading_line, reading_parts
 from fpl_grounded_assistant.query_spec import QuerySpecError
@@ -297,27 +297,59 @@ def _team_series(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang:
     return _card("series", LEVEL_SHAPE, spec, reading, blocks, coverage)
 
 
+def _selector_reading(spec: QuerySpecV2, result: Any, block: Mapping[str, Any], data: ComposeData,
+                      lang: str) -> dict[str, Any]:
+    """The reading line of a ranking over a v2 set. Which matches: the v2 parts, over what the ENGINE selected (so
+    the line names the matches behind the numbers, with every default). What was computed: v1's other parts."""
+    matches = _reading(spec, result.selected, data, lang)["parts"]
+    if result.provisional:
+        matches.append({"key": "provisional", "text": READING_WORDS[lang]["provisional"], "alternatives": []})
+    parts: list[dict[str, Any]] = []
+    for part in block["reading"]["parts"]:
+        if part["kind"] == "window":                      # v1's placeholder window gives way to the v2 parts
+            parts += matches
+        elif part["kind"] != "condition":                 # said by the v2 parts
+            parts.append({"key": part["kind"], "text": part["label"],
+                          "alternatives": alternatives(spec, part["kind"], lang)})
+    return {"parts": parts, "text": " · ".join(p["text"] for p in parts)}
+
+
 def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | None:
     """Ranking / comparison through the v1 engine: the same numbers as today. None when v1 cannot say it."""
     from fpl_grounded_assistant.query_contract import build  # noqa: PLC0415
-    from fpl_grounded_assistant.query_engine import run_query  # noqa: PLC0415
-    from fpl_grounded_assistant.query_spec_v2 import to_v1  # noqa: PLC0415
+    from fpl_grounded_assistant.query_engine import run_query, selector_gameweeks  # noqa: PLC0415
+    from fpl_grounded_assistant.query_spec_v2 import over_selector, to_v1  # noqa: PLC0415
 
     try:
-        v1 = to_v1(spec)
+        v1, over = to_v1(spec), None
     except QuerySpecError:
-        return None
-    if data.batch is None:                                # the server: the query tool loads its own batch
-        from fpl_grounded_assistant.query_tool import run_spec  # noqa: PLC0415
+        found = over_selector(spec)                       # a ranking whose matches the selector chooses
+        if found is None:
+            return None
+        v1, over = found
+    if over is not None:
+        if data.batch is None:
+            from fpl_grounded_assistant.query_tool import run_over_selector  # noqa: PLC0415
 
-        block = run_spec(v1, dict(data.bootstrap), lang)["query"]
-        result = None
-    else:
-        result = run_query(v1, data.bootstrap, data.batch)
+            result = run_over_selector(v1, over, dict(data.bootstrap), data.calendar)
+        else:
+            wanted = selector_gameweeks(over, data.bootstrap, data.calendar)
+            result = run_query(v1, data.bootstrap, data.batch, match_set=over, gameweeks=wanted)
         block = build(v1, result, data.bootstrap, lang)["query"]
-    reading = {"parts": [{"key": p["kind"], "text": p["label"], "alternatives": alternatives(spec, p["kind"], lang)}
-                         for p in block["reading"]["parts"]],
-               "text": block["reading"]["text"]}
+        reading = _selector_reading(spec, result, block, data, lang)
+    else:
+        if data.batch is None:                            # the server: the query tool loads its own batch
+            from fpl_grounded_assistant.query_tool import run_spec  # noqa: PLC0415
+
+            block = run_spec(v1, dict(data.bootstrap), lang)["query"]
+            result = None
+        else:
+            result = run_query(v1, data.bootstrap, data.batch)
+            block = build(v1, result, data.bootstrap, lang)["query"]
+        reading = {"parts": [{"key": p["kind"], "text": p["label"],
+                              "alternatives": alternatives(spec, p["kind"], lang)}
+                             for p in block["reading"]["parts"]],
+                   "text": block["reading"]["text"]}
     template = "comparison" if spec.computation.shape == "comparison" else "ranking"
     if block.get("table"):
         table = block["table"]
