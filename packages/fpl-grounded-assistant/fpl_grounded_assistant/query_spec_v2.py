@@ -558,7 +558,9 @@ def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
     """
     sel = spec.selection
     found = {
-        "subject.players": bool(sel.subject.players),
+        # On a map one player is the shooter filter (:func:`map_events`); two, or another shooter, cannot be.
+        "subject.players": (not _one_shooter(sel) if path == "map" and sel.subject.players
+                            else bool(sel.subject.players)),
         "subject.my_squad": sel.subject.my_squad,
         "versus": sel.versus is not None,
     }
@@ -569,11 +571,30 @@ def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
         found["side"] = sel.side is not None
         found["events"] = sel.events is not None
         found["subject.positions"] = bool(sel.subject.positions) and sel.subject.kind == "team"
-    if path == "series":                  # score rows: no row filter, no area, one list
+    if path == "series":                  # score rows: one club's, no row filter, no area, one list
+        # No club, or several, would add different clubs' matches into one total. The contract has no way to say
+        # "the league" on purpose, so no spec can ask for that total.
+        found["subject.clubs"] = len(sel.subject.clubs) != 1
         found["population"] = bool(sel.population)
         found["compare_to"] = sel.compare_to is not None
         found["computation.area"] = spec.computation is not None and spec.computation.area is not None
     return tuple(name for name, stated in found.items() if stated)
+
+
+def _one_shooter(sel: Selection) -> bool:
+    if len(sel.subject.players) != 1:
+        return False
+    shooter = sel.events.shooter if sel.events is not None else None
+    return shooter is None or shooter.casefold() == sel.subject.players[0].casefold()
+
+
+def map_events(spec: QuerySpecV2) -> Events | None:
+    """The shot filter a map applies: ``events``, with a subject player as its shooter (the same meaning). Only for
+    a spec :func:`unsayable` accepts on the map."""
+    sel = spec.selection
+    if not sel.subject.players:
+        return sel.events
+    return replace(sel.events or Events(), shooter=sel.subject.players[0])
 
 
 def _row_filter(field_name: str, values: tuple[str, ...]) -> dict[str, Any]:

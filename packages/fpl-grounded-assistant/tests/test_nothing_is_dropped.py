@@ -99,7 +99,7 @@ def test_the_subjects_clubs_and_positions_are_v1s_row_filters():
 # ------------------------------------------------------------------------------------------- every path of a card
 
 MAP_LOST = {
-    "subject.players": {"subject": {"kind": "player", "players": ["Nobody Atall"]}},
+    "subject.players": {"subject": {"kind": "player", "players": ["P10", "P21"]}},
     "subject.positions": {"subject": {"clubs": ["Alder Town"], "positions": ["DEF"]}},
     "compare_to": {"subject": WITH_SUBJECT, "compare_to": {"venue": "away"}},
 }
@@ -132,6 +132,72 @@ def test_a_team_series_never_sums_over_a_field_it_cannot_apply(lost):
     _refused(compose(spec, world(), "en"), lost)
 
 
+# ----------------------------------------------------------------------------------- a map's player is its shooter
+
+def _map(selection):
+    return compose(parse_spec_v2({"v": 2, "selection": selection}), world(), "en")
+
+
+def test_a_maps_subject_player_is_the_shooter_filter():
+    by_subject = _map({"subject": {"kind": "player", "clubs": ["Alder Town"], "players": ["P10"]}})
+    by_events = _map({"subject": WITH_SUBJECT, "events": {"shooter": "P10"}})
+    every = _map({"subject": WITH_SUBJECT})
+    assert by_subject["fallback_level"] == 1
+    shots = block(by_subject, "ShotMap")["props"]["shots"]
+    assert shots and {s["player"] for s in shots} == {"P10"}
+    assert len(shots) < len(block(every, "ShotMap")["props"]["shots"])
+    for block_id in ("ShotMap", "StatGrid", "MatchBars"):
+        assert block(by_subject, block_id) == block(by_events, block_id)
+    assert by_subject["spec"]["selection"]["subject"]["players"] == ["P10"]      # the spec stays as stated
+    both = _map({"subject": {"clubs": ["Alder Town"], "players": ["p10"]}, "events": {"shooter": "P10"}})
+    assert both["fallback_level"] == 1
+
+
+def test_a_maps_subject_player_and_another_shooter_are_refused():
+    _refused(_map({"subject": {"clubs": ["Alder Town"], "players": ["P10"]}, "events": {"shooter": "P11"}}),
+             "subject.players")
+
+
+@pytest.mark.parametrize("selection", [
+    {"subject": {"kind": "player", "players": ["Nobody Atall"]}},
+    {"subject": WITH_SUBJECT, "events": {"shooter": "Nobody Atall"}},
+], ids=["as_subject", "as_shooter"])
+def test_a_name_the_shot_store_never_holds_is_said_never_drawn_as_zero_shots(monkeypatch, selection):
+    card = _map(selection)
+    assert (card["fallback_level"], card["reason"]) == (4, "shooter_not_found")
+    assert [b["id"] for b in card["blocks"]] == ["ReadingLine", "SummaryLine"]
+    assert "Nobody Atall" in block(card, "SummaryLine")["fallback_text"] and parse_spec_v2(card["chips"][0]["spec"])
+    monkeypatch.setenv("FPL_QUERY_DOOR_V2", "1")
+    data, text = world(), "Nobody Atall shots"
+    out = query_tool.answer_call(
+        {"parts": [{"spec": {"selection": selection}, "quotes": [text]}], "context_ignored": [{"quote": text}]},
+        {**data.bootstrap, "_question": text, "_query_today": dt.date(2026, 10, 10), door.DATA_KEY: data})
+    assert out["query"]["parts"][0]["state"] == "pending" and out["status"] != "ok"
+
+
+def test_a_known_shooter_with_no_shot_in_the_selection_is_a_real_zero():
+    card = _map({"subject": {"clubs": ["Alder Town"], "players": ["P2g"]}, "match_set": {"venue": "home"}})
+    assert card["fallback_level"] == 1 and block(card, "ShotMap")["props"]["shots"] == []
+
+
+# ------------------------------------------------------------------------------- a team series is one club's total
+
+@pytest.mark.parametrize("clubs", [[], ["Alder Town", "Birch City"]], ids=["no_club", "two_clubs"])
+def test_a_team_series_never_adds_clubs_into_one_total(clubs):
+    spec = parse_spec_v2({"v": 2, "selection": {"subject": {"kind": "team", "clubs": clubs},
+                                                "match_set": {"opponent": ["Cedar Rovers"]}},
+                          "computation": {"metric": "team_goals"}})
+    assert "subject.clubs" in unsayable(spec, "series")
+    card = compose(spec, world(), "en")
+    _refused(card, "subject.clubs")
+    offered = [parse_spec_v2(c["spec"]) for c in card["chips"]]
+    if clubs:
+        assert [c["label"] for c in card["chips"]] == clubs
+        assert all(len(s.selection.subject.clubs) == 1 and not unsayable(s, "series") for s in offered)
+    else:
+        assert to_v1(offered[0]).shape == "list"                    # every club apart, which v1 can rank
+
+
 def test_what_a_card_can_apply_is_still_answered():
     plain = parse_spec_v2({"v": 2, "selection": {"subject": WITH_SUBJECT, "side": "against",
                                                  "events": {"outcome": ["goal"]}}})
@@ -144,10 +210,10 @@ def test_what_a_card_can_apply_is_still_answered():
 
 
 @pytest.mark.parametrize("spec", [
-    {"selection": {"subject": {"kind": "player", "players": ["Nobody Atall"]}}},
+    {"selection": {"subject": {"kind": "player", "players": ["Nobody Atall", "P10"]}}},
     {"selection": {"subject": {"kind": "player"}, "events": {"outcome": ["goal"]}},
      "computation": {"metric": "total_points"}},
-], ids=["map_of_a_player", "ranking_over_a_shot_filter"])
+], ids=["map_of_two_players", "ranking_over_a_shot_filter"])
 def test_through_the_door_a_dropped_field_is_not_supported_never_answered(monkeypatch, spec):
     monkeypatch.setenv("FPL_QUERY_DOOR_V2", "1")
     data = world()
