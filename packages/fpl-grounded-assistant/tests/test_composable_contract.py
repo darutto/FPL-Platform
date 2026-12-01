@@ -166,7 +166,7 @@ def test_top_half_today_is_read_from_the_finished_table():
     bootstrap, batch = world()
     calendar = calendar_from_batch(batch)
     team_ids = [t["id"] for t in bootstrap["teams"]]
-    table = table_today(calendar, team_ids)
+    table = table_today(calendar, bootstrap["teams"])
     top = group_members("top_half", table)
     assert len(top) == len(team_ids) // 2 and top == frozenset(table[: len(team_ids) // 2])
     selected = select_matches(v2({"group": {"name": "top_half"}}).selection,
@@ -217,7 +217,13 @@ def test_the_flag_is_off_by_default(monkeypatch):
 #: PR 3 put the contract to work: the v1 engine selects through it, the v1 taps wrap it, the one "not played yet"
 #: rule serves every per-GW surface. Anything else reaching it is a new adopter and must be named here.
 ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer", "card_route",
-            "query_alternatives_v2"}
+            "query_alternatives_v2",
+            # PR 6, door v2
+            "query_door_v2_text", "query_brakes_v2", "query_tool_v2", "query_turn_v2", "orch_config",
+            # PR 8, the context pack and the short reading
+            "context_pack", "short_reading", "card_reading",
+            # C9b: the one table builder reads the one "not played yet" rule
+            "team_card"}
 
 
 def test_only_the_named_adopters_import_the_contract():

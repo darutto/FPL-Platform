@@ -2174,9 +2174,9 @@ def _with_query_door(schemas: tuple[ToolSchema, ...]) -> tuple[ToolSchema, ...]:
     ``query`` is in no static registry; its text is the probe's round-4 freeze (``query_door_text``). The
     imports live here so this module still loads on its own as pure data.
     """
-    from .orch_config import is_query_layer_enabled  # noqa: PLC0415
+    from .orch_config import is_query_door_v2_enabled, is_query_layer_enabled  # noqa: PLC0415
 
-    if not is_query_layer_enabled():
+    if not (is_query_layer_enabled() or is_query_door_v2_enabled()):
         return schemas
     from .query_door_text import rewrite_description  # noqa: PLC0415
 
@@ -2186,8 +2186,13 @@ def _with_query_door(schemas: tuple[ToolSchema, ...]) -> tuple[ToolSchema, ...]:
 
 
 def _query_schema() -> ToolSchema:
+    from .orch_config import is_query_door_v2_enabled  # noqa: PLC0415
     from .query_door_text import QUERY_DESCRIPTION, QUERY_PARAMETERS, QUERY_TOOL_NAME  # noqa: PLC0415
 
+    if is_query_door_v2_enabled():
+        from .query_door_v2_text import QUERY_V2_DESCRIPTION, QUERY_V2_PARAMETERS  # noqa: PLC0415
+
+        return ToolSchema(name=QUERY_TOOL_NAME, description=QUERY_V2_DESCRIPTION, parameters=QUERY_V2_PARAMETERS)
     return ToolSchema(name=QUERY_TOOL_NAME, description=QUERY_DESCRIPTION, parameters=QUERY_PARAMETERS)
 
 

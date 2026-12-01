@@ -1,0 +1,507 @@
+"""What one call of the query door v2 does (composable answers, PR 6).
+
+    one call -> per part: unclear? -> parse_spec_v2 (or followup) -> not_executable / not_expressible
+             -> dates, B1 -> B2 over all parts -> compose -> a part with its own state
+             -> the public block ``{v: 2, state, parts[], ...}`` under ``query``
+
+Part states:
+
+    answered        a card to show (an empty one too, when no match fits the selection)
+    clarification   a field with no default is unsettled (subject, zone, club, flank, a date): up to two chips
+    not_supported   well formed, but this app cannot run it yet (``executes_today`` false: versus, my_squad,
+                    promoted, a table other than today's; or a constraint the form cannot state). The spec is kept
+    pending         it should run and did not: data not there yet, or the part failed
+
+One part never sinks another: each is run inside its own guard. The model writes nothing the user reads.
+Offered only with ``FPL_QUERY_DOOR_V2`` and ``FPL_COMPOSER`` both on. ``presentation.reading`` is carried in the
+spec; it asks for a short reading only with ``FPL_CARD_READING`` on (``card_reading``), after the cards are built.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from dataclasses import dataclass, field, replace
+from typing import Any, Mapping
+
+from fpl_grounded_assistant import query_brakes_v2 as brakes
+from fpl_grounded_assistant import query_catalogue as cat
+from fpl_grounded_assistant import query_contract as contract
+from fpl_grounded_assistant.card_reading import add_reading, wants_reading
+from fpl_grounded_assistant.composer import (LEVEL_EMPTY, LEVEL_ERROR, LEVEL_UNSUPPORTED, ComposeData, compose,
+                                             server_data)
+from fpl_grounded_assistant.query_door_v2_text import MAX_PARTS, QUERY_V2_PARAMETERS, UNCLEAR_FIELDS
+from fpl_grounded_assistant.query_spec import QuerySpecError
+from fpl_grounded_assistant.query_spec_v2 import SPEC_VERSION, QuerySpecV2, not_executable, parse_spec_v2
+from fpl_grounded_assistant.query_taps_v2 import apply_tap_v2, followup
+from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
+from fpl_grounded_assistant.short_reading import reading_enabled
+
+_LOG = logging.getLogger(__name__)
+
+BLOCK_VERSION = 2
+ANSWERED, CLARIFICATION, NOT_SUPPORTED, PENDING = "answered", "clarification", "not_supported", "pending"
+PART_STATES = (ANSWERED, CLARIFICATION, NOT_SUPPORTED, PENDING)
+MAX_CHIPS = 2
+#: Why a part is ``not_supported``, for the audit and the UI (``reason`` keeps the exact id):
+#: a base that does not execute today, a constraint the form cannot state (the ownership of a past moment too),
+#: a past season, a metric this selection cannot compute yet, or a view (``template_hint``) the composer cannot draw.
+UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE = (
+    "unsupported_base", "not_expressible", "past_season", "unsupported_metric", "unsupported_template")
+NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE)
+
+#: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
+CONTEXT_KEY = "_query_context"
+PREROUTE_KEY = "_query_preroute"
+#: The short reading (``FPL_CARD_READING``): the turn's model call and its one budget, set by the orchestrator.
+READER_KEY = "_query_reader"
+READING_BUDGET_KEY = "_query_reading_budget"
+#: Test seam: the composer's inputs; absent = the live calendar and shot store.
+DATA_KEY = "_query_compose_data"
+
+WORDS: dict[str, dict[str, Any]] = {
+    "es": {
+        "ask": {"subject": "¿De qué equipo o jugador?", "zone": "¿Qué zona?", "club": "¿Qué club?",
+                "flank": "¿La derecha o izquierda de quién?", "date": "¿De qué fecha hablas?",
+                "name": "Nombraste «{written}» y no lo he usado. ¿Cómo lo aplico?"},
+        "zone_left": "Banda izquierda", "zone_right": "Banda derecha",
+        "flank_defence": {"left": "Izquierda de la defensa", "right": "Derecha de la defensa"},
+        "flank_attack": {"left": "Izquierda del atacante", "right": "Derecha del atacante"},
+        "vs": "vs {name}", "only": "Solo {name}", "with": "Con {name}", "without": "Sin {name}",
+        "not_supported": "Todavía no puedo calcular eso: {what}.",
+        "what": {"versus": "dos sujetos cara a cara", "subject_my_squad": "tu equipo",
+                 "group_promoted": "los recién ascendidos",
+                 "group_basis_table_before_match": "la tabla antes de cada partido",
+                 "group_basis_last_season_final": "la tabla de la temporada pasada"},
+        "view": "esa vista",
+        "pending": "Esta parte no la he podido calcular ahora.",
+        "unread": "No he usado: {names}.",
+        "nothing": "No he entendido bien la consulta. ¿Puedes decirlo de otra forma?",
+    },
+    "en": {
+        "ask": {"subject": "Which club or player?", "zone": "Which area?", "club": "Which club?",
+                "flank": "Whose right or left?", "date": "Which date do you mean?",
+                "name": "You named “{written}” and I have not used it. How should I apply it?"},
+        "zone_left": "Left flank", "zone_right": "Right flank",
+        "flank_defence": {"left": "The defence's left", "right": "The defence's right"},
+        "flank_attack": {"left": "The attacker's left", "right": "The attacker's right"},
+        "vs": "vs {name}", "only": "Only {name}", "with": "With {name}", "without": "Without {name}",
+        "not_supported": "I can't work that out yet: {what}.",
+        "what": {"versus": "two subjects head to head", "subject_my_squad": "your squad",
+                 "group_promoted": "promoted clubs",
+                 "group_basis_table_before_match": "the table before each match",
+                 "group_basis_last_season_final": "last season's table"},
+        "view": "that view",
+        "pending": "I couldn't work this part out right now.",
+        "unread": "Not used: {names}.",
+        "nothing": "I did not quite get that. Can you say it another way?",
+    },
+}
+
+
+@dataclass
+class _Part:
+    raw: Mapping[str, Any]
+    quotes: list[str]
+    spec: QuerySpecV2 | None = None
+    state: str | None = None                  # None: still to be run
+    reason: str | None = None
+    reason_kind: str | None = None            # NOT_SUPPORTED_KINDS, only when not_supported
+    message: str | None = None
+    chips: list[dict[str, Any]] = field(default_factory=list)
+    card: dict[str, Any] | None = None
+
+    def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None,
+            kind: str | None = None) -> None:
+        assert (state == NOT_SUPPORTED) == (kind in NOT_SUPPORTED_KINDS), (state, kind)
+        self.state, self.reason, self.message, self.reason_kind = state, reason, message, kind
+        self.chips = list(chips or [])[:MAX_CHIPS]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"state": self.state, "reason": self.reason, "reason_kind": self.reason_kind,
+                "message": self.message, "quotes": self.quotes,
+                "spec": self.spec.to_dict() if self.spec is not None else None, "chips": self.chips,
+                "card": self.card}
+
+
+# ------------------------------------------------------------------------------------------------------- the call
+
+def _shape(args: Any) -> tuple[list[dict], list[dict], list[dict], bool]:
+    """The call's outer shape. A part is checked on its own, later."""
+    allowed = set(QUERY_V2_PARAMETERS["properties"])
+    if not isinstance(args, dict) or set(args) - allowed:
+        raise QuerySpecError("unknown_key", "call")
+
+    def listed(key: str) -> list[dict]:
+        value = args.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(i, dict) for i in value):
+            raise QuerySpecError("bad_type", key)
+        return value
+
+    ignored, reports = listed("context_ignored"), listed("not_expressible")
+    if any(r.get("kind") not in cat.UNSUPPORTED_KINDS for r in reports):
+        raise QuerySpecError("bad_value", "not_expressible")
+    return listed("parts"), ignored, reports, args.get("followup_of_card") is True
+
+
+def _quotes(value: Any) -> list[str]:
+    return [q for q in value if isinstance(q, str)] if isinstance(value, list) else []
+
+
+def _parse(raw: Any, context: Any) -> QuerySpecV2:
+    """A part's spec. *context* (the card on screen) makes it a follow-up: only what changes is applied."""
+    if not isinstance(raw, dict):
+        raise QuerySpecError("missing", "spec")
+    stated = {k: v for k, v in raw.items() if k not in ("cleared", "v")}
+    cleared = raw.get("cleared", [])
+    if not isinstance(cleared, list) or not all(isinstance(p, str) for p in cleared):
+        raise QuerySpecError("bad_type", "cleared")
+    if context is not None:
+        if not isinstance(context, dict):
+            raise QuerySpecError("bad_type", "query_context")
+        return followup(context, stated, tuple(cleared))
+    if cleared:
+        raise QuerySpecError("conflict", "cleared")
+    return parse_spec_v2({**stated, "v": SPEC_VERSION})
+
+
+# ----------------------------------------------------------------------------------------------------------- chips
+
+def _chip(label: str, spec: QuerySpecV2) -> dict[str, Any]:
+    return {"label": label, "spec": spec.to_dict()}
+
+
+def _tapped(label: str, spec: QuerySpecV2, path: str, value: Any) -> list[dict[str, Any]]:
+    """One chip: *spec* with the tap applied. None when the tap does not fit the spec."""
+    try:
+        return [_chip(label, apply_tap_v2(spec, path, value))]
+    except QuerySpecError:
+        return []
+
+
+def _area_chips(raw: Mapping[str, Any], context: Any, labelled: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """Chips that settle an area: the part's spec with each candidate area filled in. A map takes the in-box zone
+    of that side."""
+    out = []
+    for label, area in labelled:
+        candidate = dict(raw)
+        if isinstance(candidate.get("computation"), dict):
+            candidate["computation"] = {**candidate["computation"], "area": area}
+        else:
+            selection = dict(candidate.get("selection") or {})
+            zone = cat.ZONE_AREAS["box_left" if area == "flank_left" else "box_right"][0]
+            selection["events"] = {**(selection.get("events") or {}), "zone": zone}
+            candidate["selection"] = selection
+        try:
+            out.append(_chip(label, _parse(candidate, context)))
+        except QuerySpecError:
+            continue
+    return out
+
+
+def _club_chips(spec: QuerySpecV2 | None, clubs: list[str]) -> list[dict[str, Any]]:
+    if spec is None:
+        return []
+    return [c for name in clubs[:MAX_CHIPS] for c in _tapped(name, spec, "selection.subject.clubs", [name])]
+
+
+def _unclear(part: _Part, unclear: Any, context: Any, raw_text: str, bootstrap: Mapping[str, Any],
+             lang: str) -> bool:
+    """The model's own question about a field with no default. Any other field is ignored (defaults apply)."""
+    if not isinstance(unclear, dict) or unclear.get("field") not in UNCLEAR_FIELDS:
+        return False
+    name, w = unclear["field"], WORDS[lang]
+    try:
+        part.spec = _parse(part.raw.get("spec"), context)
+    except QuerySpecError:
+        part.spec = None                          # the missing field may be why it does not parse
+    raw = part.raw.get("spec") if isinstance(part.raw.get("spec"), dict) else {}
+    chips: list[dict[str, Any]] = []
+    if name == "flank":
+        side = unclear.get("side") if unclear.get("side") in ("left", "right") else "right"
+        mirrored = "flank_left" if side == "right" else "flank_right"      # the defence's right is the attack's left
+        chips = _area_chips(raw, context, [(w["flank_defence"][side], mirrored),
+                                           (w["flank_attack"][side], f"flank_{side}")])
+    elif name == "zone":
+        chips = _area_chips(raw, context, [(w["zone_left"], "flank_left"), (w["zone_right"], "flank_right")])
+    else:
+        teams = {int(t["id"]): t for t in bootstrap.get("teams") or []}
+        ids = [i for m in brakes.club_mentions(raw_text, bootstrap)
+               if name == "subject" or m.kind == "club_ambiguous" for i in m.ids]
+        chips = _club_chips(part.spec, [str(teams[i]["name"]) for i in dict.fromkeys(ids)])
+    part.end(CLARIFICATION, f"unclear_{name}", w["ask"][name], chips)
+    return True
+
+
+def _lacks_subject(spec: QuerySpecV2) -> bool:
+    """A data view of nobody: there is no default club or player to show."""
+    sel = spec.selection
+    return (spec.computation is None and not sel.subject.clubs and not sel.subject.players and not sel.versus
+            and not sel.subject.my_squad and (sel.events is None or sel.events.shooter is None))
+
+
+def _unsupported_template(part: _Part, lang: str) -> None:
+    """The view asked for is not one the composer can draw. No card: another view would answer another question."""
+    part.card = None
+    part.end(NOT_SUPPORTED, f"template_{part.spec.presentation.template_hint}",
+             WORDS[lang]["not_supported"].format(what=WORDS[lang]["view"]), kind=UNSUPPORTED_TEMPLATE)
+
+
+def _name_question(part: _Part, mention: Any, bootstrap: Mapping[str, Any], lang: str) -> None:
+    """B2: a name the part's own words hold and its spec does not use."""
+    w, spec, chips = WORDS[lang], part.spec, []
+    teams = {int(t["id"]): t for t in bootstrap.get("teams") or []}
+    if mention.kind == "club_ambiguous":
+        chips = _club_chips(spec, [str(teams[i]["name"]) for i in mention.ids])
+    elif mention.kind == "club":
+        club = str(teams[mention.ids[0]]["name"])
+        chips = (_tapped(w["vs"].format(name=club), spec, "selection.match_set.opponent", [club])
+                 + _tapped(w["only"].format(name=club), spec, "selection.subject.clubs", [club]))
+    elif not spec.selection.match_set.players:
+        for label, condition in (("with", "played_60"), ("without", "absent")):
+            chips += _tapped(w[label].format(name=mention.written), spec, "selection.match_set.players",
+                             [{"condition": condition, "player": mention.written}])
+    reason = ("club_ambiguous" if mention.kind == "club_ambiguous"
+              else "missing_player_in_spec" if mention.kind == "player" else "missing_club_in_spec")
+    ask = w["ask"]["club"] if reason == "club_ambiguous" else w["ask"]["name"].format(written=mention.written)
+    part.end(CLARIFICATION, reason, ask, chips)
+
+
+# ------------------------------------------------------------------------------------------------------------ run
+
+def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstrap: Mapping[str, Any],
+           context: Any, today: dt.date, count: int, lang: str) -> None:
+    """Everything before the card: parse the part and end it if it must not run."""
+    w = WORDS[lang]
+    if _unclear(part, part.raw.get("unclear"), context, raw_text, bootstrap, lang):
+        return
+    try:
+        part.spec = _parse(part.raw.get("spec"), context)
+    except QuerySpecError as error:
+        if error.code == "missing" and error.path == "filters.zone":
+            raw = part.raw.get("spec") if isinstance(part.raw.get("spec"), dict) else {}
+            part.end(CLARIFICATION, "unclear_zone", w["ask"]["zone"], _area_chips(
+                raw, context, [(w["zone_left"], "flank_left"), (w["zone_right"], "flank_right")]))
+        else:
+            part.end(PENDING, f"invalid_spec:{error.code}", w["pending"])
+        return
+    # Only a number this call sends is checked: one the card on screen already had was settled before.
+    if "top_n" in ((part.raw["spec"].get("computation")) or {}):
+        part.spec = brakes.stated_top_n(part.spec, raw_text)
+    blocked = not_executable(part.spec)
+    if blocked:
+        part.end(NOT_SUPPORTED, blocked[0],
+                 w["not_supported"].format(what=", ".join(w["what"].get(b, b) for b in blocked)),
+                 kind=UNSUPPORTED_BASE)
+        return
+    held = [str(r["kind"]) for r in reports
+            if r.get("part") == index or (r.get("part") is None and count == 1)]
+    if brakes.asks_ownership(part.spec) and brakes.said_then(raw_text):
+        held.insert(0, "ownership_then")
+    part.spec, date_problem = brakes.date_part(part.spec, raw_text, bootstrap, today)
+    if date_problem == "past_season":
+        held.append("past_season")
+    if held:
+        names = contract.WORDS[lang]["kinds"]
+        part.end(NOT_SUPPORTED, held[0], w["not_supported"].format(
+            what=", ".join(names.get(k, k) for k in dict.fromkeys(held))),
+            kind=PAST_SEASON if held[0] == "past_season" else NOT_EXPRESSIBLE)
+        return
+    if date_problem:
+        part.end(CLARIFICATION, date_problem, w["ask"]["date"])
+        return
+    if part.spec.computation is None and part.spec.presentation.template_hint not in (None, "map"):
+        _unsupported_template(part, lang)
+        return
+    if _lacks_subject(part.spec):
+        teams = {int(t["id"]): t for t in bootstrap.get("teams") or []}
+        ids = [i for m in brakes.club_mentions(" ".join(part.quotes), bootstrap) for i in m.ids]
+        part.end(CLARIFICATION, "unclear_subject", w["ask"]["subject"],
+                 _club_chips(part.spec, [str(teams[i]["name"]) for i in dict.fromkeys(ids)]))
+
+
+def _compose(part: _Part, data: ComposeData, lang: str) -> None:
+    card = compose(part.spec, data, lang)
+    part.card = card
+    level, reason = card["fallback_level"], card["reason"]
+    hint = part.spec.presentation.template_hint
+    if level <= LEVEL_EMPTY and hint is not None and card["template"] != hint:
+        _unsupported_template(part, lang)
+        return
+    if level == LEVEL_ERROR:
+        part.end(PENDING, reason or "composer_error", WORDS[lang]["pending"])
+    elif level == LEVEL_UNSUPPORTED:
+        text = next((b["fallback_text"] for b in card["blocks"] if b["id"] == "SummaryLine"), None)
+        if reason == "not_expressible":              # a stated field this card cannot apply
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=NOT_EXPRESSIBLE)
+        elif reason == "player_minutes_source":
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_BASE)
+        elif reason == "metric_over_v2_selection":
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_METRIC)
+        elif str(reason).endswith("_ambiguous"):
+            part.end(CLARIFICATION, reason, text, card["chips"])
+        else:
+            part.end(PENDING, reason or "unresolved", text, card["chips"])
+    elif level == LEVEL_EMPTY and reason != "no_matches":
+        part.end(PENDING, reason or "empty", None, card["chips"])
+    else:
+        part.state, part.reason = ANSWERED, reason
+
+
+def _today(bootstrap: Mapping[str, Any]) -> dt.date:
+    from fpl_grounded_assistant.query_tool import _today as v1_today  # noqa: PLC0415
+
+    return v1_today(dict(bootstrap))
+
+
+def _data(bootstrap: Mapping[str, Any], lang: str) -> ComposeData:
+    return bootstrap.get(DATA_KEY) or server_data(bootstrap, lang)
+
+
+def answer_call_v2(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
+    """One v2 ``query`` call -> the tool output ``{status, query, query_audit}``. Never raises."""
+    try:
+        return _answer(args, bootstrap, lang)
+    except QuerySpecError as error:
+        return _output(lang, [], [], [], [], False, bootstrap, detail=error.code)
+    except Exception:  # noqa: BLE001 -- an honest "no data" beats any other tool answering in its place
+        _LOG.exception("query v2 call failed")
+        return _output(lang, [], [], [], [], False, bootstrap, detail="internal_error")
+
+
+def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
+    raw_parts, ignored, reports, is_followup = _shape(args)
+    raw_text = str(bootstrap.get(RAW_QUESTION_KEY) or bootstrap.get("_question") or "")
+    context = bootstrap.get(CONTEXT_KEY) if is_followup else None
+    today = _today(bootstrap)
+    dropped = len(raw_parts) > MAX_PARTS
+    parts = [_Part(p, _quotes(p.get("quotes"))) for p in raw_parts[:MAX_PARTS]]
+
+    for index, part in enumerate(parts):
+        try:
+            if is_followup and index == 0 and context is None:
+                part.end(PENDING, "no_card_on_screen", WORDS[lang]["pending"])
+                continue
+            _check(part, index, reports, raw_text, bootstrap, context if index == 0 else None, today,
+                   len(parts), lang)
+        except Exception:  # noqa: BLE001 -- one part never sinks the rest
+            _LOG.exception("query v2: part %d failed its checks", index)
+            part.end(PENDING, "internal_error", WORDS[lang]["pending"])
+
+    # B2 over every part at once: a name one part uses, or a report quotes, is not missing from the others.
+    unread: list[str] = []
+    try:
+        specs = [p.spec for p in parts if p.spec is not None]
+        if context is not None:
+            specs.append(parse_spec_v2(dict(context)))
+        # A part already ended may not have parsed: its own words count as read.
+        quoted = list(ignored) + reports + [{"quote": p.quotes} for p in parts if p.state is not None]
+        for mention in brakes.unused_names(specs, raw_text, bootstrap, quoted):
+            owners = [p for p in parts if p.state is None
+                      and (len(parts) == 1 or brakes.quoted_by(mention, raw_text, p.quotes))]
+            if len(owners) == 1:
+                _name_question(owners[0], mention, bootstrap, lang)
+            else:
+                unread.append(mention.written)
+    except Exception:  # noqa: BLE001
+        _LOG.exception("query v2: the name check failed")
+
+    data = None
+    for index, part in enumerate(parts):
+        if part.state is not None:
+            continue
+        try:
+            data = data or _data(bootstrap, lang)
+            _compose(part, data, lang)
+        except Exception:  # noqa: BLE001
+            _LOG.exception("query v2: part %d failed to compose", index)
+            part.end(PENDING, "internal_error", WORDS[lang]["pending"])
+    _read(parts, data, lang, bootstrap)
+    return _output(lang, parts, ignored, reports, list(dict.fromkeys(unread)), is_followup, bootstrap,
+                   dropped=dropped)
+
+
+def _read(parts: list[_Part], data: ComposeData | None, lang: str, bootstrap: Mapping[str, Any]) -> None:
+    """The short reading, for the first answered part that asks for one and has something to read. A reading that
+    fails leaves every card as it was."""
+    reader, budget = bootstrap.get(READER_KEY), bootstrap.get(READING_BUDGET_KEY)
+    if data is None or reader is None or budget is None or not reading_enabled():
+        return
+    for part in parts:
+        if part.state != ANSWERED or not wants_reading(part.spec):
+            continue
+        try:
+            if add_reading(part.card, part.spec, data, lang, budget, reader):
+                return
+        except Exception:  # noqa: BLE001 -- the answer never depends on its reading
+            _LOG.exception("query v2: the short reading failed")
+            return
+
+
+# ------------------------------------------------------------------------------------------------------ the block
+
+def _overall(parts: list[_Part]) -> str:
+    """The answer's state for the v1 projection: the best any part reached."""
+    states = {p.state for p in parts}
+    if ANSWERED in states:
+        return contract.COMPLETE
+    if CLARIFICATION in states or not states:
+        return contract.NEEDS_CLARIFICATION
+    return contract.DATA_UNAVAILABLE if PENDING in states else contract.UNSUPPORTED
+
+
+def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[dict], unread: list[str],
+            is_followup: bool, bootstrap: Mapping[str, Any], *, detail: str | None = None,
+            dropped: bool = False) -> dict[str, Any]:
+    state = _overall(parts)
+    message = None
+    if not parts:
+        message = WORDS[lang]["nothing"]
+        if reports:                                       # nothing to compute: say what was reported
+            kinds = dict.fromkeys(str(r["kind"]) for r in reports)
+            state = contract.UNSUPPORTED
+            message = WORDS[lang]["not_supported"].format(
+                what=", ".join(contract.WORDS[lang]["kinds"][k] for k in kinds))
+    elif unread:
+        message = WORDS[lang]["unread"].format(names=", ".join(unread))
+    reason = detail or next((p.reason for p in parts if p.state != ANSWERED), None)
+    block = {"v": BLOCK_VERSION, "state": state, "reason": reason, "lang": lang, "message": message,
+             "parts": [p.to_dict() for p in parts],
+             "context_ignored": [str(i.get("quote") or "") for i in ignored],
+             "not_expressible": [{"kind": r["kind"], "quote": r.get("quote"), "part": r.get("part")} for r in reports],
+             "unread": unread, "followup_of_card": is_followup, "parts_dropped": dropped}
+    audit: dict[str, Any] = {
+        "state": state, "reason": reason, "brake": None, "door": BLOCK_VERSION, "followup": is_followup,
+        "parts": [{"state": p.state, "reason": p.reason, "reason_kind": p.reason_kind,
+                   "fallback_level": p.card["fallback_level"] if p.card else None} for p in parts],
+    }
+    # The two budgets are counted apart: what it cost to read the question, and what it cost to write a reading.
+    budget: dict[str, Any] = {"interpretation_calls": 1, "reading_calls": 0}
+    reading = bootstrap.get(READING_BUDGET_KEY)
+    if reading and reading["reading_outcome"] is not None:     # the turn's totals: counts and an outcome, no text
+        budget.update(reading)
+    preroute = bootstrap.get(PREROUTE_KEY)
+    if preroute:
+        budget["preroute"] = dict(preroute)
+    audit["budget"] = budget
+    if detail:
+        audit["detail"] = detail
+    return {"status": "ok" if state == contract.COMPLETE else state, "query": block, "query_audit": audit}
+
+
+def final_text_v2(block: Mapping[str, Any]) -> str:
+    """The whole answer for the text surface: per part, its reading line and then its card or its message."""
+    chunks = []
+    for part in block["parts"]:
+        card, lines = part.get("card"), []
+        if card and card["reading"]["text"]:
+            lines.append(contract.PREFIX[block["lang"]] + card["reading"]["text"])
+        if part["state"] == ANSWERED:
+            lines += [b["fallback_text"] for b in card["blocks"] if b["id"] not in ("ReadingLine", "ShotMap")]
+        elif part["message"]:
+            lines.append(part["message"])
+        elif card:
+            lines += [b["fallback_text"] for b in card["blocks"] if b["id"] == "CoverageLine"]
+        chunks.append("\n".join(lines or [WORDS[block["lang"]]["pending"]]))
+    if block["message"]:
+        chunks.append(block["message"])
+    return "\n\n".join(chunks)

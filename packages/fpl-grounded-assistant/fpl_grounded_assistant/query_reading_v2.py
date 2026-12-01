@@ -31,8 +31,8 @@ WORDS: dict[str, dict[str, str]] = {
     "es": {
         "window.season": "Temporada", "window.last_n": "Últimas {n} jornadas", "window.gw": "{gws}",
         "window.gw_range": "{gws}", "window.since_date": "Desde el {date}", "window.date_range": "Del {a} al {b}",
-        "last.all": "Últimos {n} ({gws}) · de ellos {rest}", "last.all_alone": "Últimos {n} ({gws})",
-        "last.filtered": "Últimos {n} {rest} ({gws})", "last.meeting": "Último partido {rest} ({gws})",
+        "last.all": "Últimos {n}{held} · de ellos {rest}", "last.all_alone": "Últimos {n}{held}",
+        "last.filtered": "Últimos {n} {rest}{held}", "last.meeting": "Último partido {rest}{held}",
         "opponent": "vs {clubs}", "or": " o ",
         "group.opponent": "vs {group}", "group.subject": "Clubes del {group}",
         "group.top6": "Top 6", "group.bottom3": "los 3 últimos", "group.top_half": "mitad de arriba",
@@ -50,8 +50,8 @@ WORDS: dict[str, dict[str, str]] = {
     "en": {
         "window.season": "Season", "window.last_n": "Last {n} gameweeks", "window.gw": "{gws}",
         "window.gw_range": "{gws}", "window.since_date": "Since {date}", "window.date_range": "{a} to {b}",
-        "last.all": "Last {n} ({gws}) · of those, {rest}", "last.all_alone": "Last {n} ({gws})",
-        "last.filtered": "Last {n} {rest} ({gws})", "last.meeting": "Last meeting {rest} ({gws})",
+        "last.all": "Last {n}{held} · of those, {rest}", "last.all_alone": "Last {n}{held}",
+        "last.filtered": "Last {n} {rest}{held}", "last.meeting": "Last meeting {rest}{held}",
         "opponent": "vs {clubs}", "or": " or ",
         "group.opponent": "vs {group}", "group.subject": "{group} clubs",
         "group.top6": "the top 6", "group.bottom3": "the bottom 3", "group.top_half": "the top half",
@@ -69,9 +69,10 @@ WORDS: dict[str, dict[str, str]] = {
 }
 
 
-def _gws(selected: Selected | None, of: str = "filtered") -> tuple[int, ...]:
-    if selected is None:
-        return ()
+def _gws(selected: Selected | None, of: str = "filtered") -> tuple[int, ...] | None:
+    """The gameweeks to name; None when nothing was selected (a refusal), which is not «no matches»."""
+    if selected is None or (not selected.matches and selected.unknown):
+        return None                      # nothing was selected, or nothing could be judged: not «no matches»
     if of == "all":
         return selected.last_gameweeks
     return tuple(sorted({m.gameweek for m in selected.matches}))
@@ -132,10 +133,12 @@ def _word(part: ReadingPart, lang: str) -> str:
         return w[key].format(n=value, date=value)
     if key.startswith("last."):
         rest = w["sep"].join(_word(r, lang) for r in p["rest"])
-        gws = gameweeks_text(p["gws"], lang) if p["gws"] else w["no_matches"]
+        held = ""                                  # nothing was selected: the line says nothing about matches
+        if p["gws"] is not None:
+            held = f" ({gameweeks_text(p['gws'], lang) if p['gws'] else w['no_matches']})"
         if key == "last.all" and not rest:
             key = "last.all_alone"
-        return w[key].format(n=p["n"], rest=rest, gws=gws)
+        return w[key].format(n=p["n"], rest=rest, held=held)
     if key == "opponent":
         return w["opponent"].format(clubs=w["or"].join(p["clubs"]))
     if key.startswith("group."):

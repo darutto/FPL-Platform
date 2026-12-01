@@ -1310,7 +1310,8 @@
    },
    "presentation": {
     "extras": [],
-    "reading": "none"
+    "reading": "none",
+    "template_hint": "series"
    },
    "defaults_applied": [
     "group_basis_table_today",
@@ -1775,7 +1776,7 @@
    "parts": [
     {
      "key": "last.meeting",
-     "text": "Último partido vs Nowhere Wanderers (sin partidos)",
+     "text": "Último partido vs Nowhere Wanderers",
      "alternatives": [
       {
        "label": "Últimos 5",
@@ -1809,7 +1810,7 @@
      ]
     }
    ],
-   "text": "Último partido vs Nowhere Wanderers (sin partidos)"
+   "text": "Último partido vs Nowhere Wanderers"
   },
   "blocks": [
    {
@@ -1818,11 +1819,11 @@
      "parts": [
       {
        "key": "last.meeting",
-       "text": "Último partido vs Nowhere Wanderers (sin partidos)"
+       "text": "Último partido vs Nowhere Wanderers"
       }
      ]
     },
-    "fallback_text": "Último partido vs Nowhere Wanderers (sin partidos)"
+    "fallback_text": "Último partido vs Nowhere Wanderers"
    },
    {
     "id": "SummaryLine",
@@ -1904,7 +1905,7 @@
    "parts": [
     {
      "key": "last.all",
-     "text": "Últimos 5 (sin partidos)",
+     "text": "Últimos 5",
      "alternatives": [
       {
        "label": "Últimos 10",
@@ -1928,15 +1929,15 @@
      ]
     }
    ],
-   "text": "Últimos 5 (sin partidos)"
+   "text": "Últimos 5"
   },
   "blocks": [
    {
     "id": "SummaryLine",
     "props": {
-     "text": "Últimos 5 (sin partidos) · No pude armar la tarjeta."
+     "text": "Últimos 5 · No pude armar la tarjeta."
     },
-    "fallback_text": "Últimos 5 (sin partidos) · No pude armar la tarjeta."
+    "fallback_text": "Últimos 5 · No pude armar la tarjeta."
    }
   ],
   "coverage": {},

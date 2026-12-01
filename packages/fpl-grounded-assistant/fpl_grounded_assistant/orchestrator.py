@@ -121,10 +121,16 @@ from .orch_config import (
     is_orch_experiment_output_enabled,
     is_orch_loop_enabled,
     is_orch_loop_prompt_enabled,
+    is_query_door_v2_enabled,
     is_query_layer_enabled,
 )
 from .query_contract import final_text as query_final_text
 from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
+from .query_door_v2_text import rewrite_prompt_v2
+from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY, READER_KEY, READING_BUDGET_KEY
+from .query_turn_v2 import prepare_turn
+from .card_reading import new_budget as new_reading_budget, tokens_of as reading_tokens_of
+from .short_reading import MAX_OUTPUT_TOKENS as READING_MAX_TOKENS, TIMEOUT_S as READING_TIMEOUT_S, Reply, reading_enabled
 from . import query_with_without
 from .query_tool import LOCALE_KEY as QUERY_LOCALE_KEY
 from .provider_client import (
@@ -656,6 +662,13 @@ class OrchestratorResult:
     guarded_raw_answer_text: str | None = None
     # i125(b): one of RETRY_DELIVERIES when ``retry_attempted``, else None.
     retry_delivery:          str | None = None
+    #: The short reading's own call (``FPL_CARD_READING``), counted apart from interpretation; in ``total_tokens``.
+    reading_input_tokens:      int = 0
+    reading_output_tokens:     int = 0
+    reading_cache_read_tokens: int = 0
+    #: Door v2: the Jev pre-route's verdict (enums and counts), on every turn it was asked, whatever the model
+    #: then did. None with the door off.
+    query_preroute: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -978,7 +991,9 @@ def static_system_prompt(locale: Locale = DEFAULT_LOCALE, *, web_enabled: bool =
     the default keeps every existing caller and the pinned bytes unchanged.
     """
     base = _LOOP_SYSTEM_PROMPT if is_orch_loop_prompt_enabled() else _SYSTEM_PROMPT
-    if is_query_layer_enabled():                  # the ranking is withdrawn: the prompt points at the door
+    if is_query_door_v2_enabled():
+        base = rewrite_prompt_v2(base)
+    elif is_query_layer_enabled():                # the ranking is withdrawn: the prompt points at the door
         base = rewrite_prompt(base)
     prompt = base + _EN_LOCALE_LINE if locale == "en" else base
     return prompt if web_enabled else prompt + _WEB_OFF_LINE
@@ -1854,6 +1869,35 @@ def _give_query_the_slot(result: OrchestratorResult) -> OrchestratorResult:
                    synthesis_turn=False, tool_call_count=len(result.tool_calls_trace))
 
 
+def _count_reading(result: OrchestratorResult) -> OrchestratorResult:
+    """Add the short reading's tokens to the turn, once, whichever return site produced *result*."""
+    if result.outcome != OUTCOME_QUERY:
+        return result
+    used_in, used_out, used_cache = reading_tokens_of(result.tool_output or {})
+    if not (used_in or used_out or used_cache):
+        return result
+    return replace(result, reading_input_tokens=used_in, reading_output_tokens=used_out,
+                   reading_cache_read_tokens=used_cache,
+                   total_tokens=result.total_tokens + used_in + used_out + used_cache)
+
+
+def _card_reader(provider_label: str, model: str, client: Any, api_key: "str | None") -> Any:
+    """The short reading's model call: its own prompt, no tools, one attempt, on the turn's provider and model."""
+    def read(system: str, user: str) -> Reply:
+        call = call_orch_provider(
+            provider_label, model=model, system=system, tools=[], messages=[{"role": "user", "content": user}],
+            max_tokens=READING_MAX_TOKENS, timeout_s=READING_TIMEOUT_S, max_retries=0, client=client,
+            api_key=api_key,
+        )
+        text = None
+        if call.error_code is None and call.response is not None:
+            text = _extract_text_from_response(call.response, provider_label) or ""
+        return Reply(text, call.input_tokens or 0, call.output_tokens or 0, call.cache_read_tokens or 0,
+                     timed_out="timeout" in str(call.error_code or "").lower())
+
+    return read
+
+
 def _attaches_tool_calls_trace(fn: Any) -> Any:
     """Attach the supplied ``tool_calls_trace`` to every result *fn* returns.
 
@@ -2513,9 +2557,10 @@ def _run_bounded_loop(
     primary_output_tokens: int,
     primary_cache_read_tokens: int,
     locale: Locale = DEFAULT_LOCALE,
+    model_question: str | None = None,
 ) -> OrchestratorResult:
     """Execute cumulative provider-native tool rounds until convergence or cap."""
-    messages: list[Any] = [{"role": "user", "content": question}]
+    messages: list[Any] = [{"role": "user", "content": model_question or question}]
     response = initial_response
     rounds_used = 0
     consecutive_failing_rounds = 0
@@ -2825,6 +2870,7 @@ def ask_orchestrated(
     once, rather than at each of the body's ~20 return sites.
     """
     _guard_events: list[Any] = []
+    _turn_notes: dict[str, Any] = {}
     result = _ask_orchestrated_impl(
         question,
         bootstrap,
@@ -2842,11 +2888,15 @@ def ask_orchestrated(
         locale=locale,
         raw_question=raw_question,
         _guard_events=_guard_events,
+        _turn_notes=_turn_notes,
     )
+    if _turn_notes:
+        result = replace(result, **_turn_notes)
     # The query door: its block owns the turn, and nothing below may add to it,
     # reword it or compose over it.
     result = _give_query_the_slot(result)
-    if is_query_layer_enabled():
+    result = _count_reading(result)
+    if is_query_layer_enabled() and not is_query_door_v2_enabled():   # a v1 card: never over door v2
         # "Attack with and without a player" is answered by code, whatever the model did with it.
         result = _own_with_without(result, raw_question or question, bootstrap, locale, model)
     if result.outcome == OUTCOME_QUERY:
@@ -2996,6 +3046,7 @@ def _ask_orchestrated_impl(
     locale: Locale = DEFAULT_LOCALE,
     raw_question: str | None = None,
     _guard_events: "list[Any] | None" = None,
+    _turn_notes: "dict[str, Any] | None" = None,
 ) -> OrchestratorResult:
     """Run a single LLM tool-use cycle and return a grounded result.
 
@@ -3099,7 +3150,7 @@ def _ask_orchestrated_impl(
     # Absent raw text falls back to ``question`` in the ranking guard.
     if isinstance(raw_question, str) and raw_question.strip():
         actual_bootstrap[RAW_QUESTION_KEY] = raw_question
-    if is_query_layer_enabled():
+    if is_query_layer_enabled() or is_query_door_v2_enabled():
         actual_bootstrap[QUERY_LOCALE_KEY] = locale
     if _guard_events is not None:
         actual_bootstrap[EVENTS_KEY] = _guard_events
@@ -3236,12 +3287,21 @@ def _ask_orchestrated_impl(
     _provider_label = provider if provider in _ALL_PROVIDERS else PROVIDER_ANTHROPIC
     _timeout_s   = get_orch_timeout()
     _max_retries = get_orch_max_retries()
+    # Door v2: the pre-route, and a note of the card on screen. Off: the question as it is.
+    _model_question = prepare_turn(question, actual_bootstrap)
+    # The short reading: one budget for the whole turn, shared by every ``query`` call. Not with the test request
+    # override, which stands in for the interpretation call only.
+    if is_query_door_v2_enabled() and reading_enabled() and _orch_request_fn is None:
+        actual_bootstrap[READING_BUDGET_KEY] = new_reading_budget()
+        actual_bootstrap[READER_KEY] = _card_reader(_provider_label, model, resolved_client, api_key)
+    if _turn_notes is not None and QUERY_PREROUTE_KEY in actual_bootstrap:
+        _turn_notes["query_preroute"] = dict(actual_bootstrap[QUERY_PREROUTE_KEY])
     orch_call: OrchCallResult = call_orch_provider(
         _provider_label,
         model=model,
         system=system,
         tools=tools,
-        messages=_with_locale_note(_provider_label, locale, [{"role": "user", "content": question}]),
+        messages=_with_locale_note(_provider_label, locale, [{"role": "user", "content": _model_question}]),
         max_tokens=max_tokens,
         temperature=temperature,
         top_p=top_p,
@@ -3315,6 +3375,7 @@ def _ask_orchestrated_impl(
         return _run_bounded_loop(
             locale=locale,
             question=question,
+            model_question=_model_question,
             initial_response=response,
             actual_bootstrap=actual_bootstrap,
             provider_label=_provider_label,
@@ -3490,7 +3551,7 @@ def _ask_orchestrated_impl(
 
     follow_up_messages = _build_multi_tool_follow_up(
         _provider_label,
-        [{"role": "user", "content": question}],
+        [{"role": "user", "content": _model_question}],
         response,
         executed,
     )

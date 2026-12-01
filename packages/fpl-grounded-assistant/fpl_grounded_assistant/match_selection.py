@@ -65,6 +65,10 @@ class Selected:
     gameweeks: tuple[int, ...] = ()
     #: last_matches of=all: the gameweeks of those last n, before the other filters (the reading line names them).
     last_gameweeks: tuple[int, ...] = ()
+    #: Finished matches a player condition could not judge (the minutes source answered None). Never counted either
+    #: way; a card names them as missing. With ``last_matches`` of=all each keeps its slot in the window; with
+    #: of=filtered it takes none, the selection reaches back, and every one skipped inside that span is here.
+    unknown: tuple[TeamMatch, ...] = ()
 
     @property
     def fixture_ids(self) -> frozenset[int]:
@@ -128,8 +132,8 @@ class BatchMinutes:
 
     def minutes(self, element_id: int, fixture_id: int, gameweek: int) -> int | None:
         data = self.batch.gameweeks.get(gameweek)
-        if data is None:
-            return None
+        if data is None or "minutes" in getattr(self.batch, "bad_metrics", ()):
+            return None                                  # not loaded, or the batch's minutes failed its sum check
         return int(data.fixture_minutes.get(element_id, {}).get(fixture_id, 0))
 
     def started(self, element_id: int, fixture_id: int, gameweek: int) -> bool | None:
@@ -233,17 +237,25 @@ def _last(rows: list[TeamMatch], n: int) -> list[TeamMatch]:
     return [m for m in rows if m in keep]
 
 
-def table_today(calendar: Iterable[Mapping[str, Any]], team_ids: Iterable[int]) -> list[int]:
-    """Clubs in table order from every finished match: points, goal difference, goals for, then id."""
-    stats = {t: [0, 0, 0] for t in team_ids}
-    for m in _rows(calendar):
-        if m.status != FINISHED or m.team not in stats:
-            continue
-        s = stats[m.team]
-        s[0] += 3 if m.result == "win" else 1 if m.result == "draw" else 0
-        s[1] += m.goals_for - m.goals_against
-        s[2] += m.goals_for
-    return sorted(stats, key=lambda t: (-stats[t][0], -stats[t][1], -stats[t][2], t))
+def _inside_span(unjudged: list[TeamMatch], chosen: list[TeamMatch], n: int) -> list[TeamMatch]:
+    """The unknown matches «the last n that…» reached past, club by club: those no older than the club's oldest
+    chosen match, or all of them when fewer than *n* could be chosen."""
+    taken: dict[int, list[TeamMatch]] = {}
+    for m in chosen:
+        taken.setdefault(m.team, []).append(m)
+
+    def reached(m: TeamMatch) -> bool:
+        mine = taken.get(m.team, [])
+        return len(mine) < n or (m.kickoff, m.fixture_id) > (mine[0].kickoff, mine[0].fixture_id)
+
+    return [m for m in unjudged if reached(m)]
+
+
+def table_today(calendar: Iterable[Mapping[str, Any]], teams: Iterable[Mapping[str, Any]]) -> list[int]:
+    """The ids of *teams* (bootstrap team dicts) in table order: ``team_card.league_table``, the one builder."""
+    from fpl_grounded_assistant.team_card import league_table  # noqa: PLC0415 -- team_card reads this module
+
+    return [row["team_id"] for row in league_table(list(calendar), list(teams))]
 
 
 def group_members(name: str, table: list[int]) -> frozenset[int]:
@@ -264,8 +276,10 @@ def select_matches(selection: Selection, ctx: Context, which: str = "match_set")
         blocked.append(f"group_basis_{ms.group.basis}")
     if ms.group is not None and ms.group.name == "promoted":
         blocked.append("group_promoted")
-    if any(p.condition == "started" for p in ms.players) and ctx.minutes is None:
-        blocked.append("player_started_source")
+    if ms.players and ctx.minutes is None:
+        # Played, absent and started all read minutes. With no source, unknown is not zero: «without him» would
+        # keep every match and «with him» none.
+        blocked.append("player_minutes_source")
     if blocked:
         return Selected((), (), tuple(blocked))
 
@@ -286,12 +300,15 @@ def select_matches(selection: Selection, ctx: Context, which: str = "match_set")
         done = _last(done, ms.last_matches.n)
         last_gws = tuple(sorted({m.gameweek for m in done}))
 
-    def keep(m: TeamMatch, played: bool) -> bool:
+    members: frozenset[int] | None = None
+    if ms.group is not None:                               # today's table: read once, the same for every row
+        members = group_members(ms.group.name, table_today(ctx.calendar, ctx.bootstrap.get("teams") or []))
+
+    def keep(m: TeamMatch, played: bool) -> bool | None:
+        """Whether *m* is in the set; None when only the minutes could say and they are not known."""
         if ms.opponent and m.opponent not in {ctx.club_id(o) for o in ms.opponent}:
             return False
-        if ms.group is not None:
-            team_ids = [int(t["id"]) for t in ctx.bootstrap.get("teams") or []]
-            members = group_members(ms.group.name, table_today(ctx.calendar, team_ids))
+        if members is not None:
             if (m.opponent if ms.group.on == "opponent" else m.team) not in members:
                 return False
         if ms.venue is not None and m.home != (ms.venue == "home"):
@@ -300,20 +317,26 @@ def select_matches(selection: Selection, ctx: Context, which: str = "match_set")
             return True                                    # result and minutes are unknown until it is played
         if ms.result is not None and m.result != ms.result:
             return False
+        unknown = False
         for cond, who in players:
-            minutes = ctx.minutes.minutes(who["id"], m.fixture_id, m.gameweek) if ctx.minutes else 0
-            minutes = minutes or 0
-            if cond.condition == "played_60" and minutes < PLAYED_MINUTES:
-                return False
-            if cond.condition == "absent" and minutes != 0:
-                return False
-            if cond.condition == "started" and not (ctx.minutes and ctx.minutes.started(who["id"], m.fixture_id,
-                                                                                          m.gameweek)):
-                return False
-        return True
+            minutes = ctx.minutes.minutes(who["id"], m.fixture_id, m.gameweek)
+            if cond.condition == "started":
+                held = ctx.minutes.started(who["id"], m.fixture_id, m.gameweek)
+            elif minutes is None:
+                held = None                                # unknown, never 0
+            else:
+                held = minutes >= PLAYED_MINUTES if cond.condition == "played_60" else minutes == 0
+            if held is None:
+                unknown = True
+            elif not held:
+                return False                               # one condition that fails settles it
+        return None if unknown else True
 
-    done = [m for m in done if keep(m, True)]
+    judged = [(m, keep(m, True)) for m in done]
+    done = [m for m, held in judged if held]
+    unjudged = [m for m, held in judged if held is None]
     pending = [m for m in pending if keep(m, False)]
     if ms.last_matches is not None and ms.last_matches.of == "filtered":
         done = _last(done, ms.last_matches.n)
-    return Selected(tuple(done), tuple(pending), (), gameweeks, last_gws)
+        unjudged = _inside_span(unjudged, done, ms.last_matches.n)
+    return Selected(tuple(done), tuple(pending), (), gameweeks, last_gws, tuple(unjudged))

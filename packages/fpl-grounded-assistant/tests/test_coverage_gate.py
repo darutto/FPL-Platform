@@ -47,3 +47,12 @@ def test_a_double_gameweek_is_refused_by_player_venue_never_guessed(gate):
     report = gate.run_gate(composer=True)
     details = {qid: (outcome, detail) for _, qid, _, outcome, detail in report["rows"]}
     assert details["Q31"] == ("data_unavailable", "double_gameweek_split")
+
+
+def test_the_v2_gold_specs_answer_as_cards(gate):
+    """PR 6: a v2 spec is run to a card. A card of another shape than the one asked for is not counted as one."""
+    report = gate.run_gate(composer=True)
+    v2 = {e["id"] for e in GOLD["questions"] + GOLD["leo"] if "v2" in e}
+    outcomes = {qid: outcome for _, qid, _, outcome, _ in report["rows"] if qid in v2}
+    assert outcomes == {"Q6": "v2_not_executable", "Q29": "card_other_shape", "Q32": "card", "L4": "card",
+                        "L5": "card", "L8": "card"}

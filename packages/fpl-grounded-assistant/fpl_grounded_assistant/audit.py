@@ -157,6 +157,9 @@ class AuditEntry:
     # the key that joins this line to its shadow_logs/ row. None otherwise,
     # and then the serialised line carries no turn_id key at all.
     turn_id: str | None = None
+    # Door v2: the Jev pre-route's verdict (enums and counts), whatever the model then did. None (and no key in
+    # the line) with the door off.
+    query_preroute: dict | None = None
     # i125(b): what an evaluator-rejected turn served -- one of
     # orchestrator.RETRY_DELIVERIES (retry_synthesis / primary_kept /
     # retry_render), stamped where the answer was produced. None when the
@@ -196,10 +199,13 @@ def _token_components(tokens: dict[str, int]) -> tuple[int, int, int]:
     retry_input        = max(0, tokens.get("retry_input", 0))
     retry_output       = max(0, tokens.get("retry_output", 0))
     retry_cache_read   = max(0, tokens.get("retry_cache_read", 0))   # i130
+    reading_input      = max(0, tokens.get("reading_input", 0))      # the card's short reading
+    reading_output     = max(0, tokens.get("reading_output", 0))
+    reading_cache_read = max(0, tokens.get("reading_cache_read", 0))
     return (
-        primary_input + evaluator_input + retry_input,
-        primary_output + retry_output,
-        primary_cache_read + retry_cache_read,
+        primary_input + evaluator_input + retry_input + reading_input,
+        primary_output + retry_output + reading_output,
+        primary_cache_read + retry_cache_read + reading_cache_read,
     )
 
 
@@ -217,7 +223,8 @@ def estimate_usd_cost(
         ``primary_input``, ``primary_output``, ``primary_cache_read``,
         ``evaluator`` (treated as input), ``retry_input``, ``retry_output``,
         ``retry_cache_read`` (i130: the retry calls' cached share, priced
-        like ``primary_cache_read``),
+        like ``primary_cache_read``), ``reading_input``, ``reading_output``,
+        ``reading_cache_read`` (the card's short reading),
         ``total`` (ignored for cost — we sum components directly).
     model:
         Model id, a key of ``model_pricing.PRICING_PER_1M_BY_MODEL``. ``None``
@@ -312,6 +319,8 @@ def write_audit_entry(entry: AuditEntry, log_dir: str | None = None) -> None:
         entry_dict["card_prose_raw_answer_text"] = entry.card_prose_raw_answer_text
     if entry.turn_id is not None:
         entry_dict["turn_id"] = entry.turn_id
+    if entry.query_preroute is not None:
+        entry_dict["query_preroute"] = entry.query_preroute
     # i18n S0: additive and conditional, same reasoning.
     if entry.locale is not None:
         entry_dict["locale"] = entry.locale
@@ -417,6 +426,7 @@ def make_audit_entry(
     card_prose_dropped_lines: int | None = None,
     card_prose_raw_answer_text: str | None = None,
     turn_id: str | None = None,
+    query_preroute: dict | None = None,
     retry_delivery: str | None = None,
     locale: str | None = None,
     question_lang: str | None = None,
@@ -464,6 +474,7 @@ def make_audit_entry(
         card_prose_dropped_lines=card_prose_dropped_lines,
         card_prose_raw_answer_text=card_prose_raw_answer_text,
         turn_id=turn_id,
+        query_preroute=query_preroute,
         retry_delivery=retry_delivery,
         locale=locale,
         question_lang=question_lang,

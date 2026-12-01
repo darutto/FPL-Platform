@@ -21,9 +21,10 @@ from fpl_tool_runner.specs import ToolSpec
 from fpl_grounded_assistant import query_catalogue as cat
 from fpl_grounded_assistant import query_contract as contract
 from fpl_grounded_assistant.gw_live_cache import default_cache
+from fpl_grounded_assistant.orch_config import is_query_door_v2_enabled
 from fpl_grounded_assistant.query_brakes import apply_brakes
 from fpl_grounded_assistant.query_door_text import QUERY_DESCRIPTION, QUERY_PARAMETERS, QUERY_TOOL_NAME
-from fpl_grounded_assistant.query_engine import ZoneData, needed_gameweeks, run_query
+from fpl_grounded_assistant.query_engine import ZoneData, needed_gameweeks, run_query, selector_gameweeks
 from fpl_grounded_assistant.query_spec import QuerySpecError, parse_spec
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
 
@@ -82,8 +83,13 @@ def _today(bootstrap: dict[str, Any]) -> dt.date:
 
 
 def answer_call(args: Any, bootstrap: dict[str, Any]) -> dict[str, Any]:
-    """One ``query`` call -> the tool output ``{status, query, query_audit}``. Never raises."""
+    """One ``query`` call -> the tool output ``{status, query, query_audit}``. Never raises. With door v2 on, the
+    call is the v2 form (``query_tool_v2``)."""
     lang = "en" if bootstrap.get(LOCALE_KEY) == "en" else "es"
+    if is_query_door_v2_enabled():
+        from fpl_grounded_assistant.query_tool_v2 import answer_call_v2  # noqa: PLC0415
+
+        return answer_call_v2(args, bootstrap, lang)
     try:
         return _answer(args, bootstrap, lang)
     except QuerySpecError as error:
@@ -118,6 +124,14 @@ def run_spec(spec: Any, bootstrap: dict[str, Any], lang: str, unused: tuple[str,
     batch = cache.load(wanted, bootstrap) if wanted else None
     zones = _zone_data(bootstrap, lang) if cat.METRICS[spec.metric].group == "zone" else None
     return contract.build(spec, run_query(spec, bootstrap, batch, zones), bootstrap, lang, unused=unused)
+
+
+def run_over_selector(spec: Any, match_set: Any, bootstrap: dict[str, Any], calendar: Any) -> Any:
+    """The engine's result for a player ranking over a v2 match set: load its gameweeks, run it."""
+    wanted = selector_gameweeks(match_set, bootstrap, calendar)
+    cache = bootstrap.get(CACHE_KEY) or (default_cache() if wanted else None)
+    batch = cache.load(wanted, bootstrap) if wanted else None
+    return run_query(spec, bootstrap, batch, match_set=match_set, gameweeks=wanted)
 
 
 def _zone_data(bootstrap: dict[str, Any], lang: str) -> ZoneData | None:

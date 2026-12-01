@@ -5,7 +5,9 @@ synthetic league (``tests/query_golden/world.json``):
 
     spec    a v1 spec through the v1 engine: ``complete``, ``data_unavailable`` (it runs but this data cannot back
             it, e.g. a double gameweek it will not split), ``clarify``, or ``refused`` (unsupported / invalid)
-    v2      a v2 spec: its selection through ``select_matches`` (the card itself is the composer's, PR 4)
+    v2      a v2 spec through ``compose``, with made-up shots (one a side in every played match): ``card`` (a card
+            with data, in the shape asked for), ``card_other_shape`` (data, but not the template the spec hints:
+            not counted as answered), ``card_empty`` (nothing to draw), ``refused``, ``v2_not_executable``
     not_spec  not a spec by design (a tool, the solver, a prediction, no data): counted apart, with its reason
 
     python scripts/coverage_gate.py              # FPL_COMPOSER as set
@@ -53,10 +55,33 @@ def world() -> tuple[dict[str, Any], _Batch]:
     return raw["bootstrap"], _Batch(gameweeks)
 
 
+def shots(bootstrap: dict[str, Any], batch: _Batch) -> Any:
+    """Made-up shot rows and their manifest over the synthetic calendar: one shot a side in every finished match."""
+    import pandas as pd
+
+    from fpl_grounded_assistant.dataset_grains import store_shot_source
+    from fpl_grounded_assistant.match_selection import calendar_from_batch
+
+    name = {int(t["id"]): str(t["name"]) for t in bootstrap["teams"]}
+    rows, entries = [], []
+    for fixture in calendar_from_batch(batch):
+        if fixture.get("team_h_score") is None:
+            continue
+        fixture_id, home, away = int(fixture["id"]), name[int(fixture["team_h"])], name[int(fixture["team_a"])]
+        for team, against, at_home in ((home, away, True), (away, home, False)):
+            rows.append({"match_id": fixture_id, "shooting_team": team, "conceding_team": against,
+                         "is_home_shot": at_home, "player": "Synthetic", "minute": 10, "x": 0.8, "y": 0.5,
+                         "xg": 0.1, "situation": "Open Play", "shot_type": "Right Foot", "result": "Saved Shot"})
+        entries.append({"match_id": fixture_id, "fixture_id": fixture_id, "home": home, "away": away, "date": "",
+                        "ingested_at": "", "final": True, "shots_home": 1, "shots_away": 1})
+    return store_shot_source(pd.DataFrame(rows), {"matches": entries}, {v: k for k, v in name.items()})
+
+
 def _one(entry: dict[str, Any]) -> tuple[str, str]:
-    """(outcome, detail): complete | data_unavailable | clarify | refused | v2_selected | v2_not_executable |
-    not_spec."""
-    from fpl_grounded_assistant.match_selection import BatchMinutes, Context, calendar_from_batch, select_matches
+    """(outcome, detail): complete | data_unavailable | clarify | refused | card | card_other_shape | card_empty |
+    v2_not_executable | not_spec."""
+    from fpl_grounded_assistant.composer import ComposeData, compose
+    from fpl_grounded_assistant.match_selection import BatchMinutes, calendar_from_batch
     from fpl_grounded_assistant.query_engine import UNSUPPORTED, run_query
     from fpl_grounded_assistant.query_spec import QuerySpecError, parse_spec
     from fpl_grounded_assistant.query_spec_v2 import not_executable, parse_spec_v2
@@ -77,8 +102,17 @@ def _one(entry: dict[str, Any]) -> tuple[str, str]:
     blocked = not_executable(spec)
     if blocked:
         return "v2_not_executable", ",".join(blocked)
-    selected = select_matches(spec.selection, Context(bootstrap, calendar_from_batch(batch), BatchMinutes(batch)))
-    return ("v2_selected", f"{len(selected.matches)} matches") if selected.matches else ("refused", "no matches")
+    data = ComposeData(bootstrap, calendar_from_batch(batch), shots=shots(bootstrap, batch),
+                       minutes=BatchMinutes(batch), batch=batch)
+    card = compose(spec, data, "es")
+    level, template = card["fallback_level"], card["template"]
+    detail = f"{template} L{level}" + (f" {card['reason']}" if card["reason"] else "")
+    if level >= 4:
+        return "refused", detail
+    if level == 3:
+        return "card_empty", detail
+    hint = spec.presentation.template_hint
+    return ("card_other_shape" if hint and hint != template else "card"), detail
 
 
 def run_gate(composer: bool) -> dict[str, Any]:

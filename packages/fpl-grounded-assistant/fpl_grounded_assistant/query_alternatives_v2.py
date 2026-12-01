@@ -23,12 +23,14 @@ LABELS: dict[str, dict[str, str]] = {
            "away": "Fuera", "any_venue": "Casa y fuera", "any_opponent": "Todos los rivales",
            "any_result": "Todos", "any_player": "Todos los partidos",
            "chip.wider": "Toda la temporada", "chip.without_group": "Sin el grupo",
-           "chip.without_unresolved": "Sin los nombres no encontrados"},
+           "chip.without_unresolved": "Sin los nombres no encontrados",
+           "chip.without_unapplied": "Sin ese filtro"},
     "en": {"last_5": "Last 5", "last_10": "Last 10", "season": "Season", "home": "Home",
            "away": "Away", "any_venue": "Home & away", "any_opponent": "All opponents",
            "any_result": "All", "any_player": "All matches",
            "chip.wider": "Whole season", "chip.without_group": "Without the group",
-           "chip.without_unresolved": "Without unknown names"},
+           "chip.without_unresolved": "Without unknown names",
+           "chip.without_unapplied": "Without that filter"},
 }
 
 _PERIOD = (("last_5", _MS + "last_matches", {"n": 5, "of": "all"}),

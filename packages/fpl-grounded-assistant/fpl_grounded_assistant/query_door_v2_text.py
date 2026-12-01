@@ -1,0 +1,186 @@
+"""The query door v2's texts: the wire schema the model is offered and the prompt that points to it (composable
+answers, PR 6). Offered only with ``FPL_QUERY_DOOR_V2``; the v1 texts (``query_door_text``) are frozen and untouched.
+
+One call reads a whole message:
+
+    {parts: [{spec, quotes[], unclear?}], context_ignored[], not_expressible[], followup_of_card?}
+
+``spec`` is the v2 spec of ``query_spec_v2`` (``v`` may be left out). With ``followup_of_card`` the first part's
+``spec`` holds only what the message changes on the card on screen.
+
+Pure data: this module imports only the catalogue and the v2 vocabulary.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fpl_grounded_assistant import query_catalogue as cat
+from fpl_grounded_assistant import query_spec_v2 as v2
+from fpl_grounded_assistant.query_door_text import PROMPT_REPLACEMENTS, _OVERRIDE_END, _OVERRIDE_START
+from fpl_grounded_assistant.query_taps_v2 import PILL_PATHS
+
+MAX_PARTS = 5
+#: Fields with no default: the only ones a part may ask about.
+UNCLEAR_FIELDS = ("subject", "zone", "club", "flank")
+
+
+def _enum(values: Any, desc: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"type": "string", "enum": list(values)}
+    if desc:
+        out["description"] = desc
+    return out
+
+
+def _object(properties: dict[str, Any], desc: str | None = None, required: tuple[str, ...] = ()) -> dict[str, Any]:
+    out: dict[str, Any] = {"type": "object", "properties": properties}
+    if desc:
+        out["description"] = desc
+    if required:
+        out["required"] = list(required)
+    return out
+
+
+def _array(items: dict[str, Any], desc: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"type": "array", "items": items}
+    if desc:
+        out["description"] = desc
+    return out
+
+
+_TEXT = {"type": "string"}
+_NAMES = _array(_TEXT)
+_ZONES = tuple(sorted({z for areas in cat.ZONE_AREAS.values() for z in areas}))
+
+
+def _match_set(desc: str) -> dict[str, Any]:
+    return _object({
+        "window": _object({
+            "kind": _enum(v2.WINDOW_KINDS),
+            "value": {"description": "season: leave out; last_n/gw: integer; gw_range: [from,to]; since_date: MM-DD "
+                                     "(YYYY-MM-DD only if the user wrote the year); date_range: [YYYY-MM-DD, "
+                                     "YYYY-MM-DD] (a month is a range)."}}, required=("kind",)),
+        "last_matches": _object({"n": {"type": "integer", "description": "Leave out for 'form' / 'lately'."},
+                                 "of": _enum(v2.LAST_OF, "all: the last n matches, then the other filters ('of the "
+                                             "last 5, those v X'); filtered: the filters, then the last n ('the last "
+                                             "5 v X').")}),
+        "opponent": _array(_TEXT, "Rival clubs as written (any of them). With no period stated this means the last "
+                                  "meeting."),
+        "group": _object({"name": _enum(v2.GROUP_NAMES),
+                          "basis": _enum(v2.GROUP_BASES, "Only if the user said which table."),
+                          "on": _enum(v2.GROUP_ON, "opponent: matches against that group; subject: clubs in it.")},
+                         required=("name",)),
+        "venue": _enum(v2.VENUES),
+        "result": _enum(v2.RESULTS),
+        "players": _array(_object({"condition": _enum(v2.PLAYER_CONDITIONS), "player": _TEXT},
+                                  required=("condition", "player")), "Matches with or without a player."),
+    }, desc)
+
+
+def _spec() -> dict[str, Any]:
+    selection = _object({
+        "subject": _object({"kind": _enum(v2.SUBJECT_KINDS), "clubs": _NAMES, "players": _NAMES,
+                            "positions": _array(_enum(cat.POSITIONS)), "my_squad": {"type": "boolean"}},
+                           "Who the card is about, as written."),
+        "match_set": _match_set("Which matches. Leave out what the user did not say."),
+        "compare_to": _match_set("The SECOND set of matches, only with computation.shape comparison."),
+        "versus": _array(_TEXT, "Two subjects side by side on the same matches."),
+        "side": _enum(v2.SIDES, "Shots for the subject or against it."),
+        "events": _object({"zone": _enum(_ZONES, "The attacker's side."),
+                           "outcome": _array(_enum(v2.SHOT_OUTCOMES)), "body_part": _array(_enum(v2.BODY_PARTS)),
+                           "penalty": {"type": "boolean"}, "minute_range": _array({"type": "integer"}),
+                           "xg_range": _array({"type": "number"}), "shooter": _TEXT}, "Which shots count."),
+        "population": _array(_object({"field": _enum(f for f in cat.FILTER_FIELDS if f != "zone"),
+                                      "op": _enum(cat.OPS),
+                                      "value": {"description": "position GKP|DEF|MID|FWD; price in millions; club "
+                                                               "as written; owned_now percent or \"low\"; "
+                                                               "minutes_in_window integer; set_piece "
+                                                               + "|".join(cat.SET_PIECES) + "."}},
+                                     required=("field", "op", "value")),
+                             "Row filters of a ranking or a comparison. Only with computation."),
+    })
+    metrics = list(cat.METRICS)
+    computation = _object({
+        "metric": _enum(metrics, "The statistic asked for; team_ ids at team grain. If no id means it, do not pick "
+                                 "the nearest: report it in not_expressible."),
+        "operator": _enum(cat.OPERATORS), "metric_minus": _enum(metrics), "metric_plus": _enum(metrics),
+        "area": _enum(cat.ZONE_AREAS, "Only with the team_zone_ metrics; left and right are the ATTACKER's."),
+        "shape": _enum(cat.SHAPES), "order": _enum(("asc", "desc")), "top_n": {"type": "integer"},
+    }, "The arithmetic. Leave the whole object out for a view that only shows data (a shot map).", ("metric",))
+    presentation = _object({"template_hint": _enum(v2.TEMPLATES), "extras": _NAMES,
+                            "reading": _enum(v2.READINGS, "short only when the user asks for an opinion.")})
+    return _object({"selection": selection, "computation": computation, "presentation": presentation,
+                    "cleared": _array(_enum(PILL_PATHS), "Follow-up only: dimensions the user removed.")})
+
+
+def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
+    """(description, parameters) of the v2 ``query`` tool."""
+    desc = (
+        "The one tool for questions that show, rank, list, total or compare players or teams on statistics or "
+        "shots, over any set of matches. Read the WHOLE message in this one call. Make one part per separate "
+        f"analysis the user asks for (at most {MAX_PARTS}), each complete on its own, with `quotes`: words copied "
+        "from the message that state it. Fill a field only with what the user stated; code applies the defaults and "
+        "shows them. Background the user gives that asks for nothing (their own squad, their mood) goes in "
+        "context_ignored, never in a spec. A constraint the form cannot state goes in not_expressible with its kind "
+        "and the index of the part it restricts. Set `unclear` on a part only when it needs one of these and the "
+        "message does not settle it: subject (no club or player to look at), zone (which area), club (a name that "
+        "fits two clubs), flank (a side said from the defence's point of view, such as 'their right'; give the side "
+        "word in unclear.side). Every other gap has a default: do not ask. "
+        "If the message changes the card on screen instead of asking something new, set followup_of_card and put in "
+        "the first part's spec ONLY what changes. "
+        "Ownership as it was AT THAT TIME is not_expressible with kind ownership_then. "
+        "Phrases that name one metric: " + "; ".join(f"'{k}' = {t}" for k, t in cat.METRIC_PHRASES.items()) + "."
+    )
+    part = _object({
+        "spec": _spec(),
+        "quotes": _array(_TEXT, "Words copied from the message, at most 12 each."),
+        "unclear": _object({"field": _enum(UNCLEAR_FIELDS), "side": _enum(("left", "right")), "quote": _TEXT},
+                           required=("field",)),
+    }, required=("spec", "quotes"))
+    parameters = {
+        "type": "object",
+        "properties": {
+            "parts": _array(part, "One per analysis asked for, in the order asked."),
+            "context_ignored": _array(_object({"quote": _TEXT}, required=("quote",))),
+            "not_expressible": _array(_object({"kind": _enum(cat.UNSUPPORTED_KINDS), "quote": _TEXT,
+                                               "part": {"type": "integer", "description": "Index of the part, from 0."}},
+                                              required=("kind", "quote"))),
+            "followup_of_card": {"type": "boolean"},
+        },
+        "required": ["parts"],
+        "additionalProperties": False,
+    }
+    return desc, parameters
+
+
+QUERY_V2_DESCRIPTION, QUERY_V2_PARAMETERS = build_query_v2_parameters()
+
+OVERRIDE_BLOCK_V2 = (
+    "QUERY OVERRIDE (highest tool-routing priority):\n"
+    "  - Any request to show, rank, order, list, total or compare players OR teams on a statistic or on shots,\n"
+    "    over any set of matches, and any change to the card on screen\n"
+    "    → call query FIRST and as the ONLY tool, ONCE for the whole message: one part per analysis asked for.\n"
+    "    Fill only what the user stated; each part quotes the words that state it.\n"
+    "  - Never choose another tool from keyword overlap in the metric (for example, do\n"
+    "    not choose a gameweek tool because the requested metric mentions gameweek/jornada).\n"
+    "  - If the metric is unfamiliar or no listed id means it, do not pick the nearest id: report it in\n"
+    "    not_expressible. Do not synthesize an answer from other data or fail silently.\n"
+)
+
+#: Put before the question when the UI sent the card on screen (``query_context``).
+CARD_ON_SCREEN_NOTE = "[Card on screen, as a query spec: {spec}]\n"
+#: Put before the question when the pre-route says the message asks for several things.
+SPLIT_NOTE = "[This message asks for several things: one query call, one part for each.]\n"
+
+
+def rewrite_prompt_v2(base: str) -> str:
+    """The orchestrator prompt with door v2 on. Raises if an anchor moved, as v1's rewrite does."""
+    start = base.index(_OVERRIDE_START)
+    end = base.index(_OVERRIDE_END, start) + len(_OVERRIDE_END)
+    out = base[:start] + OVERRIDE_BLOCK_V2 + base[end:]
+    for old, new in PROMPT_REPLACEMENTS:
+        if out.count(old) != 1:
+            raise RuntimeError(f"query door v2: prompt anchor not found exactly once: {old[:40]!r}")
+        out = out.replace(old, new)
+    if "rank_players_by_metric" in out:
+        raise RuntimeError("query door v2: the prompt still names the withdrawn ranking tool")
+    return out

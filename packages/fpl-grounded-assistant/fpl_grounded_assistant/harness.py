@@ -1481,6 +1481,9 @@ def ask_v2(
                 # caller that does not pass it gets ``question`` as the raw text.
                 raw_question=raw_question if raw_question is not None else question,
             )
+            # Door v2: stamped before any branch, so the audit has it on every path out of this turn.
+            if getattr(orch_result, "query_preroute", None) is not None:
+                routing_trace["query_preroute"] = orch_result.query_preroute
         except Exception as exc:  # noqa: BLE001  — defensive; ask_orchestrated never raises
             routing_trace["branch"]                  = "unsupported"
             routing_trace["orchestrator_outcome"]    = "exception"
@@ -1617,6 +1620,11 @@ def ask_v2(
                     "retry_input": orch_result.retry_input_tokens,
                     "retry_output": orch_result.retry_output_tokens,
                     "retry_cache_read": orch_result.retry_cache_read_tokens,
+                    # The short reading's own call: present only when one ran.
+                    **({"reading_input": orch_result.reading_input_tokens,
+                        "reading_output": orch_result.reading_output_tokens,
+                        "reading_cache_read": orch_result.reading_cache_read_tokens}
+                       if orch_result.reading_input_tokens or orch_result.reading_output_tokens else {}),
                     "total": orch_result.total_tokens,
                 },
                 "routing_trace": routing_trace,

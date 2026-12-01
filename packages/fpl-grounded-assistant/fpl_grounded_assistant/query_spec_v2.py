@@ -546,15 +546,81 @@ def v1_match_set(ms: MatchSet) -> list[dict[str, Any]]:
     return [{"pred": p["pred"], "value": p["value"]} for p in out] if out else [{"pred": "season", "value": True}]
 
 
+#: How a card is built: v1's arithmetic, a team series over score rows, or a view with no arithmetic.
+PATHS = ("v1", "series", "map")
+
+
+def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
+    """The stated fields *path* (:data:`PATHS`) has no way to apply. A card is never built over one of them: it is
+    refused and the field is named. A field is applied or refused, never dropped.
+
+    ``presentation`` is not listed: it never changes a number.
+    """
+    sel = spec.selection
+    found = {
+        # On a map one player is the shooter filter (:func:`map_events`); two, or another shooter, cannot be.
+        "subject.players": (not _one_shooter(sel) if path == "map" and sel.subject.players
+                            else bool(sel.subject.players)),
+        "subject.my_squad": sel.subject.my_squad,
+        "versus": sel.versus is not None,
+    }
+    if path == "map":                     # shots: clubs, match set, side and events apply
+        found["subject.positions"] = bool(sel.subject.positions)
+        found["compare_to"] = sel.compare_to is not None
+    else:                                 # arithmetic: no shot predicate applies
+        found["side"] = sel.side is not None
+        found["events"] = sel.events is not None
+        found["subject.positions"] = bool(sel.subject.positions) and sel.subject.kind == "team"
+    if path == "series":                  # score rows: one club's, no row filter, no area, one list
+        # No club, or several, would add different clubs' matches into one total. The contract has no way to say
+        # "the league" on purpose, so no spec can ask for that total.
+        found["subject.clubs"] = len(sel.subject.clubs) != 1
+        found["population"] = bool(sel.population)
+        found["compare_to"] = sel.compare_to is not None
+        found["computation.area"] = spec.computation is not None and spec.computation.area is not None
+    return tuple(name for name, stated in found.items() if stated)
+
+
+def _one_shooter(sel: Selection) -> bool:
+    if len(sel.subject.players) != 1:
+        return False
+    shooter = sel.events.shooter if sel.events is not None else None
+    return shooter is None or shooter.casefold() == sel.subject.players[0].casefold()
+
+
+def map_events(spec: QuerySpecV2) -> Events | None:
+    """The shot filter a map applies: ``events``, with a subject player as its shooter (the same meaning). Only for
+    a spec :func:`unsayable` accepts on the map."""
+    sel = spec.selection
+    if not sel.subject.players:
+        return sel.events
+    return replace(sel.events or Events(), shooter=sel.subject.players[0])
+
+
+def _row_filter(field_name: str, values: tuple[str, ...]) -> dict[str, Any]:
+    return ({"field": field_name, "op": "eq", "value": values[0]} if len(values) == 1
+            else {"field": field_name, "op": "in", "value": list(values)})
+
+
 def to_v1(spec: QuerySpecV2) -> QuerySpec:
-    """A v2 spec that v1 can say, as v1 (the inverse of :func:`from_v1`). :class:`QuerySpecError` otherwise."""
+    """A v2 spec that v1 can say, as v1 (the inverse of :func:`from_v1`). :class:`QuerySpecError` otherwise: for
+    arithmetic v1 does not have, and for any field it cannot apply (:func:`unsayable`). The subject's clubs and
+    positions are v1's row filters."""
     c = spec.computation
     if c is None:
         raise QuerySpecError("not_expressible", "v1.computation")
+    lost = unsayable(spec, "v1")
+    if lost:
+        raise QuerySpecError("not_expressible", f"v1.{lost[0]}")
+    filters = [f.to_dict() for f in spec.selection.population]
+    for field_name, values in (("club", spec.selection.subject.clubs),
+                               ("position", spec.selection.subject.positions)):
+        if values:
+            filters.append(_row_filter(field_name, values))
     raw: dict[str, Any] = {"metric": c.metric, "operator": c.operator, "shape": c.shape, "order": c.order,
                            "top_n": c.top_n, "grain": spec.selection.subject.kind,
                            "match_set": v1_match_set(spec.selection.match_set),
-                           "filters": [f.to_dict() for f in spec.selection.population]}
+                           "filters": filters}
     for key in ("metric_minus", "metric_plus"):
         if getattr(c, key) is not None:
             raw[key] = getattr(c, key)
@@ -563,6 +629,24 @@ def to_v1(spec: QuerySpecV2) -> QuerySpec:
     if spec.selection.compare_to is not None:
         raw["compare_to"] = v1_match_set(spec.selection.compare_to)
     return parse_spec(raw)
+
+
+def over_selector(spec: QuerySpecV2) -> tuple[QuerySpec, MatchSet] | None:
+    """A player ranking over a match set v1 cannot say (``last_matches``, opponents, a group, a date range), as
+    (v1's spec for the arithmetic, the v2 match set for ``select_matches``). None for anything else.
+
+    The v1 spec keeps the conditions v1 can say (venue, result, player conditions), so the engine resolves its
+    names and applies its floors as always; its window is only a placeholder, the selector takes the v2 set.
+    Raises :class:`QuerySpecError` like :func:`to_v1` for a field no ranking can apply."""
+    c = spec.computation
+    if (c is None or c.shape != "list" or spec.selection.subject.kind != "player"
+            or cat.METRICS[c.metric].group != "additive"):
+        return None
+    ms = spec.selection.match_set
+    sayable = replace(ms, window=Window("season"), last_matches=None, opponent=(), group=None)
+    if sayable == replace(ms, window=Window("season")) and ms.window.kind != "date_range":
+        return None                                          # v1 can say all of it: to_v1 is the path
+    return to_v1(replace(spec, selection=replace(spec.selection, match_set=sayable))), ms
 
 
 def not_executable(spec: QuerySpecV2) -> tuple[str, ...]:

@@ -326,6 +326,10 @@ class AskRequest(BaseModel):
     #: Client input: validated field by field in ``plan_followup.sanitize_plan_state``.
     plan_state: dict[str, Any] | None = None
 
+    #: Door v2: the ``spec`` of the card on screen, sent back so a typed follow-up edits that card. Client input:
+    #: parsed strictly by ``parse_spec_v2`` before anything reads it.
+    query_context: dict[str, Any] | None = None
+
 
 class AskResponse(BaseModel):
     """FinalResponse-compatible JSON response.
@@ -2598,6 +2602,9 @@ def ask(req: AskRequest, request: Request) -> AskResponse:
     if req.plan_state is not None:
         _turn_bootstrap = dict(_turn_bootstrap)
         _turn_bootstrap["_plan_state"] = req.plan_state
+    if req.query_context is not None:                    # door v2: the spec of the card on screen
+        _turn_bootstrap = dict(_turn_bootstrap)
+        _turn_bootstrap["_query_context"] = dict(req.query_context)
     ask_v2_dict: dict[str, Any] = _ask_v2(
         effective_question,
         _turn_bootstrap,
@@ -2682,6 +2689,7 @@ def ask(req: AskRequest, request: Request) -> AskResponse:
         card_prose_raw_answer_text=ask_v2_dict.get("card_prose_raw_answer_text"),
         # i116: present only when the Jev shadow ran on this turn.
         turn_id=_routing_trace.get("jev_shadow_turn_id"),
+        query_preroute=_routing_trace.get("query_preroute"),
         locale=locale,
         question_lang=_question_lang,
         # Same routing_trace keys the harness stamps; absent -> None -> no key in the line.
@@ -2888,6 +2896,9 @@ def session_ask(session_id: str, req: AskRequest, request: Request) -> SessionAs
     if req.main_league_id is not None:
         _session_bootstrap = dict(_session_bootstrap)
         _session_bootstrap["_my_league_id"] = req.main_league_id
+    if req.query_context is not None:                    # door v2: the spec of the card on screen
+        _session_bootstrap = dict(_session_bootstrap)
+        _session_bootstrap["_query_context"] = dict(req.query_context)
 
     if req.selected_player_id is not None:
         r = entry.session.respond_to_selected_player_id(
@@ -2984,6 +2995,8 @@ def session_ask(session_id: str, req: AskRequest, request: Request) -> SessionAs
         guarded_raw_answer_text=_sess_guarded_raw,
         **_sess_prose,
         turn_id=_sess_turn_id,
+        query_preroute=((_sess_orch.get("routing_trace") or {}).get("query_preroute")
+                        if _sess_orch is not None else None),
         locale=locale,
         question_lang=_question_lang,
         # Same routing_trace keys /ask projects; None (no key in the line) when ask_v2 did not run.
