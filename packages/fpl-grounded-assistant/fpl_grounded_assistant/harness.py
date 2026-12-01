@@ -1481,6 +1481,9 @@ def ask_v2(
                 # caller that does not pass it gets ``question`` as the raw text.
                 raw_question=raw_question if raw_question is not None else question,
             )
+            # Door v2: stamped before any branch, so the audit has it on every path out of this turn.
+            if getattr(orch_result, "query_preroute", None) is not None:
+                routing_trace["query_preroute"] = orch_result.query_preroute
         except Exception as exc:  # noqa: BLE001  — defensive; ask_orchestrated never raises
             routing_trace["branch"]                  = "unsupported"
             routing_trace["orchestrator_outcome"]    = "exception"

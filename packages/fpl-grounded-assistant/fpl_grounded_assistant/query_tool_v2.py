@@ -40,6 +40,12 @@ BLOCK_VERSION = 2
 ANSWERED, CLARIFICATION, NOT_SUPPORTED, PENDING = "answered", "clarification", "not_supported", "pending"
 PART_STATES = (ANSWERED, CLARIFICATION, NOT_SUPPORTED, PENDING)
 MAX_CHIPS = 2
+#: Why a part is ``not_supported``, for the audit and the UI (``reason`` keeps the exact id):
+#: a base that does not execute today, a constraint the form cannot state (the ownership of a past moment too),
+#: a past season, a metric this selection cannot compute yet, or a view (``template_hint``) the composer cannot draw.
+UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE = (
+    "unsupported_base", "not_expressible", "past_season", "unsupported_metric", "unsupported_template")
+NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE)
 
 #: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
 CONTEXT_KEY = "_query_context"
@@ -61,6 +67,7 @@ WORDS: dict[str, dict[str, Any]] = {
                  "group_promoted": "los recién ascendidos",
                  "group_basis_table_before_match": "la tabla antes de cada partido",
                  "group_basis_last_season_final": "la tabla de la temporada pasada"},
+        "view": "esa vista",
         "pending": "Esta parte no la he podido calcular ahora.",
         "unread": "No he usado: {names}.",
         "nothing": "No he entendido bien la consulta. ¿Puedes decirlo de otra forma?",
@@ -78,6 +85,7 @@ WORDS: dict[str, dict[str, Any]] = {
                  "group_promoted": "promoted clubs",
                  "group_basis_table_before_match": "the table before each match",
                  "group_basis_last_season_final": "last season's table"},
+        "view": "that view",
         "pending": "I couldn't work this part out right now.",
         "unread": "Not used: {names}.",
         "nothing": "I did not quite get that. Can you say it another way?",
@@ -92,16 +100,20 @@ class _Part:
     spec: QuerySpecV2 | None = None
     state: str | None = None                  # None: still to be run
     reason: str | None = None
+    reason_kind: str | None = None            # NOT_SUPPORTED_KINDS, only when not_supported
     message: str | None = None
     chips: list[dict[str, Any]] = field(default_factory=list)
     card: dict[str, Any] | None = None
 
-    def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None) -> None:
-        self.state, self.reason, self.message = state, reason, message
+    def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None,
+            kind: str | None = None) -> None:
+        assert (state == NOT_SUPPORTED) == (kind in NOT_SUPPORTED_KINDS), (state, kind)
+        self.state, self.reason, self.message, self.reason_kind = state, reason, message, kind
         self.chips = list(chips or [])[:MAX_CHIPS]
 
     def to_dict(self) -> dict[str, Any]:
-        return {"state": self.state, "reason": self.reason, "message": self.message, "quotes": self.quotes,
+        return {"state": self.state, "reason": self.reason, "reason_kind": self.reason_kind,
+                "message": self.message, "quotes": self.quotes,
                 "spec": self.spec.to_dict() if self.spec is not None else None, "chips": self.chips,
                 "card": self.card}
 
@@ -222,6 +234,13 @@ def _lacks_subject(spec: QuerySpecV2) -> bool:
             and not sel.subject.my_squad and (sel.events is None or sel.events.shooter is None))
 
 
+def _unsupported_template(part: _Part, lang: str) -> None:
+    """The view asked for is not one the composer can draw. No card: another view would answer another question."""
+    part.card = None
+    part.end(NOT_SUPPORTED, f"template_{part.spec.presentation.template_hint}",
+             WORDS[lang]["not_supported"].format(what=WORDS[lang]["view"]), kind=UNSUPPORTED_TEMPLATE)
+
+
 def _name_question(part: _Part, mention: Any, bootstrap: Mapping[str, Any], lang: str) -> None:
     """B2: a name the part's own words hold and its spec does not use."""
     w, spec, chips = WORDS[lang], part.spec, []
@@ -266,7 +285,8 @@ def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstra
     blocked = not_executable(part.spec)
     if blocked:
         part.end(NOT_SUPPORTED, blocked[0],
-                 w["not_supported"].format(what=", ".join(w["what"].get(b, b) for b in blocked)))
+                 w["not_supported"].format(what=", ".join(w["what"].get(b, b) for b in blocked)),
+                 kind=UNSUPPORTED_BASE)
         return
     held = [str(r["kind"]) for r in reports
             if r.get("part") == index or (r.get("part") is None and count == 1)]
@@ -278,10 +298,14 @@ def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstra
     if held:
         names = contract.WORDS[lang]["kinds"]
         part.end(NOT_SUPPORTED, held[0], w["not_supported"].format(
-            what=", ".join(names.get(k, k) for k in dict.fromkeys(held))))
+            what=", ".join(names.get(k, k) for k in dict.fromkeys(held))),
+            kind=PAST_SEASON if held[0] == "past_season" else NOT_EXPRESSIBLE)
         return
     if date_problem:
         part.end(CLARIFICATION, date_problem, w["ask"]["date"])
+        return
+    if part.spec.computation is None and part.spec.presentation.template_hint not in (None, "map"):
+        _unsupported_template(part, lang)
         return
     if _lacks_subject(part.spec):
         teams = {int(t["id"]): t for t in bootstrap.get("teams") or []}
@@ -294,12 +318,16 @@ def _compose(part: _Part, data: ComposeData, lang: str) -> None:
     card = compose(part.spec, data, lang)
     part.card = card
     level, reason = card["fallback_level"], card["reason"]
+    hint = part.spec.presentation.template_hint
+    if level <= LEVEL_EMPTY and hint is not None and card["template"] != hint:
+        _unsupported_template(part, lang)
+        return
     if level == LEVEL_ERROR:
         part.end(PENDING, reason or "composer_error", WORDS[lang]["pending"])
     elif level == LEVEL_UNSUPPORTED:
         text = next((b["fallback_text"] for b in card["blocks"] if b["id"] == "SummaryLine"), None)
         if reason == "metric_over_v2_selection":
-            part.end(NOT_SUPPORTED, reason, text, card["chips"])
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_METRIC)
         elif str(reason).endswith("_ambiguous"):
             part.end(CLARIFICATION, reason, text, card["chips"])
         else:
@@ -416,7 +444,7 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
              "unread": unread, "followup_of_card": is_followup, "parts_dropped": dropped}
     audit: dict[str, Any] = {
         "state": state, "reason": reason, "brake": None, "door": BLOCK_VERSION, "followup": is_followup,
-        "parts": [{"state": p.state, "reason": p.reason,
+        "parts": [{"state": p.state, "reason": p.reason, "reason_kind": p.reason_kind,
                    "fallback_level": p.card["fallback_level"] if p.card else None} for p in parts],
     }
     # The two budgets are counted apart: what it cost to read the question, and what it cost to write a reading

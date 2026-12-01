@@ -25,7 +25,7 @@ from fpl_grounded_assistant.query_turn_v2 import prepare_turn
 from fpl_grounded_assistant.quota import reset_quota
 
 from test_composer import world
-from test_query_door import Script, calls
+from test_query_door import Script, calls, says
 
 FLAGS = ("FPL_QUERY_DOOR_V2", "FPL_QUERY_LAYER", "FPL_COMPOSER", "FOOTBALL_INTELLIGENCE_ENABLED")
 
@@ -139,6 +139,63 @@ def test_what_does_not_execute_today_has_its_own_state_and_keeps_the_spec(monkey
     found = out["query"]["parts"][0]
     assert (found["state"], found["reason"]) == ("not_supported", reason)
     assert found["spec"] == parse_spec_v2({**spec, "v": 2}).to_dict() and found["card"] is None
+    assert found["reason_kind"] == "unsupported_base" == out["query_audit"]["parts"][0]["reason_kind"]
+
+
+@pytest.mark.parametrize("spec, text, kind", [
+    ({**club("Alder Town", opponent=["Birch City"]), "computation": {"metric": "team_expected_goals"}},
+     "Alder Town against Birch City", "unsupported_metric"),
+    (club("Alder Town", window={"kind": "since_date", "value": "2020-09-01"}), "Alder Town since September 2020",
+     "past_season"),
+])
+def test_the_other_kinds_of_not_supported_are_told_apart(monkeypatch, spec, text, kind):
+    data = world()
+    data.bootstrap["events"][0]["deadline_time"] = "2026-08-14T17:30:00Z"
+    on(monkeypatch)
+    out = query_tool.answer_call({"parts": [part(spec, text)]}, {
+        **data.bootstrap, "_question": text, "_query_today": dt.date(2026, 10, 10), door.DATA_KEY: data})
+    found = out["query"]["parts"][0]
+    assert (found["state"], found["reason_kind"]) == ("not_supported", kind), found["reason"]
+
+
+@pytest.mark.parametrize("surface", ["ask", "session"])
+def test_the_pre_route_is_audited_when_the_model_never_calls_query(monkeypatch, surface):
+    audit, client, url = http(monkeypatch, Script(says("hello"), says("hello")), surface)
+    client.post(url, json={"question": "hello there", "locale": "en"})
+    assert [e.query_preroute["reason"] for e in audit] == ["no_api_key"]
+
+
+@pytest.mark.parametrize("spec", [
+    {"selection": {"subject": {"kind": "player"}, "match_set": {"last_matches": {"n": 5, "of": "all"}}}},
+    club("Alder Town", last_matches={"n": 5, "of": "all"}),
+], ids=["no_club", "with_a_club"])
+def test_a_ranking_asked_of_a_view_with_no_ranking_is_never_answered_with_a_map(monkeypatch, spec):
+    text = "Alder Town most shots in the last 5"
+    out = run(monkeypatch, text, [part({**spec, "presentation": {"template_hint": "ranking"}}, text)],
+              context_ignored=[{"quote": text}])
+    found = out["query"]["parts"][0]
+    assert (found["state"], found["reason"], found["reason_kind"]) == (
+        "not_supported", "template_ranking", "unsupported_template")
+    assert found["card"] is None and found["spec"]["presentation"]["template_hint"] == "ranking"
+    assert project(out["query"])["outcome"] != "ok"
+
+
+def test_a_card_of_another_template_than_the_one_asked_for_is_dropped(monkeypatch):
+    spec = {**club("Alder Town"), "computation": {"metric": "team_goals"},
+            "presentation": {"template_hint": "zone"}}
+    data = world()
+    monkeypatch.setattr(door, "compose", lambda *_a: {"fallback_level": 1, "reason": None, "template": "ranking"})
+    on(monkeypatch)
+    out = query_tool.answer_call({"parts": [part(spec, "Alder Town")]},
+                                 {**data.bootstrap, "_question": "Alder Town", door.DATA_KEY: data})
+    found = out["query"]["parts"][0]
+    assert (found["state"], found["reason_kind"], found["card"]) == ("not_supported", "unsupported_template", None)
+
+
+def test_the_view_asked_for_is_answered_when_the_composer_draws_it(monkeypatch):
+    spec = {**club("Alder Town"), "presentation": {"template_hint": "map"}}
+    out = run(monkeypatch, "Alder Town shot map", [part(spec, "Alder Town shot map")])
+    assert states(out) == ["answered"] and out["query"]["parts"][0]["card"]["template"] == "map"
 
 
 def test_a_part_that_fails_never_sinks_the_rest(monkeypatch):
@@ -161,8 +218,8 @@ def test_a_constraint_the_form_cannot_state_holds_back_only_its_part(monkeypatch
     out = run(monkeypatch, "Alder Town shots in winning streaks. Cedar Rovers shots",
               [part(club("Alder Town"), "Alder Town shots"), part(club("Cedar Rovers"), "Cedar Rovers shots")],
               not_expressible=[{"kind": "streak", "quote": "winning streaks", "part": 0}])
-    assert [(p["state"], p["reason"]) for p in out["query"]["parts"]] == [("not_supported", "streak"),
-                                                                          ("answered", None)]
+    assert [(p["state"], p["reason"], p["reason_kind"]) for p in out["query"]["parts"]] == [
+        ("not_supported", "streak", "not_expressible"), ("answered", None, None)]
 
 
 @pytest.mark.parametrize("side, first, second", [("right", "flank_left", "flank_right"),
@@ -333,8 +390,8 @@ def test_a_card_context_that_does_not_parse_reaches_neither_model_nor_door(monke
 
 # ------------------------------------------------------------------------------------------------ over HTTP
 
-@pytest.mark.parametrize("surface", ["ask", "session"])
-def test_over_http_one_model_call_answers_a_follow_up_and_audits_the_budgets(monkeypatch, surface):
+def http(monkeypatch, script, surface):
+    """(audit entries, client, url) with the door on, a scripted model and the made-up league."""
     on(monkeypatch)
     monkeypatch.setenv("FPL_ORCH_ENABLED", "1")
     monkeypatch.setenv("FPL_ORCH_PROVIDER", "anthropic")
@@ -348,14 +405,20 @@ def test_over_http_one_model_call_answers_a_follow_up_and_audits_the_budgets(mon
     reset_quota()
     audit: list = []
     monkeypatch.setattr(fpl_server, "write_audit_entry", audit.append)
-    stated = {"selection": {"match_set": {"opponent": ["Cedar Rovers"]}}}
-    script = Script(calls(("query", {"parts": [part(stated, "against Cedar Rovers")], "followup_of_card": True})))
     monkeypatch.setattr(orch_mod, "_get_anthropic_client", lambda **_k: script)
-    context = parse_spec_v2({**club("Alder Town", opponent=["Birch City"]), "v": 2}).to_dict()
     client = TestClient(fpl_server.app)
     url = "/ask"
     if surface == "session":
         url = f"/session/{client.post('/session', json={}).json()['session_id']}/ask"
+    return audit, client, url
+
+
+@pytest.mark.parametrize("surface", ["ask", "session"])
+def test_over_http_one_model_call_answers_a_follow_up_and_audits_the_budgets(monkeypatch, surface):
+    stated = {"selection": {"match_set": {"opponent": ["Cedar Rovers"]}}}
+    script = Script(calls(("query", {"parts": [part(stated, "against Cedar Rovers")], "followup_of_card": True})))
+    audit, client, url = http(monkeypatch, script, surface)
+    context = parse_spec_v2({**club("Alder Town", opponent=["Birch City"]), "v": 2}).to_dict()
     body = client.post(url, json={"question": "And against Cedar Rovers?", "locale": "en",
                                   "query_context": context}).json()
     fpl_server._sessions.clear()
@@ -366,5 +429,6 @@ def test_over_http_one_model_call_answers_a_follow_up_and_audits_the_budgets(mon
     assert body["outcome"] == "ok" and body["final_text"] == final_text(body["query"])
     logged = [c["query"] for e in audit for c in e.tool_calls if c.get("query")]
     assert logged[0]["budget"]["interpretation_calls"] == 1
+    assert audit[-1].query_preroute == logged[0]["budget"]["preroute"]
     assert logged[0]["budget"]["preroute"] == {"decision": "single", "reason": "no_api_key", "called": False,
                                                "confidence": None, "latency_ms": None, "input_tokens": None}

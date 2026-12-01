@@ -157,6 +157,9 @@ class AuditEntry:
     # the key that joins this line to its shadow_logs/ row. None otherwise,
     # and then the serialised line carries no turn_id key at all.
     turn_id: str | None = None
+    # Door v2: the Jev pre-route's verdict (enums and counts), whatever the model then did. None (and no key in
+    # the line) with the door off.
+    query_preroute: dict | None = None
     # i125(b): what an evaluator-rejected turn served -- one of
     # orchestrator.RETRY_DELIVERIES (retry_synthesis / primary_kept /
     # retry_render), stamped where the answer was produced. None when the
@@ -312,6 +315,8 @@ def write_audit_entry(entry: AuditEntry, log_dir: str | None = None) -> None:
         entry_dict["card_prose_raw_answer_text"] = entry.card_prose_raw_answer_text
     if entry.turn_id is not None:
         entry_dict["turn_id"] = entry.turn_id
+    if entry.query_preroute is not None:
+        entry_dict["query_preroute"] = entry.query_preroute
     # i18n S0: additive and conditional, same reasoning.
     if entry.locale is not None:
         entry_dict["locale"] = entry.locale
@@ -417,6 +422,7 @@ def make_audit_entry(
     card_prose_dropped_lines: int | None = None,
     card_prose_raw_answer_text: str | None = None,
     turn_id: str | None = None,
+    query_preroute: dict | None = None,
     retry_delivery: str | None = None,
     locale: str | None = None,
     question_lang: str | None = None,
@@ -464,6 +470,7 @@ def make_audit_entry(
         card_prose_dropped_lines=card_prose_dropped_lines,
         card_prose_raw_answer_text=card_prose_raw_answer_text,
         turn_id=turn_id,
+        query_preroute=query_preroute,
         retry_delivery=retry_delivery,
         locale=locale,
         question_lang=question_lang,
