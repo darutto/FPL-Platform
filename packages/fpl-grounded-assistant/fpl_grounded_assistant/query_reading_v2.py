@@ -71,8 +71,8 @@ WORDS: dict[str, dict[str, str]] = {
 
 def _gws(selected: Selected | None, of: str = "filtered") -> tuple[int, ...] | None:
     """The gameweeks to name; None when nothing was selected (a refusal), which is not «no matches»."""
-    if selected is None:
-        return None
+    if selected is None or (not selected.matches and selected.unknown):
+        return None                      # nothing was selected, or nothing could be judged: not «no matches»
     if of == "all":
         return selected.last_gameweeks
     return tuple(sorted({m.gameweek for m in selected.matches}))
