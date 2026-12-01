@@ -631,6 +631,24 @@ def to_v1(spec: QuerySpecV2) -> QuerySpec:
     return parse_spec(raw)
 
 
+def over_selector(spec: QuerySpecV2) -> tuple[QuerySpec, MatchSet] | None:
+    """A player ranking over a match set v1 cannot say (``last_matches``, opponents, a group, a date range), as
+    (v1's spec for the arithmetic, the v2 match set for ``select_matches``). None for anything else.
+
+    The v1 spec keeps the conditions v1 can say (venue, result, player conditions), so the engine resolves its
+    names and applies its floors as always; its window is only a placeholder, the selector takes the v2 set.
+    Raises :class:`QuerySpecError` like :func:`to_v1` for a field no ranking can apply."""
+    c = spec.computation
+    if (c is None or c.shape != "list" or spec.selection.subject.kind != "player"
+            or cat.METRICS[c.metric].group != "additive"):
+        return None
+    ms = spec.selection.match_set
+    sayable = replace(ms, window=Window("season"), last_matches=None, opponent=(), group=None)
+    if sayable == replace(ms, window=Window("season")) and ms.window.kind != "date_range":
+        return None                                          # v1 can say all of it: to_v1 is the path
+    return to_v1(replace(spec, selection=replace(spec.selection, match_set=sayable))), ms
+
+
 def not_executable(spec: QuerySpecV2) -> tuple[str, ...]:
     """Well formed, but not runnable in this delivery. Each id has a reading-line part (never silently dropped)."""
     out: list[str] = []
