@@ -21,6 +21,7 @@
  */
 
 import type { EvidenceItem } from './evidence';
+import type { ComposedSpec } from './composed-card';
 export type { EvidenceItem } from './evidence';
 
 // ---------------------------------------------------------------------------
@@ -212,8 +213,9 @@ export interface AskRequest {
    * WEB_SEARCH_TIERS allowlist — see lib/tiers.ts QUOTA_BUCKETS.webSearch.
    */
   web_search_requested?: boolean;
-  /** On a typed message right after a query answer (lib/query-context.ts). */
-  query_context?: QueryContext;
+  /** On a typed message right after a query answer (lib/query-context.ts). Door v1: `{spec, not_this}`.
+   *  Door v2: the bare spec of the card on screen. */
+  query_context?: QueryContext | ComposedSpec;
   /**
    * The connected user's FPL team (entry) id, when a team is linked (i39).
    * Enables the get_my_squad tool server-side — unrelated to squad_context

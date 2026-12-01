@@ -726,6 +726,7 @@ export const es = {
   'composed.chip.without': 'Probar sin esto',
   'composed.previous': 'Tarjeta anterior',
   'composed.next': 'Tarjeta siguiente',
+  'composed.unused': 'Sin usar',
   'query.notThis': 'No es esto',
   'query.retry': 'No se pudo actualizar. Toca de nuevo.',
   'query.total': 'Total',

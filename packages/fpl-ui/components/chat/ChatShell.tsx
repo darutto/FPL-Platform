@@ -32,6 +32,8 @@ import { generateId } from '@/lib/id';
 import { buildSessionSeed } from '@/lib/session-seed';
 import { planStateForNextTurn } from '@/lib/plan-state';
 import { queryContextForNextTurn } from '@/lib/query-context';
+import { isQueryV2, type QueryBlockV2 } from '@/lib/query-v2';
+import type { ComposedCardData } from '@/lib/composed-card';
 import { fetchQueryCard } from '@/lib/query-card';
 import { fetchTeamCard, isLatestTeamCard, teamCardResponse, visibleTeamCards } from '@/lib/team-card';
 import type { AskResponse, QueryBlock, QueryCardChange, SquadContext, Suggestion, TeamChipMeta } from '@/lib/types';
@@ -538,9 +540,29 @@ export default function ChatShell() {
     sendMessage(question);
   }, [sendMessage]);
 
+  // Door v2 keeps what is on screen in the message itself, so the follow-up and the shared picture read it there.
+  // `context_ignored` is the one array every copy of an answer shares: it names the answer across edits.
+  const changeAnswerV2 = useCallback((answer: QueryBlockV2, change: (query: QueryBlockV2) => QueryBlockV2) => {
+    setMessages((prev) =>
+      prev.map((m) => {
+        const query = m.response?.query;
+        return m.response != null && isQueryV2(query) && query.context_ignored === answer.context_ignored
+          ? { ...m, cardEdits: (m.cardEdits ?? 0) + 1, response: { ...m.response, query: change(query) as unknown as QueryBlock } }
+          : m;
+      }),
+    );
+  }, []);
+
   // Query cards: a tap replaces that message's card and text where they are (POST /card: no bubble, no model);
   // "Not this" hands over the composer.
   const queryActions = useMemo(() => ({
+    updatePart: (answer: QueryBlockV2, index: number, card: ComposedCardData) =>
+      changeAnswerV2(answer, (query) => ({
+        ...query,
+        parts: query.parts.map((part, i) => (i === index ? { ...part, card } : part)),
+      })),
+    showPart: (answer: QueryBlockV2, index: number) =>
+      changeAnswerV2(answer, (query) => ({ ...query, visible_part: index })),
     edit: async (card: QueryBlock, change: QueryCardChange) => {
       const body = await fetchQueryCard(change, card.lang);
       const fields = {
@@ -567,7 +589,7 @@ export default function ChatShell() {
       notThisRef.current = true;
       handleInsert('');
     },
-  }), [handleInsert]);
+  }), [handleInsert, changeAnswerV2]);
 
   // The club chip under a player answer: appends that club's card with no user bubble (POST /card, no model).
   // A second tap while it is still the latest only scrolls to it. A failure is thrown to the chip.

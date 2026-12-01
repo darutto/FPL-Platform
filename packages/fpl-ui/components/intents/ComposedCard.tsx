@@ -6,9 +6,9 @@
  * card is replaced where it is; a failure leaves it as it was; with the composer off (404) it draws nothing.
  * Nothing here downloads or copies the card's data: shots stay inside the drawing (StrikerAPI terms).
  *
- * ComposedFlipSet pages through the cards of one answer.
+ * FlipSet pages through the parts of one answer; ComposedFlipSet is its plain list of cards.
  */
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import {
   fetchComposedCard,
   type ComposedCardData,
@@ -88,7 +88,13 @@ function isLabelled(chip: ComposedChip): chip is { label: string; spec: Composed
   return typeof chip.label === 'string' && typeof chip.spec === 'object' && chip.spec !== null;
 }
 
-export default function ComposedCard({ initial }: { initial: ComposedCardData }) {
+interface Props {
+  initial: ComposedCardData;
+  /** The card on screen changed (a pill or a chip): whoever keeps the answer keeps this one. */
+  onCardChange?: (card: ComposedCardData) => void;
+}
+
+export default function ComposedCard({ initial, onCardChange }: Props) {
   const t = useT();
   const { locale } = useLocale();
   const sharedImage = useSharedImage();
@@ -106,7 +112,9 @@ export default function ComposedCard({ initial }: { initial: ComposedCardData })
     setBusy(true);
     setFailed(false);
     try {
-      setCard(await fetchComposedCard(request, locale));
+      const next = await fetchComposedCard(request, locale);
+      setCard(next);
+      if (next != null) onCardChange?.(next);
     } catch {
       setFailed(true);
     } finally {
@@ -171,17 +179,18 @@ export default function ComposedCard({ initial }: { initial: ComposedCardData })
   );
 }
 
-/** The cards of one answer, one at a time. Each stays mounted, so its edits and view choices survive a flip. */
-export function ComposedFlipSet({ cards }: { cards: ComposedCardData[] }) {
+/** The parts of one answer, one at a time. Each stays mounted, so its view choices survive a flip. */
+export function FlipSet({ pages, page, onPage }: { pages: ReactNode[]; page: number; onPage: (page: number) => void }) {
   const t = useT();
-  const [page, setPage] = useState(0);
-  if (cards.length === 1) return <ComposedCard initial={cards[0]} />;
+  // The shared picture holds the page on screen and nothing to tap.
+  const sharedImage = useSharedImage();
+  if (pages.length === 1 || sharedImage) return <>{pages[page] ?? pages[0]}</>;
   const arrow = `${SEGMENT} ${PILL} disabled:opacity-30`;
   return (
     <div data-testid="composed-flip-set">
-      {cards.map((card, i) => (
+      {pages.map((content, i) => (
         <div key={i} hidden={i !== page}>
-          <ComposedCard initial={card} />
+          {content}
         </div>
       ))}
       <div className="mt-2 flex items-center justify-center gap-3 text-[12px] text-bf-gray">
@@ -189,19 +198,19 @@ export function ComposedFlipSet({ cards }: { cards: ComposedCardData[] }) {
           type="button"
           aria-label={t('composed.previous')}
           disabled={page === 0}
-          onClick={() => setPage(page - 1)}
+          onClick={() => onPage(page - 1)}
           className={arrow}
         >
           ‹
         </button>
         <span data-testid="composed-page">
-          {page + 1} / {cards.length}
+          {page + 1} / {pages.length}
         </span>
         <button
           type="button"
           aria-label={t('composed.next')}
-          disabled={page === cards.length - 1}
-          onClick={() => setPage(page + 1)}
+          disabled={page === pages.length - 1}
+          onClick={() => onPage(page + 1)}
           className={arrow}
         >
           ›
@@ -209,4 +218,10 @@ export function ComposedFlipSet({ cards }: { cards: ComposedCardData[] }) {
       </div>
     </div>
   );
+}
+
+export function ComposedFlipSet({ cards }: { cards: ComposedCardData[] }) {
+  const [page, setPage] = useState(0);
+  const pages = cards.map((card, i) => <ComposedCard key={i} initial={card} />);
+  return <FlipSet pages={pages} page={page} onPage={setPage} />;
 }
