@@ -1620,6 +1620,11 @@ def ask_v2(
                     "retry_input": orch_result.retry_input_tokens,
                     "retry_output": orch_result.retry_output_tokens,
                     "retry_cache_read": orch_result.retry_cache_read_tokens,
+                    # The short reading's own call: present only when one ran.
+                    **({"reading_input": orch_result.reading_input_tokens,
+                        "reading_output": orch_result.reading_output_tokens,
+                        "reading_cache_read": orch_result.reading_cache_read_tokens}
+                       if orch_result.reading_input_tokens or orch_result.reading_output_tokens else {}),
                     "total": orch_result.total_tokens,
                 },
                 "routing_trace": routing_trace,

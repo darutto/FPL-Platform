@@ -219,7 +219,9 @@ def test_the_flag_is_off_by_default(monkeypatch):
 ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer", "card_route",
             "query_alternatives_v2",
             # PR 6, door v2
-            "query_door_v2_text", "query_brakes_v2", "query_tool_v2", "query_turn_v2", "orch_config"}
+            "query_door_v2_text", "query_brakes_v2", "query_tool_v2", "query_turn_v2", "orch_config",
+            # PR 8, the context pack and the short reading
+            "context_pack", "short_reading", "card_reading"}
 
 
 def test_only_the_named_adopters_import_the_contract():

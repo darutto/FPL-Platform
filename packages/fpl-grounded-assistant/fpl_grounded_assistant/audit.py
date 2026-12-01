@@ -199,10 +199,13 @@ def _token_components(tokens: dict[str, int]) -> tuple[int, int, int]:
     retry_input        = max(0, tokens.get("retry_input", 0))
     retry_output       = max(0, tokens.get("retry_output", 0))
     retry_cache_read   = max(0, tokens.get("retry_cache_read", 0))   # i130
+    reading_input      = max(0, tokens.get("reading_input", 0))      # the card's short reading
+    reading_output     = max(0, tokens.get("reading_output", 0))
+    reading_cache_read = max(0, tokens.get("reading_cache_read", 0))
     return (
-        primary_input + evaluator_input + retry_input,
-        primary_output + retry_output,
-        primary_cache_read + retry_cache_read,
+        primary_input + evaluator_input + retry_input + reading_input,
+        primary_output + retry_output + reading_output,
+        primary_cache_read + retry_cache_read + reading_cache_read,
     )
 
 
@@ -220,7 +223,8 @@ def estimate_usd_cost(
         ``primary_input``, ``primary_output``, ``primary_cache_read``,
         ``evaluator`` (treated as input), ``retry_input``, ``retry_output``,
         ``retry_cache_read`` (i130: the retry calls' cached share, priced
-        like ``primary_cache_read``),
+        like ``primary_cache_read``), ``reading_input``, ``reading_output``,
+        ``reading_cache_read`` (the card's short reading),
         ``total`` (ignored for cost — we sum components directly).
     model:
         Model id, a key of ``model_pricing.PRICING_PER_1M_BY_MODEL``. ``None``
