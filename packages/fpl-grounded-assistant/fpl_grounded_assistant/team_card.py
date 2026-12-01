@@ -5,8 +5,10 @@
 Sections (``table``, ``stats``, ``fixtures``, ``players``) fail on their own: a section that cannot be built is
 ``None`` (or says why, per metric), never a partial figure passed off as the whole one.
 
-* **Table** -- from the finished fixtures' scores for every club, sorted points, goal difference, goals scored,
-  then name. The bootstrap's own team record is not used. Official points deductions and tie-breaks may differ,
+* **Table** -- :func:`league_table`, the one table builder (the ``top6``-style groups and the reading's facts use
+  it too): every played match's score, sorted points, goal difference, goals scored, then club name A-Z (the order
+  clubs level on all three are listed in; head-to-head is not computed). "Played" is ``is_pending_fixture``'s rule,
+  so a match FPL marks finished only provisionally counts. The bootstrap's own team record is not used. Official points deductions and tie-breaks may differ,
   so whatever shows the card must label the table as computed.
 * **Stats** -- goals and xG, for and against, over the season and over the last five gameweeks. Both come from
   the query engine over the same checked gameweek data, so a goals row and an xG row cover the same matches.
@@ -23,6 +25,7 @@ from fpl_player_registry import POSITION_BY_ELEMENT_TYPE
 from fpl_grounded_assistant.get_team_results import _live_fixtures, _live_provenance, build_matches, summarize
 from fpl_grounded_assistant.gw_live_cache import default_cache
 from fpl_grounded_assistant.locale_types import DEFAULT_LOCALE, Locale
+from fpl_grounded_assistant.match_selection import is_pending_fixture
 from fpl_grounded_assistant.query_engine import COMPLETE, needed_gameweeks, run_query
 from fpl_grounded_assistant.query_spec import parse_spec
 from fpl_grounded_assistant.team_fixture_calendar import get_team_schedule
@@ -50,8 +53,16 @@ _WINDOWS: dict[str, dict[str, Any]] = {
 }
 
 
+def counted_fixtures(fixtures: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The fixtures a table counts: in a gameweek and played, by the ONE "not played yet" rule
+    (``is_pending_fixture``). Each is marked ``finished``, which is what ``build_matches`` reads."""
+    return [{**f, "finished": True} for f in fixtures
+            if f.get("event") is not None and not is_pending_fixture(f)]
+
+
 def league_table(fixtures: list[dict[str, Any]], teams: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every club's record over the finished fixtures, in table order."""
+    """Every club's record over the played fixtures, in table order. The only table builder."""
+    fixtures = counted_fixtures(fixtures)
     rows = []
     for team in teams:
         record = summarize(build_matches(fixtures, int(team["id"]), teams))
@@ -76,7 +87,7 @@ def _table_section(team_id: int, bootstrap: Mapping[str, Any]) -> dict[str, Any]
     if not any(r["played"] for r in rows):
         return None
     row = next(r for r in rows if r["team_id"] == team_id)
-    matches = build_matches(fixtures, team_id, teams)
+    matches = build_matches(counted_fixtures(fixtures), team_id, teams)      # the table's own matches
     form = [{k: m[k] for k in ("gameweek", "opponent_short", "is_home", "goals_for", "goals_against", "result")}
             for m in matches[-FORM_MATCHES:]]
     out = {k: v for k, v in row.items() if k not in ("team_id", "name")}

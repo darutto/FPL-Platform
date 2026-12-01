@@ -233,17 +233,11 @@ def _last(rows: list[TeamMatch], n: int) -> list[TeamMatch]:
     return [m for m in rows if m in keep]
 
 
-def table_today(calendar: Iterable[Mapping[str, Any]], team_ids: Iterable[int]) -> list[int]:
-    """Clubs in table order from every finished match: points, goal difference, goals for, then id."""
-    stats = {t: [0, 0, 0] for t in team_ids}
-    for m in _rows(calendar):
-        if m.status != FINISHED or m.team not in stats:
-            continue
-        s = stats[m.team]
-        s[0] += 3 if m.result == "win" else 1 if m.result == "draw" else 0
-        s[1] += m.goals_for - m.goals_against
-        s[2] += m.goals_for
-    return sorted(stats, key=lambda t: (-stats[t][0], -stats[t][1], -stats[t][2], t))
+def table_today(calendar: Iterable[Mapping[str, Any]], teams: Iterable[Mapping[str, Any]]) -> list[int]:
+    """The ids of *teams* (bootstrap team dicts) in table order: ``team_card.league_table``, the one builder."""
+    from fpl_grounded_assistant.team_card import league_table  # noqa: PLC0415 -- team_card reads this module
+
+    return [row["team_id"] for row in league_table(list(calendar), list(teams))]
 
 
 def group_members(name: str, table: list[int]) -> frozenset[int]:
@@ -288,12 +282,14 @@ def select_matches(selection: Selection, ctx: Context, which: str = "match_set")
         done = _last(done, ms.last_matches.n)
         last_gws = tuple(sorted({m.gameweek for m in done}))
 
+    members: frozenset[int] | None = None
+    if ms.group is not None:                               # today's table: read once, the same for every row
+        members = group_members(ms.group.name, table_today(ctx.calendar, ctx.bootstrap.get("teams") or []))
+
     def keep(m: TeamMatch, played: bool) -> bool:
         if ms.opponent and m.opponent not in {ctx.club_id(o) for o in ms.opponent}:
             return False
-        if ms.group is not None:
-            team_ids = [int(t["id"]) for t in ctx.bootstrap.get("teams") or []]
-            members = group_members(ms.group.name, table_today(ctx.calendar, team_ids))
+        if members is not None:
             if (m.opponent if ms.group.on == "opponent" else m.team) not in members:
                 return False
         if ms.venue is not None and m.home != (ms.venue == "home"):

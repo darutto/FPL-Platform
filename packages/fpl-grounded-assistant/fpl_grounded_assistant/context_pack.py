@@ -143,9 +143,8 @@ def _card_matches(spec: QuerySpecV2, ctx: Context, club: int) -> list[TeamMatch]
 
 
 def _table(fixtures: list[Mapping[str, Any]], teams: list[Mapping[str, Any]], keep) -> list[dict[str, Any]]:
-    """``league_table`` over the finished matches *keep* accepts (a live score is not a result)."""
-    return league_table([f for f in fixtures if f.get("finished") and keep(str(f.get("kickoff_time") or ""))],
-                        list(teams))
+    """``league_table`` over the matches *keep* accepts; it counts the played ones itself."""
+    return league_table([f for f in fixtures if keep(str(f.get("kickoff_time") or ""))], list(teams))
 
 
 def _row(table: list[dict[str, Any]], club: int) -> dict[str, Any]:
