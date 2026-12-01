@@ -43,7 +43,8 @@ from fpl_grounded_assistant.query_reading import gameweeks_text
 from fpl_grounded_assistant.query_alternatives_v2 import alternatives, chip
 from fpl_grounded_assistant.query_reading_v2 import ReadingPart, reading_line, reading_parts
 from fpl_grounded_assistant.query_spec import QuerySpecError
-from fpl_grounded_assistant.query_spec_v2 import QuerySpecV2, Window, not_executable
+from fpl_grounded_assistant.query_spec_v2 import (MatchSet, QuerySpecV2, Window, map_events, not_executable,
+                                                  unsayable)
 
 _LOG = logging.getLogger(__name__)
 
@@ -60,6 +61,14 @@ WORDS: dict[str, dict[str, str]] = {
            "zero": "{gws} sin tiros", "nothing": "Sin partidos en esa selección.",
            "not_yet": "Aún no disponible: {what}", "error": "No pude armar la tarjeta.",
            "unresolved": "No encuentro: {names}",
+           "cannot_apply": "Todavía no puedo aplicar aquí: {what}",
+           "fields": {"subject.players": "un jugador como sujeto", "subject.positions": "la posición",
+                      "subject.my_squad": "tu equipo", "versus": "dos sujetos cara a cara",
+                      "side": "tiros a favor o en contra", "events": "el filtro de tiros",
+                      "population": "el filtro de filas", "compare_to": "la comparación",
+                      "computation.area": "la zona", "subject.clubs": "un total que no es de un solo equipo"},
+           "chip.ranking": "Clasificación de equipos (temporada)",
+           "no_shooter": "No encuentro tiros con ese nombre: {name}",
            "map_label": "Mapa de tiros: {n} tiros", "goals_for": "Goles", "conceded": "Goles en contra",
            "clean_sheets": "Porterías a cero", "per_gw": "por partido", "stamp": "Datos de tiros: {label}"},
     "en": {"shots": "Shots", "goals": "Goals", "xg": "xG", "per_match": "Shots per match",
@@ -70,6 +79,14 @@ WORDS: dict[str, dict[str, str]] = {
            "zero": "{gws} no shots", "nothing": "No matches in that selection.",
            "not_yet": "Not available yet: {what}", "error": "I could not build the card.",
            "unresolved": "Not found: {names}",
+           "cannot_apply": "I can't apply this here yet: {what}",
+           "fields": {"subject.players": "a player as the subject", "subject.positions": "the position",
+                      "subject.my_squad": "your squad", "versus": "two subjects head to head",
+                      "side": "shots for or against", "events": "the shot filter",
+                      "population": "the row filter", "compare_to": "the comparison",
+                      "computation.area": "the area", "subject.clubs": "a total that is not one club's"},
+           "chip.ranking": "Team ranking (season)",
+           "no_shooter": "I find no shots under that name: {name}",
            "map_label": "Shot map: {n} shots", "goals_for": "Goals", "conceded": "Goals conceded",
            "clean_sheets": "Clean sheets", "per_gw": "per match", "stamp": "Shot data: {label}"},
 }
@@ -182,7 +199,20 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
         dataset = Dataset("shot", (), {**{m.fixture_id: MISSING for m in selected.matches},
                                        **{m.fixture_id: PENDING for m in selected.pending}})
     else:
-        dataset = shot_dataset(selected, data.shots, spec.selection.side, spec.selection.events)
+        dataset = shot_dataset(selected, data.shots, spec.selection.side, map_events(spec))
+    events = map_events(spec)
+    if events is not None and events.shooter is not None and data.shots is not None:
+        # The shot filter keeps exact names only, so a name the store never holds would draw «0 shots» for a
+        # player who is not there under it. That is said, never drawn. (No second name resolver here.)
+        known = {r.shooter.casefold() for r in data.shots.rows()}
+        if known and events.shooter.casefold() not in known:
+            text = w["no_shooter"].format(name=events.shooter)
+            anyone = replace(spec, selection=replace(
+                spec.selection, subject=replace(spec.selection.subject, players=()),
+                events=replace(events, shooter=None)), defaults_applied=())
+            return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
+                         [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                         reason="shooter_not_found", chips=[chip("without_unapplied", anyone, lang)])
     coverage, coverage_block = _coverage(dataset, selected, lang)
     stand_on = set(dataset.in_state(COVERED)) | set(dataset.in_state(CONFIRMED_ZERO))
     if not stand_on:                                           # level 3: nothing to draw, and it says why
@@ -203,7 +233,7 @@ def _map(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) ->
                       "opponent_short": codes.get(opp, ""), "outcome_label": names[r.outcome]})
     goals = sum(1 for r in rows if r.outcome == "goal")
     xg = round(sum(r.xg for r in rows), 2)
-    subset = _subset_phrase(spec, lang)
+    subset = _subset_phrase(replace(spec, selection=replace(spec.selection, events=map_events(spec))), lang)
 
     def label(word: str) -> str:
         return f"{word} {subset}".strip()
@@ -311,6 +341,48 @@ def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | Non
 
 # ------------------------------------------------------------------------------------------------------ entry
 
+def _cannot_apply(spec: QuerySpecV2, lost: tuple[str, ...], data: ComposeData, selected: Selected,
+                  lang: str) -> dict[str, Any]:
+    """Level 4: a stated field this card cannot apply, named. No number is shown over a spec that was not applied
+    whole."""
+    reading = _reading(spec, selected, data, lang)
+    text = WORDS[lang]["cannot_apply"].format(what=", ".join(WORDS[lang]["fields"][name] for name in lost))
+    if "subject.clubs" not in lost:
+        chips = [chip("without_unapplied", _without(spec, lost), lang)]
+    elif spec.selection.subject.clubs:             # several clubs: one chip each, named by the club
+        chips = [{"label": club, "spec": _without(replace(spec, selection=replace(
+            spec.selection, subject=replace(spec.selection.subject, clubs=(club,)))),
+            tuple(n for n in lost if n != "subject.clubs"), ).to_dict()}
+            for club in spec.selection.subject.clubs[:2]]
+    else:                                          # no club: every club apart, over the season
+        ranking = _without(replace(spec, selection=replace(spec.selection, match_set=MatchSet())),
+                           tuple(n for n in lost if n != "subject.clubs"))
+        chips = [{"label": WORDS[lang]["chip.ranking"], "spec": ranking.to_dict()}]
+    return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
+                 [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                 reason="not_expressible", chips=chips)
+
+
+def _without(spec: QuerySpecV2, lost: tuple[str, ...]) -> QuerySpecV2:
+    """*spec* without the *lost* fields: the nearest question that can be answered, offered as a chip."""
+    sel = spec.selection
+    subject = sel.subject
+    if "subject.players" in lost:
+        subject = replace(subject, players=())
+    if "subject.positions" in lost:
+        subject = replace(subject, positions=())
+    changes: dict[str, Any] = {"subject": subject}
+    for name in ("side", "events", "versus", "compare_to"):
+        if name in lost:
+            changes[name] = None
+    if "population" in lost:
+        changes["population"] = ()
+    computation = spec.computation
+    if "computation.area" in lost:
+        computation = replace(computation, area=None)
+    return replace(spec, selection=replace(sel, **changes), computation=computation, defaults_applied=())
+
+
 def _wants_map(spec: QuerySpecV2) -> bool:
     if spec.computation is not None:
         return False
@@ -330,6 +402,9 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
                          reason=blocked[0], chips=[chip("without_group", nearest, lang)])
         selected = select_matches(spec.selection, Context(data.bootstrap, data.calendar, data.minutes))
+        lost = unsayable(spec, "map" if spec.computation is None else "v1")
+        if lost:
+            return _cannot_apply(spec, lost, data, selected, lang)
         if _wants_map(spec):
             return _map(spec, data, selected, lang)
         if spec.computation is not None:
@@ -337,6 +412,9 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
             if card is not None:
                 return card
             if spec.computation.metric in SCORE_METRICS and spec.selection.subject.kind == "team":
+                lost = unsayable(spec, "series")
+                if lost:
+                    return _cannot_apply(spec, lost, data, selected, lang)
                 return _team_series(spec, data, selected, lang)
             reading = _reading(spec, selected, data, lang)
             text = WORDS[lang]["not_yet"].format(what=spec.computation.metric)
