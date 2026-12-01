@@ -80,12 +80,70 @@ def test_a_player_under_the_zonal_cards_minimum_still_has_his_shot():
     assert shooters_on(shot_map("Quorrel")) == ["Ignatius Quorrel"]
 
 
-def test_a_player_with_no_shot_on_record_is_said_so_with_the_matches_named():
+def test_when_no_store_name_is_found_for_him_the_card_says_only_that_with_the_matches_named():
     card = shot_map("Thistlewood")
     assert (card["fallback_level"], card["reason"]) == (4, "shooter_no_profile")
     assert [b["id"] for b in card["blocks"]] == ["ReadingLine", "SummaryLine", "CoverageLine"]
-    assert block(card, "SummaryLine")["fallback_text"] == "No shots on record for Thistlewood in these gameweeks"
+    said = block(card, "SummaryLine")["fallback_text"]
+    assert said == "I can't find shots on record under the name Thistlewood in these gameweeks"
     assert "GW1" in block(card, "CoverageLine")["fallback_text"] and parse_spec_v2(card["chips"][0]["spec"])
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_the_no_profile_copy_never_asserts_that_he_has_no_shot(lang):
+    spec = parse_spec_v2({"v": 2, "selection": {"events": {"shooter": "Thistlewood"}}})
+    said = block(compose(spec, world(), lang), "SummaryLine")["fallback_text"]
+    assert ("con el nombre Thistlewood" if lang == "es" else "under the name Thistlewood") in said
+    assert not said.startswith(("Sin tiros", "No shots"))
+
+
+def nickname_world(club="Arsenal"):
+    """An FPL player the store writes by a nickname that shares no part of his FPL legal or display name with it,
+    except the word the resolver knows him by: the bridge cannot connect them."""
+    data = world()
+    data.bootstrap["elements"] = PLAYERS + [player(41, "Maximiliano", "Estrabao Duvernay", "Kiko", 1)]
+    rows = [{"match_id": 9001, "shooting_team": club, "conceding_team": "Chelsea" if club == "Arsenal" else "Arsenal",
+             "is_home_shot": club == "Arsenal", "player": "Kiko Zubeldia", "minute": 30, "x": 0.85, "y": 0.5,
+             "xg": 0.1, "situation": "Open Play", "shot_type": "Right Foot", "result": "Saved Shot"}]
+    frame = pd.DataFrame(rows)
+    pointer = {"matches": [{"match_id": 9001, "fixture_id": 101, "home": "Arsenal", "away": "Chelsea", "date": "",
+                            "ingested_at": "", "final": True, "shots_home": int(club == "Arsenal"),
+                            "shots_away": int(club != "Arsenal")}]}
+    data.shots = store_shot_source(frame, pointer, {"Arsenal": 1, "Chelsea": 2})
+    data.roster = roster_of(frame)
+    return data
+
+
+def test_the_exact_store_name_at_the_resolved_players_club_is_used(monkeypatch):
+    from fpl_grounded_assistant import shooter_names
+    data = nickname_world()
+    elements = data.bootstrap["elements"]
+    # the premise: the typed text resolves to the FPL player and the bridge finds him nothing
+    monkeypatch.setattr(shooter_names, "resolve_player_candidates", lambda *_a, **_k: _only(41))
+    assert shooter_names.select_store_profile(elements[-1], data.bootstrap, data.roster)[0] is None
+    found = shooter_names.resolve_shooter("kiko zubeldia", set(), data.bootstrap, {"kiko zubeldia"}, data.roster)
+    assert (found.reason, found.store_name) == (None, "Kiko Zubeldia")
+    card = compose(parse_spec_v2({"v": 2, "selection": {"events": {"shooter": "Kiko Zubeldia"}}}), data, "en")
+    assert shooters_on(card) == ["Kiko Zubeldia"]
+
+
+def test_the_exact_store_name_at_another_club_is_not_used(monkeypatch):
+    from fpl_grounded_assistant import shooter_names
+    data = nickname_world(club="Chelsea")                      # he is at Arsenal; the store has that name at Chelsea
+    monkeypatch.setattr(shooter_names, "resolve_player_candidates", lambda *_a, **_k: _only(41))
+    found = shooter_names.resolve_shooter("Kiko Zubeldia", set(), data.bootstrap, {"kiko zubeldia"}, data.roster)
+    assert (found.reason, found.store_name) == ("shooter_no_profile", None)
+
+
+def test_a_moved_player_typed_as_the_store_writes_him_is_still_refused():
+    assert shot_map("Cedric Ombrage")["reason"] == "shooter_moved"
+
+
+def _only(element_id):
+    """A resolver answer naming one player at the best rank: the case the real resolver gives for a store spelling
+    close enough to an FPL name."""
+    from types import SimpleNamespace as NS
+    return NS(best_matches=[NS(rank=0, record=NS(id=element_id))])
 
 
 def test_a_moved_player_the_store_only_has_at_his_old_club_says_why():

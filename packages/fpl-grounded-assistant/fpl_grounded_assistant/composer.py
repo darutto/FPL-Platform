@@ -71,7 +71,7 @@ WORDS: dict[str, dict[str, str]] = {
                       "computation.area": "la zona", "subject.clubs": "un total que no es de un solo equipo"},
            "chip.ranking": "Clasificación de equipos (temporada)",
            "shooter_not_found": "No encuentro tiros con ese nombre: {name}",
-           "shooter_no_profile": "Sin tiros registrados de {name} en estas jornadas",
+           "shooter_no_profile": "No encuentro tiros registrados con el nombre {name} en estas jornadas",
            "shooter_moved": "{name} cambió de club y aún no tengo tiros suyos con el actual, así que no puedo "
                             "emparejarlo",
            "shooter_unmatched": "No puedo saber qué tiros son de {name}",
@@ -95,7 +95,7 @@ WORDS: dict[str, dict[str, str]] = {
                       "computation.area": "the area", "subject.clubs": "a total that is not one club's"},
            "chip.ranking": "Team ranking (season)",
            "shooter_not_found": "I find no shots under that name: {name}",
-           "shooter_no_profile": "No shots on record for {name} in these gameweeks",
+           "shooter_no_profile": "I can't find shots on record under the name {name} in these gameweeks",
            "shooter_moved": "{name} changed clubs and I have no shot of his for the current one yet, so I cannot "
                             "match him",
            "shooter_unmatched": "I cannot tell which shots are {name}'s",

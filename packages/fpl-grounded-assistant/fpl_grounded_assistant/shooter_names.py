@@ -15,12 +15,14 @@ Outcomes (``reason`` None: ``store_name`` is the filter):
 
     shooter_ambiguous    the name fits two players or more: ask which
     shooter_not_found    it fits nobody, and the store does not write it either
-    shooter_no_profile   an FPL player the store holds no shot of
+    shooter_no_profile   the bridge finds no store name for this FPL player. It does NOT mean he has no shot: the
+                         store may write him in a way the bridge cannot connect, so the card never says he has none
     shooter_moved        the store has him at another club only: a player who moved is matched once the store has a
                          shot of his for the club he is at now
     shooter_unmatched    two store names, or two players, could be him: never a guess
 
-A name that fits no FPL player and is exactly a store name filters as it is.
+A name that fits no FPL player and is exactly a store name filters as it is. So does one that fits a player the
+bridge cannot connect, when the store writes exactly that name at the club he is at now.
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from typing import Any, Mapping
 from fpl_player_registry import RANK_AUTO_RESOLVE_MAX, resolve_player_candidates
 
 from fpl_grounded_assistant.player_snapshot_zonal import normalize_player_name, select_store_profile
+from fpl_grounded_assistant.zonal_weakness_tool import _UNDERSTAT_TO_SHORT
 
 AMBIGUOUS, NOT_FOUND, NO_PROFILE, MOVED, UNMATCHED = (
     "shooter_ambiguous", "shooter_not_found", "shooter_no_profile", "shooter_moved", "shooter_unmatched")
@@ -56,6 +59,15 @@ def roster_of(shots: Any) -> dict[str, Any]:
     return {"shares": shares, "name_index": index}
 
 
+def _at_his_club(written: str, element: Mapping[str, Any], teams: list, roster: Mapping[str, Any]) -> str | None:
+    """The store name that is exactly *written* (case aside) and whose latest club is *element*'s; else None."""
+    club = next((str(t.get("short_name") or "").upper() for t in teams if t.get("id") == element.get("team")), "")
+    found = [name for name, info in roster["shares"].items()
+             if name.casefold() == written.casefold()
+             and _UNDERSTAT_TO_SHORT.get(str(info["team"]).lower(), "").upper() == club]
+    return found[0] if club and len(found) == 1 else None
+
+
 def resolve_shooter(written: str, clubs: set[int], bootstrap: Mapping[str, Any], known: set[str],
                     roster: Mapping[str, Any] | None) -> ShooterMatch:
     """*known*: the store's shooter names, casefolded. *roster* None: no bridge, so exact store names only."""
@@ -77,6 +89,8 @@ def resolve_shooter(written: str, clubs: set[int], bootstrap: Mapping[str, Any],
     element = by_id[best[0].record.id]
     name = str(element.get("web_name") or written)
     store_name, _method, reason = select_store_profile(element, dict(bootstrap), dict(roster))
+    if store_name is None:
+        store_name = _at_his_club(written, element, teams, roster)      # typed as the store writes him
     if store_name is None:
         return ShooterMatch(_BRIDGE_REASONS.get(reason, UNMATCHED), name)
     return ShooterMatch(None, name, store_name)
