@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-02",
   "cards": [
     {
       "id": "s1",
@@ -2950,6 +2950,18 @@
       "tags": [
         "Backend",
         "Datos",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s110",
+      "col": "shipped",
+      "title": "Puerta de consultas v2 + motor de tarjetas endurecido",
+      "desc": "Fusionada (PR #759, #762, #763, #764, #765, #766, #767, #768, #769, #770, #771, #772; 01/12). Puerta v2 (FPL_QUERY_DOOR_V2) que lee el mensaje completo con aclaración acotada, chips y pre-ruteo Jev auditado por parte, más paquete de contexto y lectura corta detrás de FPL_CARD_READING; el motor de composición ya no suelta ningún campo del spec v2 (unsayable() rechaza en vez de ignorar), corre un ranking de jugador sobre un MatchSet v2, lee minutos reales en el mapa y la serie de equipo en vez de tratar un hueco como 0, unifica el criterio de tabla de liga, resuelve nombres de goleador por los resolvers compartidos del store zonal con copia honesta cuando no hay perfil, y un tap sobre la tarjeta ya no cambia su plantilla; todo detrás de FPL_COMPOSER, apagado por defecto en producción.",
+      "tags": [
+        "Backend",
+        "IA",
         "FPL Asistente"
       ],
       "progress": 100
