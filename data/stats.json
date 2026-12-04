@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T00:18:42Z",
+  "generatedAt": "2026-12-04T05:05:01Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
   "gameweek": 12,
@@ -339,12 +339,12 @@
       "minutes": 972
     },
     {
-      "name": "Schade",
-      "team": "BRE",
+      "name": "Iwobi",
+      "team": "FUL",
       "position": "MID",
-      "xg": 3.72,
-      "xa": 0.77,
-      "minutes": 928
+      "xg": 1.51,
+      "xa": 3.0,
+      "minutes": 1027
     }
   ]
 }
