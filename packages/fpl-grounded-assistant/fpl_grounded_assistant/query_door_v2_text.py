@@ -116,6 +116,26 @@ def _spec() -> dict[str, Any]:
     return spec
 
 
+#: C6h: one rule per family of interpretation errors the card does not reveal. Examples are synthetic.
+READING_RULES = (
+    "Reading rules. "
+    "(1) Bounds: 'up to / at most / hasta / no more than' = le; 'under / less than / below / menos de' = lt; "
+    "'over / more than' = gt; 'at least / minimum / mínimo' = ge ('keepers at most 4.5m' -> price le 4.5). "
+    "(2) 'scorers / top scorers / goleadores' = goals_scored; total_points only for points. "
+    "(3) 'last N matches / games / partidos' = last_matches.n; 'last N gameweeks / jornadas' = window last_n; "
+    "with a venue the N counts matches at that venue ('last 3 home games' -> venue home, last_matches "
+    "{n: 3, of: filtered}). "
+    "(4) An edit that names a new period changes match_set.window or last_matches ('now GW2 to GW6' -> window "
+    "gw_range [2, 6]); 'flip it / al revés / what they concede' flips side. "
+    "(5) 'lately / recently / últimamente' with no number = last_matches with n left out, never the season. "
+    "(6) 'with him playing' = played_60 unless the user says started; a with/without comparison uses operator "
+    "per_match. "
+    "(7) Every filter the user names (a minute range, 'without X', a flank) goes in the spec, or in "
+    "not_expressible; never drop one. "
+    "(8) A club name that fits two clubs (a shared city name) sets unclear club; never guess."
+)
+
+
 def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
     """(description, parameters) of the v2 ``query`` tool."""
     desc = (
@@ -136,6 +156,7 @@ def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
         "\"op\": \"le\", \"value\": 5.0}]}, \"computation\": {\"metric\": \"expected_assists\"}}, \"quotes\": "
         "[\"defenders up to 5m\", \"most xA at home\"]}. "
         "Ownership as it was AT THAT TIME is not_expressible with kind ownership_then. "
+        + READING_RULES + " "
         "Phrases that name one metric: " + "; ".join(f"'{k}' = {t}" for k, t in cat.METRIC_PHRASES.items()) + "."
     )
     part = _object({
