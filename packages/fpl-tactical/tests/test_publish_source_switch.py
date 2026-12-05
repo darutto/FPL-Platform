@@ -19,24 +19,9 @@ from fpl_tactical.paths import (
     source_shots_path,
 )
 
+from .r2_fake import FakeR2
+
 SEASON = "2026-2027"
-
-
-class FakeR2:
-    """Dict-backed bucket: keys -> bytes."""
-
-    def __init__(self, objects=None):
-        self.objects = dict(objects or {})
-        self.uploaded: list[str] = []
-
-    def upload_file(self, path, bucket, key):
-        self.objects[key] = open(path, "rb").read()
-        self.uploaded.append(key)
-
-    def download_file(self, bucket, key, dest):
-        if key not in self.objects:
-            raise FileNotFoundError(key)
-        open(dest, "wb").write(self.objects[key])
 
 
 @pytest.fixture
