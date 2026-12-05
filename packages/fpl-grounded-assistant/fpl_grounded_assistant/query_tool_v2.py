@@ -109,6 +109,7 @@ class _Part:
     message: str | None = None
     chips: list[dict[str, Any]] = field(default_factory=list)
     card: dict[str, Any] | None = None
+    normalized_keys: list[dict[str, str]] = field(default_factory=list)
 
     def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None,
             kind: str | None = None) -> None:
@@ -145,6 +146,65 @@ def _shape(args: Any) -> tuple[list[dict], list[dict], list[dict], bool]:
 
 def _quotes(value: Any) -> list[str]:
     return [q for q in value if isinstance(q, str)] if isinstance(value, list) else []
+
+
+#: Selection keys the model sometimes writes at the spec root. A closed list: any other root key stays unknown_key.
+FLATTENED_SELECTION_KEYS = ("side", "match_set", "events", "compare_to", "population", "versus")
+
+
+def _normalize_part(raw: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, str]], str | None]:
+    """Door v2 model output only, never /card: a part with selection keys flattened to the spec root moved back
+    under ``selection``, and ``quotes`` / ``unclear`` written inside the spec lifted to the part. Returns the part,
+    the audit entries ``{key, outcome}`` (names only, never values) and the error code that blocks the part, if
+    any. A key found in both places with different values is never settled by picking one: ``conflicting_key``.
+    Every moved key is still checked where it lands, by the same parser as a nested one."""
+    part = dict(raw)
+    spec = part.get("spec")
+    if not isinstance(spec, dict):
+        return part, [], None
+    spec, log = dict(spec), []
+
+    def entry(key: str, outcome: str) -> None:
+        log.append({"key": key, "outcome": outcome})
+
+    selection = spec.get("selection", {})
+    flattened = [k for k in FLATTENED_SELECTION_KEYS if k in spec]
+    if flattened and isinstance(selection, dict):
+        selection = dict(selection)
+        for key in flattened:
+            value = spec.pop(key)
+            if key not in selection:
+                selection[key] = value
+                entry(key, "moved")
+            elif selection[key] == value:
+                entry(key, "deduped")
+            else:
+                entry(key, "conflict")
+                return part, log, "conflicting_key"
+        spec["selection"] = selection
+
+    if "quotes" in spec:
+        inner = _quotes(spec.pop("quotes"))
+        part["quotes"] = list(dict.fromkeys(_quotes(part.get("quotes")) + inner))
+        entry("quotes", "merged")
+    if "unclear" in spec:
+        value = spec.pop("unclear")
+        if "unclear" not in part:
+            part["unclear"] = value
+            entry("unclear", "lifted")
+        elif part["unclear"] == value:
+            entry("unclear", "deduped")
+        else:
+            entry("unclear", "conflict")
+            return part, log, "conflicting_key"
+    part["spec"] = spec
+
+    # A zone is an area of the computation, never a row filter: v1's parser would turn one into computation.area.
+    population = selection.get("population") if isinstance(selection, dict) else None
+    if isinstance(population, list) and any(isinstance(f, Mapping) and f.get("field") == "zone"
+                                            for f in population):
+        return part, log, "bad_value"
+    return part, log, None
 
 
 def _parse(raw: Any, context: Any) -> QuerySpecV2:
@@ -374,9 +434,17 @@ def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
     context = bootstrap.get(CONTEXT_KEY) if is_followup else None
     today = _today(bootstrap)
     dropped = len(raw_parts) > MAX_PARTS
-    parts = [_Part(p, _quotes(p.get("quotes"))) for p in raw_parts[:MAX_PARTS]]
+    parts = []
+    for raw_part in raw_parts[:MAX_PARTS]:
+        normalized, log, problem = _normalize_part(raw_part)
+        part = _Part(normalized, _quotes(normalized.get("quotes")), normalized_keys=log)
+        if problem:
+            part.end(PENDING, f"invalid_spec:{problem}", WORDS[lang]["pending"])
+        parts.append(part)
 
     for index, part in enumerate(parts):
+        if part.state is not None:
+            continue
         try:
             if is_followup and index == 0 and context is None:
                 part.end(PENDING, "no_card_on_screen", WORDS[lang]["pending"])
@@ -472,7 +540,8 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
     audit: dict[str, Any] = {
         "state": state, "reason": reason, "brake": None, "door": BLOCK_VERSION, "followup": is_followup,
         "parts": [{"state": p.state, "reason": p.reason, "reason_kind": p.reason_kind,
-                   "fallback_level": p.card["fallback_level"] if p.card else None} for p in parts],
+                   "fallback_level": p.card["fallback_level"] if p.card else None,
+                   "normalized_keys": list(p.normalized_keys)} for p in parts],
     }
     # The two budgets are counted apart: what it cost to read the question, and what it cost to write a reading.
     budget: dict[str, Any] = {"interpretation_calls": 1, "reading_calls": 0}
