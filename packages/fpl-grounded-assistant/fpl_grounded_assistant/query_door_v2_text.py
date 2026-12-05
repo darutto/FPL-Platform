@@ -108,8 +108,12 @@ def _spec() -> dict[str, Any]:
     }, "The arithmetic. Leave the whole object out for a view that only shows data (a shot map).", ("metric",))
     presentation = _object({"template_hint": _enum(v2.TEMPLATES), "extras": _NAMES,
                             "reading": _enum(v2.READINGS, "short only when the user asks for an opinion.")})
-    return _object({"selection": selection, "computation": computation, "presentation": presentation,
-                    "cleared": _array(_enum(PILL_PATHS), "Follow-up only: dimensions the user removed.")})
+    spec = _object({"selection": selection, "computation": computation, "presentation": presentation,
+                    "cleared": _array(_enum(PILL_PATHS), "Follow-up only: dimensions the user removed.")},
+                   "Only these four keys. Every selection key (side, match_set, events, compare_to, population, "
+                   "versus) goes INSIDE selection; quotes and unclear belong to the part, not here.", ("selection",))
+    spec["additionalProperties"] = False
+    return spec
 
 
 def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
@@ -126,7 +130,11 @@ def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
         "fits two clubs), flank (a side said from the defence's point of view, such as 'their right'; give the side "
         "word in unclear.side). Every other gap has a default: do not ask. "
         "If the message changes the card on screen instead of asking something new, set followup_of_card and put in "
-        "the first part's spec ONLY what changes. "
+        "the first part's spec ONLY what changes (selection: {} when the selection does not change). "
+        "Nesting, for 'defenders up to 5m with the most xA at home': {\"spec\": {\"selection\": {\"subject\": "
+        "{\"positions\": [\"DEF\"]}, \"match_set\": {\"venue\": \"home\"}, \"population\": [{\"field\": \"price\", "
+        "\"op\": \"le\", \"value\": 5.0}]}, \"computation\": {\"metric\": \"expected_assists\"}}, \"quotes\": "
+        "[\"defenders up to 5m\", \"most xA at home\"]}. "
         "Ownership as it was AT THAT TIME is not_expressible with kind ownership_then. "
         "Phrases that name one metric: " + "; ".join(f"'{k}' = {t}" for k, t in cat.METRIC_PHRASES.items()) + "."
     )
