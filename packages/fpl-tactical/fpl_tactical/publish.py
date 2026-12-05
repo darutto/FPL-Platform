@@ -264,13 +264,22 @@ def _etag(response: Mapping) -> str:
 
 
 def _head_etag(client, bucket: str, key: str) -> str | None:
-    """The object's ETag, or None when it is absent. Any other failure propagates."""
+    """The object's ETag, or None when it is absent. Any other failure becomes a ``PublishRefused`` carrying the
+    exception class and the key only: botocore messages can hold the endpoint URL (and so the account id)."""
     try:
         return _etag(client.head_object(Bucket=bucket, Key=key))
     except Exception as exc:  # noqa: BLE001
         if _is_missing(exc):
             return None
-        raise
+        raise PublishRefused(f"{type(exc).__name__} reading metadata of key {key}") from None
+
+
+def _read_object(client, bucket: str, key: str) -> bytes:
+    """The object's bytes; a failure carries the exception class and the key only."""
+    try:
+        return client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    except Exception as exc:  # noqa: BLE001
+        raise PublishRefused(f"{type(exc).__name__} reading key {key}") from None
 
 
 def _conditional_put(client, bucket: str, key: str, body: bytes, etag: str | None) -> None:
@@ -301,7 +310,7 @@ class _PairLock:
     def acquire(self) -> None:
         current = _head_etag(self.client, self.bucket, self.key)
         if current is not None:
-            raw = self.client.get_object(Bucket=self.bucket, Key=self.key)["Body"].read()
+            raw = _read_object(self.client, self.bucket, self.key)
             try:
                 held = json.loads(raw)
                 free = held.get("state") == "released" or float(held["expires_at"]) <= _now()
@@ -335,7 +344,7 @@ class _PairLock:
 
 def _read_back(client, bucket: str, key: str, local_path: Path) -> bool:
     """True when the object in R2 holds exactly the bytes of the local file."""
-    got = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    got = _read_object(client, bucket, key)
     return got == local_path.read_bytes()
 
 
@@ -372,6 +381,8 @@ def _publish_strikerapi_pair(
         for local_path, key in plan:
             try:
                 report[key]["observed_equal"] = _read_back(client, bucket, key, local_path)
+            except PublishRefused as exc:                  # already sanitised: class and key only
+                raise PublishRefused(str(exc), report) from None
             except Exception as exc:  # noqa: BLE001
                 raise PublishRefused(f"{type(exc).__name__} reading back key {key}", report) from None
         bad = [key for _, key in plan if not report[key]["observed_equal"]]

@@ -23,6 +23,14 @@ SENTINEL = "SENTINEL-CONTENT-NEVER-ECHOED"
 OTHER = b"another writer's bytes"
 
 
+@pytest.fixture(autouse=True)
+def no_real_r2(monkeypatch):
+    """A test that forgets to patch the client must fail, never reach a real bucket."""
+    def refuse():
+        raise AssertionError("a real R2 client was requested: patch publish._make_r2_client")
+    monkeypatch.setattr(publish, "_make_r2_client", refuse)
+
+
 @pytest.fixture
 def r2(monkeypatch, tmp_tactical_root):
     fake = FakeR2()
@@ -266,3 +274,43 @@ def test_errors_and_logs_never_carry_object_content(r2, store, caplog):
         _publish(expected_etags=_etags(r2))
     text = str(err.value) + json.dumps(err.value.report) + caplog.text
     assert SENTINEL not in text and OTHER.decode() not in text and "old parquet" not in text
+
+
+SECRET_URL = "https://SENTINEL-ACCOUNT-ID.r2.example.invalid/bucket"
+
+
+class _LeakyError(Exception):
+    """Like botocore's EndpointConnectionError: the message holds the endpoint URL."""
+
+    def __init__(self):
+        super().__init__(f'Could not connect to the endpoint URL: "{SECRET_URL}"')
+
+
+@pytest.mark.parametrize("where", ["head_lock", "get_lock", "head_pair", "head_after_take", "get_back"])
+def test_no_r2_call_leaks_a_message_that_holds_the_endpoint_url(r2, store, caplog, where):
+    _seed_pair(r2)
+    if where == "get_lock":
+        r2.objects[LOCK] = json.dumps({"owner": "x", "state": "released", "expires_at": 0}).encode()
+    leaky = _LeakyError()
+    original = {"head": r2.head_object, "get": r2.get_object}
+    heads = {"n": 0}
+
+    def head(Bucket, Key):                                    # noqa: N803
+        heads["n"] += 1
+        if (where == "head_lock" and Key == LOCK) or (where == "head_pair" and Key == STR) or (
+                where == "head_after_take" and Key == LOCK and heads["n"] > 1):
+            raise leaky
+        return original["head"](Bucket=Bucket, Key=Key)
+
+    def get(Bucket, Key):                                     # noqa: N803
+        if (where == "get_lock" and Key == LOCK) or (where == "get_back" and Key == STR):
+            raise leaky
+        return original["get"](Bucket=Bucket, Key=Key)
+
+    r2.head_object, r2.get_object = head, get
+    with caplog.at_level(logging.DEBUG), pytest.raises(publish.PublishRefused) as err:
+        _publish()
+    text = str(err.value) + json.dumps(err.value.report) + caplog.text
+    assert "SENTINEL-ACCOUNT-ID" not in text and "endpoint" not in text.lower()
+    assert "_LeakyError" in str(err.value) and ("tactical/2026-2027/strikerapi/" in str(err.value))
+    assert err.value.__cause__ is None and err.value.__suppress_context__
