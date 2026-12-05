@@ -15,6 +15,7 @@ from fpl_tactical import publish, strikerapi_ingest as si
 from fpl_tactical.strikerapi_client import StrikerApiClient, StrikerApiError
 from fpl_tactical.strikerapi_raw import RawCache, RawCacheError
 
+from .r2_fake import FakeR2
 from .test_strikerapi_ingest import (
     FIXTURES, G1, G2, KICKOFF, NOW, SEASON, FakeApi, client_for, double_meeting, fixture,
     liv_eve_shots, other_source_rows, seed_store,
@@ -28,9 +29,10 @@ def api_with_the_new_match(shots=None):
     return FakeApi([G1, G2], {"2": liv_eve_shots() if shots is None else shots})
 
 
-class FakeBucket:
+class FakeBucket(FakeR2):
     def __init__(self, upload_fails=False, download_error=None):
-        self.objects, self.upload_fails, self.download_error = {}, upload_fails, download_error
+        super().__init__()
+        self.upload_fails, self.download_error = upload_fails, download_error
 
     def upload_file(self, path, bucket, key):
         if self.upload_fails:
@@ -206,6 +208,7 @@ def test_publish_never_uploads_the_kept_responses(tmp_tactical_root, monkeypatch
     monkeypatch.setattr(publish, "_make_r2_client", lambda: bucket)
     monkeypatch.delenv("OWNED_STORE_R2_PREFIX", raising=False)
     publish.publish_tactical_store_to_r2(SEASON, "strikerapi")
-    assert sorted(bucket.objects) == ["tactical/2026-2027/strikerapi/_tactical_latest.json",
-                                      "tactical/2026-2027/strikerapi/shots.parquet"]
+    # the pair, plus the publisher's lock object (a "released" marker; never deleted)
+    assert sorted(k for k in bucket.objects if not k.endswith("_publish.lock")) == [
+        "tactical/2026-2027/strikerapi/_tactical_latest.json", "tactical/2026-2027/strikerapi/shots.parquet"]
     assert publish.strikerapi_raw_location(SEASON)[2] == BASE

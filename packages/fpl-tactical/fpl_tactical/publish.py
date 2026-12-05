@@ -26,9 +26,13 @@ CLI usage
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import sys
+import time
+import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -76,6 +80,8 @@ class TacticalSyncResult:
     files_synced: int
     error: str | None
     source: str | None = None
+    #: Per-key outcome of a conditional publish: {key: {"written": bool, "observed_equal": bool | None}}.
+    detail: dict | None = None
 
 
 #: Records the most recent sync/publish result, read by /healthz.
@@ -218,8 +224,184 @@ def _check_strikerapi_pair(pointer_path: Path, parquet_path: Path) -> None:
             raise RuntimeError("; ".join(problems))
 
 
+#: How long a publish may hold the pair's lock. A publish moves ~70 KB, so this is generous; a holder that dies
+#: blocks other writers for at most this long.
+PUBLISH_LOCK_TTL_S = 600
+_LOCK_NAME = "_publish.lock"
+_PRECONDITION_CODES = frozenset({"PreconditionFailed", "412", "ConditionalRequestConflict", "409"})
+
+
+class PublishRefused(RuntimeError):
+    """The publish stopped before or while writing. ``report`` says, per key, what was written and observed.
+    The message carries the exception class and key names only, never object content or credentials."""
+
+    def __init__(self, message: str, report: dict | None = None) -> None:
+        super().__init__(message)
+        self.report = report or {}
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _error_code(exc: BaseException) -> str:
+    response = getattr(exc, "response", None) or {}
+    return str((response.get("Error") or {}).get("Code") or "")
+
+
+def _is_precondition_failure(exc: BaseException) -> bool:
+    response = getattr(exc, "response", None) or {}
+    status = (response.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+    return _error_code(exc) in _PRECONDITION_CODES or status in (412, 409)
+
+
+def _is_missing(exc: BaseException) -> bool:
+    return _error_code(exc) in {"404", "NoSuchKey", "NotFound"}
+
+
+def _etag(response: Mapping) -> str:
+    return str(response.get("ETag", "")).strip('"')
+
+
+def _head_etag(client, bucket: str, key: str) -> str | None:
+    """The object's ETag, or None when it is absent. Any other failure becomes a ``PublishRefused`` carrying the
+    exception class and the key only: botocore messages can hold the endpoint URL (and so the account id)."""
+    try:
+        return _etag(client.head_object(Bucket=bucket, Key=key))
+    except Exception as exc:  # noqa: BLE001
+        if _is_missing(exc):
+            return None
+        raise PublishRefused(f"{type(exc).__name__} reading metadata of key {key}") from None
+
+
+def _read_object(client, bucket: str, key: str) -> bytes:
+    """The object's bytes; a failure carries the exception class and the key only."""
+    try:
+        return client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    except Exception as exc:  # noqa: BLE001
+        raise PublishRefused(f"{type(exc).__name__} reading key {key}") from None
+
+
+def _conditional_put(client, bucket: str, key: str, body: bytes, etag: str | None) -> None:
+    """put_object that replaces exactly *etag* (``If-Match``), or creates the key when it is absent
+    (``If-None-Match: *``). R2 evaluates the condition in the same step as the write."""
+    kwargs = {"Bucket": bucket, "Key": key, "Body": body}
+    kwargs["IfMatch" if etag else "IfNoneMatch"] = etag or "*"
+    client.put_object(**kwargs)
+
+
+class _PairLock:
+    """A lock over the strikerapi pointer/parquet pair, kept as one R2 object.
+
+    Taken with ``If-None-Match: *`` (absent) or ``If-Match`` on the ETag of a released/expired lock, so exactly
+    one writer wins. It is never deleted: release is a conditional write of a "released" body on OUR ETag, so a
+    lock that was taken over after our TTL is never touched (R2 has no conditional DeleteObject).
+    """
+
+    def __init__(self, client, bucket: str, key: str) -> None:
+        self.client, self.bucket, self.key = client, bucket, key
+        self.owner = uuid.uuid4().hex
+        self.expires_at = 0.0
+        self.etag: str | None = None
+
+    def _body(self, state: str) -> bytes:
+        return json.dumps({"owner": self.owner, "state": state, "expires_at": self.expires_at}).encode("utf-8")
+
+    def acquire(self) -> None:
+        current = _head_etag(self.client, self.bucket, self.key)
+        if current is not None:
+            raw = _read_object(self.client, self.bucket, self.key)
+            try:
+                held = json.loads(raw)
+                free = held.get("state") == "released" or float(held["expires_at"]) <= _now()
+            except Exception:  # noqa: BLE001 -- an unreadable lock counts as held: fail closed
+                free = False
+            if not free:
+                raise PublishRefused(f"lock held by another writer: {self.key}")
+        self.expires_at = _now() + PUBLISH_LOCK_TTL_S
+        try:
+            _conditional_put(self.client, self.bucket, self.key, self._body("held"), current)
+        except Exception as exc:  # noqa: BLE001
+            if _is_precondition_failure(exc):
+                raise PublishRefused(f"lock taken by another writer: {self.key}") from None
+            raise PublishRefused(f"{type(exc).__name__} taking the lock: {self.key}") from None
+        self.etag = _head_etag(self.client, self.bucket, self.key)
+
+    def alive(self) -> bool:
+        return self.etag is not None and _now() < self.expires_at
+
+    def release(self) -> None:
+        if self.etag is None:
+            return
+        try:
+            self.expires_at = 0.0
+            _conditional_put(self.client, self.bucket, self.key, self._body("released"), self.etag)
+        except Exception as exc:  # noqa: BLE001 -- never raise from release; an unreleased lock just expires
+            kind = "taken_over" if _is_precondition_failure(exc) else type(exc).__name__
+            _LOGGER.warning("tactical_publish event=lock_not_released key=%s reason=%s", self.key, kind)
+        self.etag = None
+
+
+def _read_back(client, bucket: str, key: str, local_path: Path) -> bool:
+    """True when the object in R2 holds exactly the bytes of the local file."""
+    got = _read_object(client, bucket, key)
+    return got == local_path.read_bytes()
+
+
+def _publish_strikerapi_pair(
+    client, bucket: str, season: str, plan: list[tuple[Path, str]], expected_etags: Mapping[str, str | None] | None,
+) -> TacticalSyncResult:
+    """Pointer then parquet, each with a precondition, under the pair lock, then a read-back of both.
+
+    Stops at the first refused or failed write and reports per key; never retries, never overwrites a key that
+    changed after its ETag was checked. Not a certificate that the pair is atomic: a writer that bypasses this
+    function is not stopped.
+    """
+    lock = _PairLock(client, bucket, plan[0][1].rsplit("/", 1)[0] + "/" + _LOCK_NAME)
+    report = {key: {"written": False, "observed_equal": None} for _, key in plan}
+    lock.acquire()                                     # fails closed: PublishRefused, nothing written
+    try:
+        seen = {key: _head_etag(client, bucket, key) for _, key in plan}
+        expected = dict(seen) if expected_etags is None else {
+            key: (None if expected_etags.get(key) is None else str(expected_etags[key]).strip('"')) for _, key in plan}
+        for _, key in plan:
+            if seen[key] != expected[key]:
+                raise PublishRefused(f"PreconditionFailed on key {key}: it changed since the check; "
+                                     "nothing written", report)
+        for local_path, key in plan:
+            if not lock.alive():
+                raise PublishRefused(f"lock expired before writing key {key}; {_written(report)}", report)
+            try:
+                _conditional_put(client, bucket, key, local_path.read_bytes(), expected[key])
+            except Exception as exc:  # noqa: BLE001
+                what = "PreconditionFailed" if _is_precondition_failure(exc) else type(exc).__name__
+                raise PublishRefused(f"{what} on key {key}; {_written(report)}", report) from None
+            report[key]["written"] = True
+            _LOGGER.warning("tactical_publish event=upload_ok season=%s key=%s", season, key)
+        for local_path, key in plan:
+            try:
+                report[key]["observed_equal"] = _read_back(client, bucket, key, local_path)
+            except PublishRefused as exc:                  # already sanitised: class and key only
+                raise PublishRefused(str(exc), report) from None
+            except Exception as exc:  # noqa: BLE001
+                raise PublishRefused(f"{type(exc).__name__} reading back key {key}", report) from None
+        bad = [key for _, key in plan if not report[key]["observed_equal"]]
+        if bad:
+            raise PublishRefused(f"read-back differs on key {', '.join(bad)}", report)
+    finally:
+        lock.release()
+    return TacticalSyncResult(ok=True, season=season, files_synced=len(plan), error=None,
+                              source=SOURCE_STRIKERAPI, detail=report)
+
+
+def _written(report: dict) -> str:
+    done = [key for key, state in report.items() if state["written"]]
+    return ("written: " + ", ".join(done)) if done else "nothing written"
+
+
 def publish_tactical_store_to_r2(
-    season: str = CURRENT_SEASON, source: str = SOURCE_UNDERSTAT
+    season: str = CURRENT_SEASON, source: str = SOURCE_UNDERSTAT,
+    expected_etags: Mapping[str, str | None] | None = None,
 ) -> TacticalSyncResult:
     """Upload the local tactical store to R2. Loud on failure (operator path).
 
@@ -227,7 +409,12 @@ def publish_tactical_store_to_r2(
     vice versa) is not a valid publish. StrikerAPI publishes only a validated
     working store, to its own ``strikerapi/`` keys; the Understat objects are
     never touched by it.
+
+    StrikerAPI is written under a lock shared by every writer of the pair, each key with a precondition
+    (``expected_etags``: R2 key -> the ETag the caller saw, None for an absent key; read once under the lock
+    when not given), then read back. A refused write raises ``PublishRefused`` with a per-key ``report``.
     """
+    global _LAST_TACTICAL_SYNC_RESULT
     client = _make_r2_client()
     bucket = os.environ.get(ENV_R2_BUCKET, "").strip()
     plan = _season_transfer_plan(season, source, serving=False)
@@ -237,13 +424,15 @@ def publish_tactical_store_to_r2(
             raise RuntimeError(f"tactical store file missing locally: {local_path}")
     if source == SOURCE_STRIKERAPI:
         _check_strikerapi_pair(plan[0][0], plan[1][0])
+        result = _publish_strikerapi_pair(client, bucket, season, plan, expected_etags)
+        _LAST_TACTICAL_SYNC_RESULT = result
+        return result
 
     for local_path, r2_key in plan:
         client.upload_file(str(local_path), bucket, r2_key)
         _LOGGER.warning(
             "tactical_publish event=upload_ok season=%s key=%s", season, r2_key
         )
-    global _LAST_TACTICAL_SYNC_RESULT
     result = TacticalSyncResult(ok=True, season=season, files_synced=len(plan), error=None)
     _LAST_TACTICAL_SYNC_RESULT = result
     return result
