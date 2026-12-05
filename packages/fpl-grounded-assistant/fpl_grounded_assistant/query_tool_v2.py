@@ -199,6 +199,26 @@ def _normalize_part(raw: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[s
             return part, log, "conflicting_key"
     part["spec"] = spec
 
+    # A position row that only repeats subject.positions changes no card: drop it (C6g). Nothing else is touched.
+    if isinstance(selection, dict) and isinstance(selection.get("population"), list):
+        subject = selection.get("subject")
+        positions = subject.get("positions") if isinstance(subject, Mapping) else None
+        wanted = set(positions) if isinstance(positions, list) and all(isinstance(p, str) for p in positions) else set()
+
+        def redundant(row: Any) -> bool:
+            if not (wanted and isinstance(row, Mapping) and row.get("field") == "position" and row.get("op") == "eq"):
+                return False
+            value = row.get("value")
+            got = {value} if isinstance(value, str) else (
+                set(value) if isinstance(value, list) and all(isinstance(v, str) for v in value) else None)
+            return got == wanted
+
+        kept = [row for row in selection["population"] if not redundant(row)]
+        if len(kept) != len(selection["population"]):
+            selection = {**selection, "population": kept}
+            spec["selection"] = selection
+            entry("population", "deduped_position")
+
     # A zone is an area of the computation, never a row filter: v1's parser would turn one into computation.area.
     population = selection.get("population") if isinstance(selection, dict) else None
     if isinstance(population, list) and any(isinstance(f, Mapping) and f.get("field") == "zone"
