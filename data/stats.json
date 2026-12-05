@@ -1,148 +1,148 @@
 {
-  "generatedAt": "2026-12-04T05:05:01Z",
+  "generatedAt": "2026-12-05T05:04:49Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
-  "gameweek": 12,
+  "gameweek": 13,
   "teams": [
     {
       "name": "Arsenal",
       "short": "ARS",
-      "goalsFor": 19,
-      "goalsAgainst": 9,
-      "played": 12
+      "goalsFor": 20,
+      "goalsAgainst": 10,
+      "played": 13
     },
     {
       "name": "Aston Villa",
       "short": "AVL",
-      "goalsFor": 16,
-      "goalsAgainst": 19,
-      "played": 12
+      "goalsFor": 18,
+      "goalsAgainst": 20,
+      "played": 13
     },
     {
       "name": "Bournemouth",
       "short": "BOU",
       "goalsFor": 20,
       "goalsAgainst": 15,
-      "played": 12
+      "played": 13
     },
     {
       "name": "Brentford",
       "short": "BRE",
-      "goalsFor": 24,
-      "goalsAgainst": 11,
-      "played": 12
+      "goalsFor": 25,
+      "goalsAgainst": 12,
+      "played": 13
     },
     {
       "name": "Brighton",
       "short": "BHA",
       "goalsFor": 26,
       "goalsAgainst": 10,
-      "played": 12
+      "played": 13
     },
     {
       "name": "Chelsea",
       "short": "CHE",
-      "goalsFor": 22,
-      "goalsAgainst": 23,
-      "played": 12
+      "goalsFor": 24,
+      "goalsAgainst": 24,
+      "played": 13
     },
     {
       "name": "Coventry City",
       "short": "COV",
-      "goalsFor": 13,
+      "goalsFor": 15,
       "goalsAgainst": 24,
-      "played": 12
+      "played": 13
     },
     {
       "name": "Crystal Palace",
       "short": "CRY",
-      "goalsFor": 14,
-      "goalsAgainst": 30,
-      "played": 12
+      "goalsFor": 15,
+      "goalsAgainst": 32,
+      "played": 13
     },
     {
       "name": "Everton",
       "short": "EVE",
-      "goalsFor": 13,
-      "goalsAgainst": 15,
-      "played": 12
+      "goalsFor": 14,
+      "goalsAgainst": 17,
+      "played": 13
     },
     {
       "name": "Fulham",
       "short": "FUL",
-      "goalsFor": 12,
-      "goalsAgainst": 15,
-      "played": 12
+      "goalsFor": 13,
+      "goalsAgainst": 16,
+      "played": 13
     },
     {
       "name": "Hull City",
       "short": "HUL",
-      "goalsFor": 16,
-      "goalsAgainst": 13,
-      "played": 12
+      "goalsFor": 17,
+      "goalsAgainst": 14,
+      "played": 13
     },
     {
       "name": "Ipswich Town",
       "short": "IPS",
       "goalsFor": 17,
-      "goalsAgainst": 24,
-      "played": 12
+      "goalsAgainst": 26,
+      "played": 13
     },
     {
       "name": "Leeds",
       "short": "LEE",
       "goalsFor": 17,
-      "goalsAgainst": 9,
-      "played": 12
+      "goalsAgainst": 11,
+      "played": 13
     },
     {
       "name": "Liverpool",
       "short": "LIV",
-      "goalsFor": 19,
-      "goalsAgainst": 11,
-      "played": 12
+      "goalsFor": 21,
+      "goalsAgainst": 12,
+      "played": 13
     },
     {
       "name": "Man City",
       "short": "MCI",
-      "goalsFor": 24,
+      "goalsFor": 26,
       "goalsAgainst": 16,
-      "played": 12
+      "played": 13
     },
     {
       "name": "Man Utd",
       "short": "MUN",
-      "goalsFor": 14,
-      "goalsAgainst": 27,
-      "played": 12
+      "goalsFor": 15,
+      "goalsAgainst": 29,
+      "played": 13
     },
     {
       "name": "Newcastle",
       "short": "NEW",
-      "goalsFor": 16,
-      "goalsAgainst": 18,
-      "played": 12
+      "goalsFor": 18,
+      "goalsAgainst": 19,
+      "played": 13
     },
     {
       "name": "Nott'm Forest",
       "short": "NFO",
-      "goalsFor": 12,
-      "goalsAgainst": 17,
-      "played": 12
+      "goalsFor": 13,
+      "goalsAgainst": 18,
+      "played": 13
     },
     {
       "name": "Spurs",
       "short": "TOT",
-      "goalsFor": 14,
-      "goalsAgainst": 11,
-      "played": 12
+      "goalsFor": 15,
+      "goalsAgainst": 12,
+      "played": 13
     },
     {
       "name": "Sunderland",
       "short": "SUN",
-      "goalsFor": 8,
-      "goalsAgainst": 19,
-      "played": 12
+      "goalsFor": 9,
+      "goalsAgainst": 21,
+      "played": 13
     }
   ],
   "players": [
