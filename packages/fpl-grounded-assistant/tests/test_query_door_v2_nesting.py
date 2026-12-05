@@ -132,3 +132,47 @@ def test_the_normaliser_never_writes_values_to_the_audit():
     _, log, _ = door._normalize_part({"spec": {**FLAT, "quotes": ["Alder Town secret"]}, "quotes": []})
     assert all(set(e) == {"key", "outcome"} for e in log)
     assert "Alder" not in repr(log)
+
+
+# ------------------------------------------------------------------------------------- C6g: redundant position row
+
+def ranked(population, positions=("DEF",)):
+    return {"selection": {"subject": {"kind": "player", "positions": list(positions)}, "population": population},
+            "computation": {"metric": "expected_assists"}}
+
+
+@pytest.mark.parametrize("value, positions", [("DEF", ["DEF"]), (["DEF"], ["DEF"]), (["MID", "DEF"], ["DEF", "MID"])])
+def test_a_position_row_that_repeats_the_subject_is_dropped(value, positions):
+    raw = {"spec": ranked([{"field": "position", "op": "eq", "value": value},
+                           {"field": "price", "op": "le", "value": 5.0}], positions), "quotes": []}
+    part, log, problem = door._normalize_part(raw)
+    assert problem is None
+    assert part["spec"]["selection"]["population"] == [{"field": "price", "op": "le", "value": 5.0}]
+    assert log == [{"key": "population", "outcome": "deduped_position"}]
+    assert raw["spec"]["selection"]["population"][0]["field"] == "position"        # the input is never mutated
+
+
+@pytest.mark.parametrize("row, positions", [
+    ({"field": "position", "op": "eq", "value": "MID"}, ["DEF"]),                  # differs
+    ({"field": "position", "op": "in", "value": ["DEF"]}, ["DEF"]),                # op not eq
+    ({"field": "position", "op": "not", "value": "DEF"}, ["DEF"]),
+    ({"field": "position", "op": "eq", "value": ["DEF", "MID"]}, ["DEF"]),         # partial overlap
+    ({"field": "position", "op": "eq", "value": "DEF"}, []),                       # no subject positions
+])
+def test_any_other_position_row_is_kept_as_it_is(row, positions):
+    raw = {"spec": ranked([row], positions), "quotes": []}
+    part, log, _ = door._normalize_part(raw)
+    assert part["spec"]["selection"]["population"] == [row] and log == []
+
+
+def test_a_dropped_position_row_answers_as_the_spec_without_it(monkeypatch):
+    spec = {"selection": {"subject": {"kind": "player", "positions": ["DEF"]},
+                          "population": [{"field": "position", "op": "eq", "value": "DEF"}]},
+            "computation": {"metric": "goals_scored"}}
+    bare = {**spec, "selection": {**spec["selection"], "population": []}}
+    out = run(monkeypatch, "Defenders with the most goals", [part(spec, "Defenders with the most goals")])
+    plain = run(monkeypatch, "Defenders with the most goals", [part(bare, "Defenders with the most goals")])
+    got, want = out["query"]["parts"][0], plain["query"]["parts"][0]
+    assert (got["state"], got["reason"], got["spec"]) == (want["state"], want["reason"], want["spec"])
+    assert not got["spec"]["selection"].get("population")
+    assert "DEF" not in repr(audit_keys(out))
