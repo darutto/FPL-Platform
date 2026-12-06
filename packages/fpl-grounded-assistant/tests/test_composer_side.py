@@ -10,6 +10,7 @@ from fpl_grounded_assistant.query_spec_v2 import comparison_axis, parse_spec_v2,
 from fpl_grounded_assistant.query_taps_v2 import apply_stated_v2
 
 import test_composer as shots_world
+from test_query_door_v2 import _no_paid_call  # noqa: F401 -- autouse raiser: no provider call can leave a test
 import test_query_engine as engine_world
 
 
@@ -172,3 +173,20 @@ def test_a_split_of_a_metric_shots_cannot_hold_is_refused_by_name():
                                     {"metric": "team_clean_sheets", "split_by": "body_part",
                                      "shape": "comparison"})), shots_world.world(), "en")
     assert (card["fallback_level"], card["reason"]) == (4, "split_metric_not_shot")
+
+
+def test_a_club_with_no_rows_is_named(monkeypatch):
+    data, _, _ = engine_data()
+    import fpl_grounded_assistant.composer_side as side
+
+    real = side._run
+
+    def without_birch(spec, d):
+        result = real(spec, d)
+        return type(result)(**{**result.__dict__, "rows": tuple(r for r in result.rows if r.club != "BIR")})
+
+    monkeypatch.setattr(side, "_run", without_birch)
+    card = compose(parse_spec_v2(v2({"kind": "team", "clubs": ["Alder Town", "Birch City"]},
+                                    {"metric": "team_goals", "shape": "comparison"})), data, "en")
+    assert (card["fallback_level"], card["reason"]) == (3, "comparison_club_no_rows")
+    assert "Birch City" in block(card, "SummaryLine")["props"]["text"]

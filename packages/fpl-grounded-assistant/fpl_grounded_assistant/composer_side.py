@@ -32,6 +32,7 @@ WORDS = {
                          "other": "Otra"},
            "outcome": {"goal": "Gol", "on_target": "A puerta", "off_target": "Fuera", "blocked": "Bloqueado"},
            "split_label": "{metric} por {by}", "by": {"body_part": "parte del cuerpo", "outcome": "resultado del tiro"},
+           "no_rows": "Sin datos de {clubs} en esa selección.",
            "one_subject": "comparar varios datos de más de un sujeto a la vez",
            "split_metric": "repartir {metric} por tipo de tiro",
            "split_operator": "repartir por tipo de tiro algo que no es un total"},
@@ -39,6 +40,7 @@ WORDS = {
            "body_part": {"head": "Head", "left_foot": "Left foot", "right_foot": "Right foot", "other": "Other"},
            "outcome": {"goal": "Goal", "on_target": "On target", "off_target": "Off target", "blocked": "Blocked"},
            "split_label": "{metric} by {by}", "by": {"body_part": "body part", "outcome": "shot outcome"},
+           "no_rows": "No data for {clubs} in that selection.",
            "one_subject": "several stats for more than one subject at once",
            "split_metric": "splitting {metric} by shot type",
            "split_operator": "splitting something that is not a total by shot type"},
@@ -86,13 +88,15 @@ def _refusal(spec: QuerySpecV2, data: Any, selected: Selected | None, what: str,
                     reason=reason, chips=[cp._wider_chip(spec, lang)])
 
 
-def _empty(spec: QuerySpecV2, data: Any, reading: dict[str, Any], result: Any, lang: str) -> dict[str, Any]:
+def _empty(spec: QuerySpecV2, data: Any, reading: dict[str, Any], result: Any, lang: str,
+           text: str | None = None, reason: str | None = None) -> dict[str, Any]:
     from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
 
-    text = reading["text"] or cp.WORDS[lang]["nothing"]
+    text = text or reading["text"] or cp.WORDS[lang]["nothing"]
     return cp._card("comparison", cp.LEVEL_EMPTY, cp._pinned(spec, "comparison"), reading,
                     [cp._reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                    reason=getattr(result, "reason", None) or "empty", chips=[cp._wider_chip(spec, lang)])
+                    reason=reason or getattr(result, "reason", None) or "empty",
+                    chips=[cp._wider_chip(spec, lang)])
 
 
 def _bars(label: str, pairs: list[tuple[str, float, int]]) -> Block:
@@ -114,8 +118,12 @@ def _subjects(spec: QuerySpecV2, data: Any, lang: str) -> dict[str, Any]:
     reading = cp._reading(spec, None, data, lang)
     by_code = {row.club: row for row in result.rows}
     picked = [(written, by_code.get(result.clubs.get(written, ""))) for written in spec.selection.subject.clubs]
-    if result.state != "complete" or any(row is None for _, row in picked):
+    if result.state != "complete":
         return _empty(spec, data, reading, result, lang)
+    absent = [written for written, row in picked if row is None]
+    if absent:                                   # named, never a bare "empty"
+        return _empty(spec, data, reading, result, lang, w["no_rows"].format(clubs=", ".join(absent)),
+                      "comparison_club_no_rows")
     dec = _decimals(c.metric, c.operator)
     rows = [[row.name, formatted(row.value, dec).display, str(row.matches)] for _, row in picked]
     blocks = [cp._reading_block(reading), _table([w["club"], _name(c.metric, lang), w["matches"]], rows)]
