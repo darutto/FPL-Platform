@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "cards": [
     {
       "id": "s1",
@@ -2963,6 +2963,29 @@
         "Backend",
         "IA",
         "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s111",
+      "col": "shipped",
+      "title": "Puerta v2: normalización de claves, dedupe y reglas de lectura (C6)",
+      "desc": "Fusionada (PR #777, #778, #780; 05/12). La puerta de consultas v2 normaliza claves de selección escritas en la raíz del spec (movidas, en conflicto o unknown_key), descarta una fila de population que solo repite subject.positions, y la descripción de la herramienta query suma ocho reglas de lectura (límites, goleadores, partidos vs jornadas, ediciones, «últimamente», with/without, filtros nombrados, club ambiguo) para cerrar errores de interpretación que el probe de door v2 no mostraba en la tarjeta.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s112",
+      "col": "shipped",
+      "title": "Candado de publicación StrikerAPI en R2",
+      "desc": "Fusionada (PR #779, 05/12). publish_tactical_store_to_r2 publica el par de StrikerAPI (pointer + parquet) bajo un candado con expiración de 10 minutos y precondición If-Match/If-None-Match por clave, lee de vuelta ambos objetos y libera con una escritura condicional en vez de un delete (R2 no tiene DeleteObject condicional); Understat sigue por su upload_file sin cambios.",
+      "tags": [
+        "Backend",
+        "Datos"
       ],
       "progress": 100
     }
