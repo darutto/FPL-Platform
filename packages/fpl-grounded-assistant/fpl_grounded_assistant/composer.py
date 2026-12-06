@@ -487,6 +487,7 @@ def _snapshot_today(spec: QuerySpecV2, data: ComposeData) -> bool:
     if replace(ms, window=Window("season")) != MatchSet():
         return False
     w = ms.window
+    # "season" is the default window, so stating it is the same as stating none: today's value.
     return w.kind == "season" or (w.kind == "gw" and w.value == _current_gw(data.bootstrap))
 
 
@@ -665,7 +666,14 @@ def _player(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str)
     elif template == "series":
         r = result.rows[0]
         points, states = [], []
-        for gw, v, status in r.per_gw:
+        per_gw = list(r.per_gw)
+        # His club's matches the selector holds as still to play (the open gameweek): drawn pending, never 0.
+        team_id = next((i for i, code in _codes(data.bootstrap).items() if code == r.club), None)
+        listed = {gw for gw, _, _ in per_gw}
+        pending = sorted({m.gameweek for m in getattr(result.selected, "pending", ()) or ()
+                          if m.team == team_id and m.gameweek not in listed})
+        per_gw += [(gw, None, "pending") for gw in pending]
+        for gw, v, status in per_gw:
             state = {"covered": COVERED, "pending": PENDING}.get(status, MISSING)
             states.append((gw, state))
             label = _gw_opponents(r.club, gw, data)

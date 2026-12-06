@@ -10,9 +10,11 @@ from fpl_grounded_assistant.composer import WORDS, ComposeData, compose, named_p
 from fpl_grounded_assistant.match_selection import calendar_from_batch
 from fpl_grounded_assistant.query_spec_v2 import parse_spec_v2
 
+from test_query_door_v2 import _no_paid_call  # noqa: F401 -- autouse raiser: no provider call from these tests
 from test_query_engine import world
 
 SUBJECT = 106          # SubjectAld
+STRIKER_ELM = 507      # StrikerElm: Elm Park plays twice in GW6
 BENCH = 108            # BenchAld: few minutes (130' over 8 GWs), under a rate floor
 STRIKER = 107          # StrikerAld
 
@@ -87,6 +89,16 @@ def test_per_90_with_no_minutes_is_said_never_a_zero():
     assert not any(b["id"] == "HeroStat" for b in card["blocks"])
 
 
+def test_per_match_with_no_minutes_is_said_never_a_number():
+    bootstrap, batch = world()
+    for gw in batch.gameweeks.values():
+        gw.rows.pop(SUBJECT, None)
+        gw.fixture_minutes.pop(SUBJECT, None)
+    card = compose(spec(["SubjectAld"], "goals_scored", operator="per_match"), data(bootstrap, batch), "en")
+    assert (card["fallback_level"], card["reason"]) == (3, "no_minutes")
+    assert not any(b["id"] in ("HeroStat", "StatTable") for b in card["blocks"])
+
+
 # ----------------------------------------------------------------------------------------------- series
 
 def test_a_series_has_one_bar_per_gameweek_with_his_value():
@@ -109,6 +121,39 @@ def test_a_gameweek_without_his_row_is_missing_never_zero():
     gw3 = next(p for p in block(card, "MatchBars")["props"]["points"] if p["gameweek"] == "GW3")
     assert (gw3["status"], gw3["text"]) == ("missing", "—")
     assert "GW3 no data yet" in block(card, "CoverageLine")["fallback_text"]
+
+
+def test_a_double_gameweek_is_one_bar_naming_both_opponents():
+    given = data()
+    card = compose(spec(["StrikerElm"], "total_points", hint="series"), given, "en")
+    gw6 = next(p for p in block(card, "MatchBars")["props"]["points"] if p["gameweek"] == "GW6")
+    codes = {t["id"]: t["short_name"] for t in given.bootstrap["teams"]}
+    opponents = sorted(codes[f["team_a"] if f["team_h"] == 5 else f["team_h"]]
+                       for f in given.batch.gameweeks[6].fixtures if 5 in (f["team_h"], f["team_a"]))
+    assert len(opponents) == 2 and sorted(gw6["label"].split("+")) == opponents
+    assert gw6["text"] == str(int(given.batch.gameweeks[6].rows[STRIKER_ELM]["total_points"]))
+
+
+def test_a_gameweek_still_to_play_is_a_pending_bar_never_a_zero():
+    bootstrap, batch = world()
+    for f in batch.gameweeks[8].fixtures:
+        if 1 in (f["team_h"], f["team_a"]):
+            f["team_h_score"] = f["team_a_score"] = None
+            f["finished"] = False
+    event = next(e for e in bootstrap["events"] if e["id"] == 8)
+    event.update(finished=False, is_current=True)
+    window = {"window": {"kind": "gw_range", "value": [1, 8]}}
+    card = compose(spec(["StrikerAld"], "total_points", window, hint="series"), data(bootstrap, batch), "en")
+    assert card["fallback_level"] == 1
+    gw8 = next(p for p in block(card, "MatchBars")["props"]["points"] if p["gameweek"] == "GW8")
+    assert (gw8["status"], gw8["text"]) == ("pending", "—")
+    total = block(card, "StatGrid")["props"]["stats"][0]["value"]["value"]
+    assert float(total) == by_hand(batch, STRIKER, "total_points", range(1, 8))
+    # Over the selector's last 3 the open gameweek is outside the set, and still drawn as pending (as the map does)
+    last = compose(spec(["StrikerAld"], "total_points", {"last_matches": {"n": 3, "of": "all"}}, hint="series"),
+                   data(bootstrap, batch), "en")
+    bars = block(last, "MatchBars")["props"]["points"]
+    assert [(p["gameweek"], p["status"]) for p in bars][-1] == ("GW8", "pending")
 
 
 def test_a_series_of_several_players_is_refused_by_name():
@@ -165,13 +210,33 @@ def test_an_unknown_player_is_a_clarification_never_a_guess():
     assert not any(b["id"] in ("HeroStat", "StatTable") for b in card["blocks"])
 
 
-def test_an_ambiguous_name_offers_each_candidate_and_a_chip_resolves():
-    card = compose(spec(["Subject"]), data(), "en")
-    if card["reason"] != "player_ambiguous":
-        pytest.skip("the made-up league resolves this spelling outright")
-    assert len(card["chips"]) >= 2
-    chosen = compose(parse_spec_v2(card["chips"][0]["spec"]), data(), "en")
-    assert chosen["fallback_level"] == 1
+def _with_twins():
+    """Two made-up players who share one name, at two clubs, each with StrikerAld's rows."""
+    bootstrap, batch = world()
+    base = next(e for e in bootstrap["elements"] if e["id"] == STRIKER)
+    for pid, team, first in ((901, 1, "Ann"), (902, 2, "Bea")):
+        bootstrap["elements"].append({**base, "id": pid, "team": team, "web_name": "Twin", "first_name": first,
+                                      "second_name": "Twin"})
+        for gw in batch.gameweeks.values():
+            if STRIKER in gw.rows:
+                gw.rows[pid] = dict(gw.rows[STRIKER])
+            mine = {f["id"] for f in gw.fixtures if team in (f["team_h"], f["team_a"])}
+            if STRIKER in gw.fixture_minutes and mine:
+                gw.fixture_minutes[pid] = {next(iter(mine)): 90}
+    return bootstrap, batch
+
+
+def test_an_ambiguous_name_is_a_clarification_and_a_chip_resolves_it_by_id():
+    bootstrap, batch = _with_twins()
+    card = compose(spec(["Twin"]), data(bootstrap, batch), "en")
+    assert (card["template"], card["fallback_level"], card["reason"]) == ("clarification", 4, "player_ambiguous")
+    assert not any(b["id"] in ("HeroStat", "StatTable") for b in card["blocks"])
+    ids = {c["spec"]["selection"]["subject"]["players"][0] for c in card["chips"]}
+    assert ids == {"901", "902"}
+    chip = next(c for c in card["chips"] if c["spec"]["selection"]["subject"]["players"] == ["902"])
+    chosen = compose(parse_spec_v2(chip["spec"]), data(bootstrap, batch), "en")
+    assert (chosen["template"], chosen["fallback_level"]) == ("value", 1)
+    assert block(chosen, "HeroStat")["props"]["label"].startswith("Twin")
 
 
 # --------------------------------------------------------------------------------------- precise refusals
