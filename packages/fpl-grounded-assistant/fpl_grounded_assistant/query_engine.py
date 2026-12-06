@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Mapping
 
 from football_intelligence.position_changes import ABSENCE_MIN_EACH_SIDE, SMALL_SAMPLE_BELOW
@@ -77,6 +77,9 @@ class Row:
     minutes: int | None = None                # in the window (the season for today's-value metrics)
     price: float | None = None
     owned: float | None = None
+    #: Named players only (composer, C11a): (gameweek, value or None, status) per gameweek of the window, in order.
+    #: status: covered | pending (his club's match still to come) | missing (no row: unknown, never 0).
+    per_gw: tuple[tuple[int, float | None, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -217,8 +220,10 @@ def needed_gameweeks(spec: QuerySpec, bootstrap: Mapping[str, Any]) -> tuple[int
 
 class _Run:
     def __init__(self, spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any, match_set: Any = None,
-                 wanted: tuple[int, ...] = ()) -> None:
+                 wanted: tuple[int, ...] = (), named: tuple[str, ...] = ()) -> None:
         self.spec = spec
+        #: Players named as the subject (composer, C11a): the only rows, never cut, never dropped by a floor.
+        self.named = tuple(named)
         #: A v2 ``MatchSet`` that goes straight to ``select_matches`` in place of the spec's own, and the
         #: gameweeks loaded for it. None: the spec's match set, as always.
         self.match_set, self.wanted = match_set, wanted
@@ -469,6 +474,9 @@ def _static_candidates(run: _Run) -> list[int]:
         subject = run.players[p.value]["team_id"]
         if any(not _in_set(subject, op, ids) for op, ids in clubs):
             raise _Stop(UNSUPPORTED, "opponent", unsupported=("opponent",))
+    if run.named:                                         # the subject's players: resolved, never guessed
+        # A club stated with them only settles a tie between two players of the same name.
+        return list(dict.fromkeys(run.player_id(written, club_ids) for written in run.named))
 
     out = []
     for element_id, element in run.elements.items():
@@ -520,16 +528,40 @@ def _snapshot_list(run: _Run) -> dict[str, Any]:
         element = run.elements[element_id]
         raw = element.get(row.field)
         minutes = int(element.get("minutes") or 0)
-        if raw is None or raw == "" or not _minute_filters_pass(spec, minutes, floor):
+        if raw is None or raw == "" or not _minute_filters_pass(spec, minutes, 0 if run.named else floor):
             continue
         value = float(raw)
-        if row.unit == "order" and value <= 0:                 # not on the list
+        if row.unit == "order" and value <= 0 and not run.named:   # not on the list
             continue
         if spec.metric == "now_cost":
             value /= 10
         ranked.append(_player_row(run, element_id, value, minutes, 0))
-    rows, omitted = _cut(_ordered(ranked, spec.order), spec.top_n)
+    rows, omitted = _named_or_cut(run, ranked)
     return {"rows": rows, "tied_omitted": omitted, "min_minutes": floor, "gameweeks": finished}
+
+
+def _named_or_cut(run: _Run, ranked: list[Row]) -> tuple[tuple[Row, ...], int]:
+    """Named players: every one that has a value, in the order they were named (no cut). Otherwise the ranking."""
+    if not run.named:
+        return _cut(_ordered(ranked, run.spec.order), run.spec.top_n)
+    order = {run.players[w]["id"]: i for i, w in enumerate(run.named) if w in run.players}
+    return tuple(sorted(ranked, key=lambda r: order.get(r.id, len(order)))), 0
+
+
+def _gw_value(spec: QuerySpec, row: Mapping[str, Any], appearances: int) -> float | None:
+    """One gameweek of a named player, by the spec's operator. None where the operator has no denominator."""
+    value = float(row[spec.metric])
+    if spec.operator == "per_90":
+        minutes = int(row.get("minutes", 0))
+        return _rounded(value * 90 / minutes) if minutes else None
+    if spec.operator == "per_match":
+        return _rounded(value / appearances) if appearances else None
+    if spec.operator in ("minus", "plus") and spec.second_metric is not None:
+        other = float(row[spec.second_metric])
+        return _rounded(value - other if spec.operator == "minus" else value + other)
+    if spec.operator == "per_million":
+        return None
+    return _rounded(value)
 
 
 def _player_list(run: _Run) -> dict[str, Any]:
@@ -580,7 +612,8 @@ def _player_list(run: _Run) -> dict[str, Any]:
             continue                  # his club has no match in the v2 set (the rival's own players): not a zero
         sums = [0.0] * len(metrics)
         minutes = appearances = 0
-        for gw in window:
+        per_gw: list[tuple[int, float | None, str]] = []
+        for gw in sorted(window):
             data = run.batch.gameweeks[gw]
             played = data.fixture_minutes.get(element_id, {})
             side = team if per_fixture else None
@@ -588,17 +621,25 @@ def _player_list(run: _Run) -> dict[str, Any]:
             mine = set(played) or club_fixtures.get((gw, team), set())
             inside = {f for f in mine if (gw, f, side) in selected}
             row = data.rows.get(element_id)
-            if row is None or (gw, team) in open_gw:
+            if (gw, team) in open_gw:
+                per_gw.append((gw, None, "pending"))
+                continue
+            if row is None:
+                if inside or whole_gameweeks:
+                    per_gw.append((gw, None, "missing"))
                 continue
             if whole_gameweeks or (inside and inside == mine):
                 for i, metric in enumerate(metrics):
                     sums[i] += float(row[metric])
                 minutes += int(row.get("minutes", 0))
+                if run.named:
+                    per_gw.append((gw, _gw_value(spec, row, len({f for f in played if (gw, f, side) in selected})),
+                                   "covered"))
             elif inside and any(row[m] for m in metrics + ["minutes"]):
                 cut_in_half.add(gw)
         if not (appearances or minutes) and team in pending and not any(m.team == team for m in chosen):
             continue                                      # his club's match is still to be played: not a zero
-        if not _minute_filters_pass(spec, minutes, floor):
+        if not _minute_filters_pass(spec, minutes, 0 if run.named else floor):
             continue
         value = sums[0]
         if spec.operator == "per_match":
@@ -615,11 +656,11 @@ def _player_list(run: _Run) -> dict[str, Any]:
             value -= sums[1]
         elif spec.operator == "plus":
             value += sums[1]
-        ranked.append(_player_row(run, element_id, value, minutes, appearances,
-                                  tuple(sums) if len(sums) == 2 else ()))
+        row_out = _player_row(run, element_id, value, minutes, appearances, tuple(sums) if len(sums) == 2 else ())
+        ranked.append(replace(row_out, per_gw=tuple(per_gw)) if run.named else row_out)
     if cut_in_half:
         raise _Stop(DATA_UNAVAILABLE, "double_gameweek_split", missing_gameweeks=tuple(sorted(cut_in_half)))
-    rows, omitted = _cut(_ordered(ranked, spec.order), spec.top_n)
+    rows, omitted = _named_or_cut(run, ranked)
     return {"rows": rows, "tied_omitted": omitted, "min_minutes": floor, "gameweeks": gameweeks}
 
 
@@ -792,7 +833,7 @@ def selector_gameweeks(match_set: Any, bootstrap: Mapping[str, Any],
 
 def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None,
               zones: ZoneData | None = None, match_set: Any = None,
-              gameweeks: tuple[int, ...] = ()) -> QueryResult:
+              gameweeks: tuple[int, ...] = (), named: tuple[str, ...] = ()) -> QueryResult:
     """Execute *spec*. Raises ValueError only for a ``since_date`` still without a year.
 
     *match_set* (a v2 ``MatchSet``, with *gameweeks* from :func:`selector_gameweeks`): a player ranking whose
@@ -803,7 +844,9 @@ def run_query(spec: QuerySpec, bootstrap: Mapping[str, Any], batch: Any = None,
     if match_set is not None and (spec.grain != "player" or spec.shape != "list"
                                   or cat.METRICS[spec.metric].group != "additive"):
         raise ValueError("a v2 match set runs a player ranking of an additive metric only")
-    run = _Run(spec, bootstrap, batch, match_set, tuple(gameweeks))
+    if named and spec.grain != "player":
+        raise ValueError("named players are a player-grain subject")
+    run = _Run(spec, bootstrap, batch, match_set, tuple(gameweeks), named)
     snapshot = cat.METRICS[spec.metric].group == "snapshot"
     zonal = cat.METRICS[spec.metric].group == "zone"
     try:

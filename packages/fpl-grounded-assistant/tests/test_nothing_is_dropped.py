@@ -206,7 +206,7 @@ def test_what_a_card_can_apply_is_still_answered():
                                                   "match_set": {"opponent": ["Birch City"]}},
                             "computation": {"metric": "team_goals"}})
     assert compose(series, world(), "en")["fallback_level"] == 2
-    assert set(PATHS) == {"v1", "series", "map"}
+    assert set(PATHS) == {"v1", "series", "map", "player"}
 
 
 @pytest.mark.parametrize("spec", [

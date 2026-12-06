@@ -547,7 +547,7 @@ def v1_match_set(ms: MatchSet) -> list[dict[str, Any]]:
 
 
 #: How a card is built: v1's arithmetic, a team series over score rows, or a view with no arithmetic.
-PATHS = ("v1", "series", "map")
+PATHS = ("v1", "series", "map", "player")
 
 
 def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
@@ -560,7 +560,7 @@ def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
     found = {
         # On a map one player is the shooter filter (:func:`map_events`); two, or another shooter, cannot be.
         "subject.players": (not _one_shooter(sel) if path == "map" and sel.subject.players
-                            else bool(sel.subject.players)),
+                            else False if path == "player" else bool(sel.subject.players)),
         "subject.my_squad": sel.subject.my_squad,
         "versus": sel.versus is not None,
     }
@@ -577,6 +577,9 @@ def unsayable(spec: QuerySpecV2, path: str = "v1") -> tuple[str, ...]:
         found["subject.clubs"] = len(sel.subject.clubs) != 1
         found["population"] = bool(sel.population)
         found["compare_to"] = sel.compare_to is not None
+        found["computation.area"] = spec.computation is not None and spec.computation.area is not None
+    if path == "player":                  # named players: their own rows, so no row filter and no area
+        found["population"] = bool(sel.population)
         found["computation.area"] = spec.computation is not None and spec.computation.area is not None
     return tuple(name for name, stated in found.items() if stated)
 
