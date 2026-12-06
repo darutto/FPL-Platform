@@ -105,6 +105,9 @@ def apply_stated_v2(spec: QuerySpecV2, stated: Mapping[str, Any], cleared: tuple
     if comp:
         if "computation" not in raw:
             raise QuerySpecError("conflict", "stated.computation")   # a data view gains no arithmetic by edit
+        for key in ("metrics", "split_by"):          # like compare_to: an edit never adds a comparison axis
+            if key in comp:
+                raise QuerySpecError("conflict", f"stated.computation.{key}")
         current = raw["computation"]
         if "metric" in comp:
             for key in ("metric_minus", "metric_plus"):

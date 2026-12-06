@@ -8,7 +8,7 @@ import pytest
 from fpl_grounded_assistant.query_door_v2_text import QUERY_V2_PARAMETERS, READING_RULES, build_query_v2_parameters
 
 #: The whole v2 tool description. A change here is a change to what the next door v2 probe measures.
-DESCRIPTION_HASH = "98725e4246a1c186"
+DESCRIPTION_HASH = "f58df8927c7bb9c7"   # C11b: comparison axes (was 98725e4246a1c186)
 
 
 def test_the_description_is_the_frozen_one():

@@ -2,7 +2,8 @@
 
     { v: 2,
       selection:    { subject, match_set, compare_to?, versus?, side?, events?, population[] },
-      computation?: { metric, operator, metric_minus?, metric_plus?, area?, shape, order, top_n },
+      computation?: { metric, operator, metric_minus?, metric_plus?, area?, metrics?, split_by?, shape, order,
+                      top_n },
       presentation: { template_hint?, extras[], reading: none | short } }
 
 * **selection** says which matches and which events. ``match_set`` dimensions are ANDed; ``opponent`` is an OR
@@ -49,6 +50,14 @@ SIDES = ("for", "against")
 SHOT_OUTCOMES = ("goal", "on_target", "off_target", "blocked")
 BODY_PARTS = ("head", "left_foot", "right_foot", "other")
 READINGS = ("none", "short")
+#: A side-by-side card (shape comparison) compares along exactly one axis (C11b):
+#:   compare_to  two match sets (v1's comparison)
+#:   subjects    two or more clubs or players, the same matches
+#:   metrics     the metric plus computation.metrics, the same subject and matches
+#:   split_by    one metric split by a shot category (the shot store's rows)
+COMPARISON_AXES = ("compare_to", "subjects", "metrics", "split_by")
+SPLIT_BY = ("body_part", "outcome")
+MAX_EXTRA_METRICS = 2
 TEMPLATES = ("ranking", "comparison", "versus", "series", "map", "zone", "team_overview", "fixtures", "value")
 
 #: Default ids -> the path they fill. Each one has a reading-line part (query_reading_v2 words).
@@ -192,6 +201,8 @@ class Computation:
     metric_minus: str | None = None
     metric_plus: str | None = None
     area: str | None = None
+    metrics: tuple[str, ...] = ()                 # extra metrics side by side (shape comparison only)
+    split_by: str | None = None                   # a shot category (shape comparison only)
 
 
 @dataclass(frozen=True)
@@ -236,6 +247,10 @@ class QuerySpecV2:
             for key in ("metric_minus", "metric_plus", "area"):
                 if getattr(c, key) is not None:
                     comp[key] = getattr(c, key)
+            if c.metrics:
+                comp["metrics"] = list(c.metrics)
+            if c.split_by is not None:
+                comp["split_by"] = c.split_by
             out["computation"] = comp
         p = self.presentation
         pres: dict[str, Any] = {"extras": list(p.extras), "reading": p.reading}
@@ -406,8 +421,8 @@ def _events(raw: Any) -> Events:
 
 def _computation(raw: Any, kind: str | None, population: list) -> tuple[Computation, str, tuple[Filter, ...]]:
     """v1's own parser checks the arithmetic, the grain and the row filters; v2 keeps what it returns."""
-    raw = _keys(raw, {"metric", "operator", "metric_minus", "metric_plus", "area", "shape", "order", "top_n"},
-                "computation")
+    raw = _keys(raw, {"metric", "operator", "metric_minus", "metric_plus", "area", "metrics", "split_by", "shape",
+                      "order", "top_n"}, "computation")
     shape = _choice(raw.get("shape", cat.DEFAULTS["shape"]), cat.SHAPES, "computation.shape")
     v1: dict[str, Any] = {k: raw[k] for k in ("metric", "operator", "metric_minus", "metric_plus", "order", "top_n")
                           if k in raw}
@@ -419,9 +434,46 @@ def _computation(raw: Any, kind: str | None, population: list) -> tuple[Computat
     v1["filters"] = filters
     spec = parse_spec(v1)                                    # shape "list": compare_to is v2's own check
     area = next((f.value for f in spec.filters if f.field == "zone"), None)
+    metrics: tuple[str, ...] = ()
+    if "metrics" in raw:
+        listed = raw["metrics"]
+        if not isinstance(listed, list) or not listed:
+            raise QuerySpecError("bad_type", "computation.metrics")
+        metrics = tuple(_choice(m, tuple(cat.METRICS), "computation.metrics") for m in listed)
+        if len(metrics) > MAX_EXTRA_METRICS:
+            raise QuerySpecError("bad_value", "computation.metrics")
+        if len(set(metrics)) != len(metrics) or spec.metric in metrics:
+            raise QuerySpecError("conflict", "computation.metrics")
+        for extra in metrics:                # each extra metric must hold with the same operator and grain
+            try:
+                parse_spec({**{k: v for k, v in v1.items() if k not in ("metric_minus", "metric_plus")},
+                            "metric": extra})
+            except QuerySpecError as exc:
+                raise QuerySpecError(exc.code, "computation.metrics") from exc
+    split_by = _choice(raw["split_by"], SPLIT_BY, "computation.split_by") if "split_by" in raw else None
     return (Computation(spec.metric, spec.operator, shape, spec.order, spec.top_n, spec.metric_minus,
-                        spec.metric_plus, area),
+                        spec.metric_plus, area, metrics, split_by),
             spec.grain, tuple(f for f in spec.filters if f.field != "zone"))
+
+
+def comparison_axes(compare_to: MatchSet | None, clubs: tuple[str, ...], players: tuple[str, ...],
+                    computation: Computation) -> tuple[str, ...]:
+    """The :data:`COMPARISON_AXES` a comparison states. A valid comparison states exactly one. With compare_to,
+    several subjects stay what they were before C11b (v1's row filters), not a second axis."""
+    stated = {"compare_to": compare_to is not None,
+              "subjects": compare_to is None and (len(players) >= 2 or (not players and len(clubs) >= 2)),
+              "metrics": bool(computation.metrics), "split_by": computation.split_by is not None}
+    return tuple(a for a in COMPARISON_AXES if stated[a])
+
+
+def comparison_axis(spec: QuerySpecV2) -> str | None:
+    """The one axis of a parsed comparison spec; None when it is not a comparison."""
+    c = spec.computation
+    if c is None or c.shape != "comparison":
+        return None
+    sel = spec.selection
+    axes = comparison_axes(sel.compare_to, sel.subject.clubs, sel.subject.players, c)
+    return axes[0] if axes else None
 
 
 def parse_spec_v2(raw: Any) -> QuerySpecV2:
@@ -465,12 +517,20 @@ def parse_spec_v2(raw: Any) -> QuerySpecV2:
         computation, grain, population = _computation(raw["computation"], kind, population_raw)
         kind = grain
         if computation.shape == "comparison":
-            if compare_to is None:
-                raise QuerySpecError("missing", "selection.compare_to")
-            if compare_to == match_set:
+            axes = comparison_axes(compare_to, clubs, players, computation)
+            if not axes:                     # names every way to say it: compare_to, subjects, metrics, split_by
+                raise QuerySpecError("missing", "computation.comparison_axis")
+            if len(axes) > 1:
+                raise QuerySpecError("conflict", "computation.comparison_axis")
+            if compare_to is not None and compare_to == match_set:
                 raise QuerySpecError("conflict", "selection.compare_to")
-        elif compare_to is not None:
-            raise QuerySpecError("conflict", "selection.compare_to")
+        else:
+            if compare_to is not None:
+                raise QuerySpecError("conflict", "selection.compare_to")
+            if computation.metrics:
+                raise QuerySpecError("conflict", "computation.metrics")
+            if computation.split_by is not None:
+                raise QuerySpecError("conflict", "computation.split_by")
     elif population_raw:
         raise QuerySpecError("conflict", "selection.population")      # row filters belong to a computation
     if kind is None:
@@ -612,6 +672,12 @@ def to_v1(spec: QuerySpecV2) -> QuerySpec:
     c = spec.computation
     if c is None:
         raise QuerySpecError("not_expressible", "v1.computation")
+    if c.metrics:
+        raise QuerySpecError("not_expressible", "v1.computation.metrics")
+    if c.split_by is not None:
+        raise QuerySpecError("not_expressible", "v1.computation.split_by")
+    if c.shape == "comparison" and spec.selection.compare_to is None:
+        raise QuerySpecError("not_expressible", "v1.computation.comparison_axis")
     lost = unsayable(spec, "v1")
     if lost:
         raise QuerySpecError("not_expressible", f"v1.{lost[0]}")

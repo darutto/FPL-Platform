@@ -51,6 +51,11 @@ CASES: dict[str, tuple] = {
                                   "computation": {"metric": "team_zone_xg_conceded", "area": "flank_left"}}),
     "computation.shape": (MAPPED, {"selection": {"match_set": {"venue": "home"}, "compare_to": {"venue": "away"}},
                                    "computation": {"metric": "total_points", "shape": "comparison"}}),
+    # C11b: side-by-side axes v1 has no way to say; composer_side applies them (test_composer_side).
+    "computation.metrics": (REFUSED, {"computation": {"metric": "goals_scored", "shape": "comparison",
+                                                      "metrics": ["expected_goals"]}}),
+    "computation.split_by": (REFUSED, {"computation": {"metric": "goals_scored", "shape": "comparison",
+                                                       "split_by": "body_part"}}),
     "computation.order": (MAPPED, {"computation": {"metric": "total_points", "order": "asc"}}),
     "computation.top_n": (MAPPED, {"computation": {"metric": "total_points", "top_n": 3}}),
 }
