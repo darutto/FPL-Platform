@@ -32,7 +32,7 @@ from fpl_grounded_assistant.composer import (LEVEL_EMPTY, LEVEL_ERROR, LEVEL_UNS
 from fpl_grounded_assistant.query_door_v2_text import MAX_PARTS, QUERY_V2_PARAMETERS, UNCLEAR_FIELDS
 from fpl_grounded_assistant.query_spec import QuerySpecError
 from fpl_grounded_assistant.query_spec_v2 import SPEC_VERSION, QuerySpecV2, not_executable, parse_spec_v2
-from fpl_grounded_assistant.query_taps_v2 import apply_tap_v2, followup
+from fpl_grounded_assistant.query_taps_v2 import PILL_PATHS, apply_tap_v2, followup
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
 from fpl_grounded_assistant.short_reading import reading_enabled
 
@@ -126,22 +126,70 @@ class _Part:
 
 # ------------------------------------------------------------------------------------------------------- the call
 
-def _shape(args: Any) -> tuple[list[dict], list[dict], list[dict], bool]:
-    """The call's outer shape. A part is checked on its own, later."""
+#: Envelope keys the model sometimes writes next to ``parts`` though the schema puts them inside a part.
+_STRAY_KEYS = ("quotes", "cleared")
+
+
+def _shape(args: Any) -> tuple[list[dict], list[dict], list[dict], bool, list[dict[str, str]], dict[int, str]]:
+    """The call's outer shape. A part is checked on its own, later. Door v2 model output only: one off-shape key
+    next to ``parts`` never drops the call. It is lifted into the part where the contract allows it, else dropped,
+    and logged as ``{key, outcome}`` (names only, never values). Returns, besides the parts, the reports and the
+    follow-up flag, that log and the parts held back by a dropped report (index -> reason)."""
     allowed = set(QUERY_V2_PARAMETERS["properties"])
-    if not isinstance(args, dict) or set(args) - allowed:
+    if not isinstance(args, dict) or set(args) - allowed - set(_STRAY_KEYS):
         raise QuerySpecError("unknown_key", "call")
+    log: list[dict[str, str]] = []
+    held: dict[int, str] = {}
 
-    def listed(key: str) -> list[dict]:
-        value = args.get(key, [])
-        if not isinstance(value, list) or not all(isinstance(i, dict) for i in value):
-            raise QuerySpecError("bad_type", key)
-        return value
+    def is_list(value: Any) -> bool:
+        return isinstance(value, list) and all(isinstance(i, dict) for i in value)
 
-    ignored, reports = listed("context_ignored"), listed("not_expressible")
-    if any(r.get("kind") not in cat.UNSUPPORTED_KINDS for r in reports):
-        raise QuerySpecError("bad_value", "not_expressible")
-    return listed("parts"), ignored, reports, args.get("followup_of_card") is True
+    parts = args.get("parts", [])
+    if not is_list(parts):
+        raise QuerySpecError("bad_type", "parts")
+    parts = [dict(p) for p in parts]
+    is_followup = args.get("followup_of_card") is True
+
+    ignored = args.get("context_ignored", [])
+    if not is_list(ignored):
+        ignored = []
+        log.append({"key": "context_ignored", "outcome": "dropped"})
+
+    reports = args.get("not_expressible", [])
+    if not is_list(reports):
+        reports = []
+        log.append({"key": "not_expressible", "outcome": "dropped"})
+    kept = []
+    for report in reports:
+        if report.get("kind") in cat.UNSUPPORTED_KINDS:
+            kept.append(report)
+            continue
+        log.append({"key": "not_expressible", "outcome": "unknown_kind_dropped"})
+        index = report.get("part")
+        if isinstance(index, int) and not isinstance(index, bool):
+            held[index] = "invalid_report:unknown_kind"
+
+    if "quotes" in args:
+        quotes = _quotes(args["quotes"])
+        if len(parts) == 1 and quotes:
+            parts[0]["quotes"] = list(dict.fromkeys(_quotes(parts[0].get("quotes")) + quotes))
+            log.append({"key": "quotes", "outcome": "lifted"})
+        else:
+            log.append({"key": "quotes", "outcome": "dropped"})
+
+    if "cleared" in args:
+        cleared = args["cleared"]
+        spec = parts[0].get("spec") if len(parts) == 1 else None
+        legal = (is_followup and isinstance(spec, dict) and isinstance(cleared, list)
+                 and all(isinstance(c, str) and c in PILL_PATHS for c in cleared))
+        if legal and "cleared" in spec:
+            log.append({"key": "cleared", "outcome": "conflicting_dropped"})
+        elif legal:
+            parts[0]["spec"] = {**spec, "cleared": list(cleared)}
+            log.append({"key": "cleared", "outcome": "lifted"})
+        else:
+            log.append({"key": "cleared", "outcome": "dropped"})
+    return parts, ignored, kept, is_followup, log, held
 
 
 def _quotes(value: Any) -> list[str]:
@@ -449,7 +497,7 @@ def answer_call_v2(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str,
 
 
 def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
-    raw_parts, ignored, reports, is_followup = _shape(args)
+    raw_parts, ignored, reports, is_followup, envelope, held = _shape(args)
     raw_text = str(bootstrap.get(RAW_QUESTION_KEY) or bootstrap.get("_question") or "")
     context = bootstrap.get(CONTEXT_KEY) if is_followup else None
     today = _today(bootstrap)
@@ -460,6 +508,8 @@ def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
         part = _Part(normalized, _quotes(normalized.get("quotes")), normalized_keys=log)
         if problem:
             part.end(PENDING, f"invalid_spec:{problem}", WORDS[lang]["pending"])
+        elif len(parts) in held:
+            part.end(PENDING, held[len(parts)], WORDS[lang]["pending"])
         parts.append(part)
 
     for index, part in enumerate(parts):
@@ -505,7 +555,7 @@ def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
             part.end(PENDING, "internal_error", WORDS[lang]["pending"])
     _read(parts, data, lang, bootstrap)
     return _output(lang, parts, ignored, reports, list(dict.fromkeys(unread)), is_followup, bootstrap,
-                   dropped=dropped)
+                   dropped=dropped, envelope=envelope)
 
 
 def _read(parts: list[_Part], data: ComposeData | None, lang: str, bootstrap: Mapping[str, Any]) -> None:
@@ -539,7 +589,7 @@ def _overall(parts: list[_Part]) -> str:
 
 def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[dict], unread: list[str],
             is_followup: bool, bootstrap: Mapping[str, Any], *, detail: str | None = None,
-            dropped: bool = False) -> dict[str, Any]:
+            dropped: bool = False, envelope: list[dict[str, str]] | None = None) -> dict[str, Any]:
     state = _overall(parts)
     message = None
     if not parts:
@@ -574,6 +624,8 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
     audit["budget"] = budget
     if detail:
         audit["detail"] = detail
+    if envelope:
+        audit["envelope"] = list(envelope)
     return {"status": "ok" if state == contract.COMPLETE else state, "query": block, "query_audit": audit}
 
 
