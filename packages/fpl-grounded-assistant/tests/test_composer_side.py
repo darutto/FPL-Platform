@@ -190,3 +190,92 @@ def test_a_club_with_no_rows_is_named(monkeypatch):
                                     {"metric": "team_goals", "shape": "comparison"})), data, "en")
     assert (card["fallback_level"], card["reason"]) == (3, "comparison_club_no_rows")
     assert "Birch City" in block(card, "SummaryLine")["props"]["text"]
+
+
+# ------------------------------------------------------------------------------------------- named players
+
+import test_composer_player_subject as players_world  # noqa: E402
+
+
+def player_spec(players, computation, match_set=None, **selection):
+    return parse_spec_v2(v2({"kind": "player", "players": players}, computation,
+                            match_set or {"window": {"kind": "season"}}, **selection))
+
+
+def by_hand(given, pid, metric):
+    return players_world.by_hand(given.batch, pid, metric, players_world.GWS)
+
+
+def test_two_named_players_side_by_side_are_c11as_numbers():
+    given = players_world.data()
+    card = compose(player_spec(["SubjectAld", "StrikerAld"], {"metric": "goals_scored", "shape": "comparison"}),
+                   given, "en")
+    assert (card["template"], card["fallback_level"], card["reason"]) == ("comparison", 1, None)
+    rows = block(card, "StatTable")["props"]["rows"]
+    assert [r[0] for r in rows] == ["StrikerAld", "SubjectAld"]          # the spec's own order (names sorted)
+    assert [float(r[1]) for r in rows] == [by_hand(given, players_world.STRIKER, "goals_scored"),
+                                           by_hand(given, players_world.SUBJECT, "goals_scored")]
+    assert len(block(card, "PairedBars")["props"]["pairs"]) == 2
+
+
+@pytest.mark.parametrize("metric, extra, bars", [("goals_scored", "expected_goals", False),   # count vs xg
+                                                 ("total_points", "bonus", True)])           # points vs points
+def test_one_players_metrics_follow_the_clubs_unit_rule(metric, extra, bars):
+    given = players_world.data()
+    card = compose(player_spec(["StrikerAld"], {"metric": metric, "metrics": [extra], "shape": "comparison"}),
+                   given, "en")
+    assert (card["template"], card["fallback_level"]) == ("comparison", 1)
+    rows = block(card, "StatTable")["props"]["rows"]
+    assert float(rows[0][1]) == pytest.approx(by_hand(given, players_world.STRIKER, metric), abs=1e-2)
+    assert float(rows[1][1]) == pytest.approx(by_hand(given, players_world.STRIKER, extra), abs=1e-2)
+    assert any(b["id"] == "PairedBars" for b in card["blocks"]) is bars
+
+
+def test_the_unit_rule_is_one_for_clubs_and_players():
+    club = compose(parse_spec_v2(v2({"kind": "team", "clubs": ["Alder Town"]},
+                                    {"metric": "team_goals", "metrics": ["team_expected_goals"],
+                                     "shape": "comparison"})), engine_data()[0], "en")
+    player = compose(player_spec(["StrikerAld"], {"metric": "goals_scored", "metrics": ["expected_goals"],
+                                                  "shape": "comparison"}), players_world.data(), "en")
+    assert [b["id"] for b in club["blocks"]] == [b["id"] for b in player["blocks"]]
+
+
+def test_an_unknown_player_in_a_comparison_is_a_clarification():
+    card = compose(player_spec(["StrikerAld", "Nobodyxyz"], {"metric": "goals_scored", "shape": "comparison"}),
+                   players_world.data(), "en")
+    assert (card["template"], card["fallback_level"]) == ("clarification", 4)
+    assert not any(b["id"] in ("StatTable", "PairedBars") for b in card["blocks"])
+
+
+def test_compare_to_with_a_player_is_still_refused():
+    card = compose(player_spec(["StrikerAld"], {"metric": "goals_scored", "shape": "comparison"},
+                               {"venue": "home"}, compare_to={"venue": "away"}), players_world.data(), "en")
+    assert (card["fallback_level"], card["reason"]) == (4, "player_comparison")
+
+
+def test_one_players_goals_split_by_body_part_are_his_maps_goals():
+    data = shots_world.world()
+    card = compose(player_spec(["P10"], {"metric": "goals_scored", "split_by": "body_part", "shape": "comparison"},
+                               {"last_matches": {"n": 5, "of": "all"}}), data, "es")
+    assert (card["template"], card["fallback_level"]) == ("comparison", 1)
+    rows = dict(block(card, "StatTable")["props"]["rows"])
+    map_card = compose(parse_spec_v2({"v": 2, "selection": {
+        "subject": {"kind": "player", "players": ["P10"]}, "match_set": {"last_matches": {"n": 5, "of": "all"}},
+        "events": {"outcome": ["goal"]}}, "presentation": {"template_hint": "map"}}), data, "es")
+    goals = len(block(map_card, "ShotMap")["props"]["shots"])
+    assert goals > 0 and sum(int(v) for v in rows.values()) == goals
+
+
+def test_a_named_player_with_no_minutes_is_named_never_a_number():
+    bootstrap, batch = engine_world.world()
+    base = next(e for e in bootstrap["elements"] if e["id"] == players_world.STRIKER)
+    bootstrap["elements"].append({**base, "id": 999, "web_name": "Ghostly", "first_name": "Gus",
+                                  "second_name": "Ghostly"})                 # no row in any gameweek: 0'
+    given = players_world.data(bootstrap, batch)
+    card = compose(player_spec(["Ghostly", "StrikerAld"], {"metric": "goals_scored", "operator": "per_90",
+                                                           "shape": "comparison"}), given, "en")
+    assert (card["fallback_level"], card["reason"]) == (3, "comparison_player_no_rows")
+    assert "Ghostly" in block(card, "SummaryLine")["props"]["text"]
+    assert not any(b["id"] in ("StatTable", "PairedBars", "HeroStat", "StatGrid") for b in card["blocks"])
+    import re  # noqa: PLC0415
+    assert not re.search(r"Ghostly\D{0,12}\d", block(card, "SummaryLine")["props"]["text"])
