@@ -154,6 +154,21 @@ def test_a_gameweek_still_to_play_is_a_pending_bar_never_a_zero():
                    data(bootstrap, batch), "en")
     bars = block(last, "MatchBars")["props"]["points"]
     assert [(p["gameweek"], p["status"]) for p in bars][-1] == ("GW8", "pending")
+    covered = sum(float(p["size"]["value"]) for p in bars if p["status"] == "covered")
+    assert float(block(last, "StatGrid")["props"]["stats"][0]["value"]["value"]) == covered    # pending never counts
+
+
+def test_a_postponed_earlier_gameweek_sits_in_its_place():
+    bootstrap, batch = world()
+    for f in batch.gameweeks[7].fixtures:              # Alder's GW7 match postponed; GW8 played
+        if 1 in (f["team_h"], f["team_a"]):
+            f["team_h_score"] = f["team_a_score"] = None
+            f["finished"] = False
+    card = compose(spec(["StrikerAld"], "total_points", {"last_matches": {"n": 3, "of": "all"}}, hint="series"),
+                   data(bootstrap, batch), "en")
+    bars = [(p["gameweek"], p["status"]) for p in block(card, "MatchBars")["props"]["points"]]
+    assert ("GW7", "pending") in bars
+    assert [gw for gw, _ in bars] == sorted((gw for gw, _ in bars), key=lambda g: int(g[2:]))
 
 
 def test_a_series_of_several_players_is_refused_by_name():
