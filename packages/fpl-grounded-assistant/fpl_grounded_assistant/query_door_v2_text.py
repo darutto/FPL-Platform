@@ -82,7 +82,8 @@ def _spec() -> dict[str, Any]:
                             "positions": _array(_enum(cat.POSITIONS)), "my_squad": {"type": "boolean"}},
                            "Who the card is about, as written."),
         "match_set": _match_set("Which matches. Leave out what the user did not say."),
-        "compare_to": _match_set("The SECOND set of matches, only with computation.shape comparison."),
+        "compare_to": _match_set("The SECOND set of matches, only with computation.shape comparison when the user "
+                                 "compares two periods or conditions."),
         "versus": _array(_TEXT, "Two subjects side by side on the same matches."),
         "side": _enum(v2.SIDES, "Shots for the subject or against it."),
         "events": _object({"zone": _enum(_ZONES, "The attacker's side."),
@@ -104,6 +105,10 @@ def _spec() -> dict[str, Any]:
                                  "the nearest: report it in not_expressible."),
         "operator": _enum(cat.OPERATORS), "metric_minus": _enum(metrics), "metric_plus": _enum(metrics),
         "area": _enum(cat.ZONE_AREAS, "Only with the team_zone_ metrics; left and right are the ATTACKER's."),
+        "metrics": _array(_enum(metrics), "Other statistics shown beside metric for the same subject and matches "
+                                          "('goals vs xG'). Only with shape comparison."),
+        "split_by": _enum(v2.SPLIT_BY, "One metric split by shot type ('goals by body part'). Only with shape "
+                                       "comparison."),
         "shape": _enum(cat.SHAPES), "order": _enum(("asc", "desc")), "top_n": {"type": "integer"},
     }, "The arithmetic. Leave the whole object out for a view that only shows data (a shot map).", ("metric",))
     presentation = _object({"template_hint": _enum(v2.TEMPLATES), "extras": _NAMES,
@@ -155,6 +160,9 @@ def build_query_v2_parameters() -> tuple[str, dict[str, Any]]:
         "{\"positions\": [\"DEF\"]}, \"match_set\": {\"venue\": \"home\"}, \"population\": [{\"field\": \"price\", "
         "\"op\": \"le\", \"value\": 5.0}]}, \"computation\": {\"metric\": \"expected_assists\"}}, \"quotes\": "
         "[\"defenders up to 5m\", \"most xA at home\"]}. "
+        "A side-by-side (shape comparison) says what is compared in exactly ONE way: two match sets "
+        "(selection.compare_to), two or more clubs or players in subject, computation.metrics, or "
+        "computation.split_by. "
         "Ownership as it was AT THAT TIME is not_expressible with kind ownership_then. "
         + READING_RULES + " "
         "Phrases that name one metric: " + "; ".join(f"'{k}' = {t}" for k, t in cat.METRIC_PHRASES.items()) + "."

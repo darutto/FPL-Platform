@@ -8,7 +8,19 @@ import pytest
 from fpl_grounded_assistant.query_door_v2_text import QUERY_V2_PARAMETERS, READING_RULES, build_query_v2_parameters
 
 #: The whole v2 tool description. A change here is a change to what the next door v2 probe measures.
-DESCRIPTION_HASH = "98725e4246a1c186"
+DESCRIPTION_HASH = "f58df8927c7bb9c7"   # C11b: comparison axes (was 98725e4246a1c186)
+
+
+#: The whole v2 parameters schema (C11b pin). A change here is a change to what the next door v2 probe measures.
+PARAMETERS_HASH = "0b02df305a8679e9"
+
+
+def test_the_parameters_schema_is_the_frozen_one():
+    import json  # noqa: PLC0415
+
+    _, parameters = build_query_v2_parameters()
+    encoded = json.dumps(parameters, ensure_ascii=False).encode("utf-8")
+    assert hashlib.sha256(encoded).hexdigest()[:16] == PARAMETERS_HASH
 
 
 def test_the_description_is_the_frozen_one():

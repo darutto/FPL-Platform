@@ -787,6 +787,12 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
                          reason=blocked[0], chips=[chip("without_group", nearest, lang)])
         selected = select_matches(spec.selection, Context(data.bootstrap, data.calendar, data.minutes))
+        # C11b: a comparison along subjects, metrics or a shot split (no compare_to). Named players are C11a's.
+        from fpl_grounded_assistant.composer_side import side_by_side  # noqa: PLC0415
+
+        side = side_by_side(spec, data, selected, lang)
+        if side is not None:
+            return side
         lost = unsayable(spec, "map" if spec.computation is None
                          else "player" if _player_subject(spec) else "v1")
         if lost:

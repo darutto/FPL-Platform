@@ -223,7 +223,9 @@ ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer
             # PR 8, the context pack and the short reading
             "context_pack", "short_reading", "card_reading",
             # C9b: the one table builder reads the one "not played yet" rule
-            "team_card"}
+            "team_card",
+            # C11b: side-by-side comparisons without compare_to
+            "composer_side"}
 
 
 def test_only_the_named_adopters_import_the_contract():
