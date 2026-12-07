@@ -264,3 +264,18 @@ def test_one_players_goals_split_by_body_part_are_his_maps_goals():
         "events": {"outcome": ["goal"]}}, "presentation": {"template_hint": "map"}}), data, "es")
     goals = len(block(map_card, "ShotMap")["props"]["shots"])
     assert goals > 0 and sum(int(v) for v in rows.values()) == goals
+
+
+def test_a_named_player_with_no_minutes_is_named_never_a_number():
+    bootstrap, batch = engine_world.world()
+    base = next(e for e in bootstrap["elements"] if e["id"] == players_world.STRIKER)
+    bootstrap["elements"].append({**base, "id": 999, "web_name": "Ghostly", "first_name": "Gus",
+                                  "second_name": "Ghostly"})                 # no row in any gameweek: 0'
+    given = players_world.data(bootstrap, batch)
+    card = compose(player_spec(["Ghostly", "StrikerAld"], {"metric": "goals_scored", "operator": "per_90",
+                                                           "shape": "comparison"}), given, "en")
+    assert (card["fallback_level"], card["reason"]) == (3, "comparison_player_no_rows")
+    assert "Ghostly" in block(card, "SummaryLine")["props"]["text"]
+    assert not any(b["id"] in ("StatTable", "PairedBars", "HeroStat", "StatGrid") for b in card["blocks"])
+    import re  # noqa: PLC0415
+    assert not re.search(r"Ghostly\D{0,12}\d", block(card, "SummaryLine")["props"]["text"])
