@@ -7,8 +7,8 @@
 
 Clubs and metrics run on the v1 engine, as a list per metric (the same numbers a ranking gives). A split reads
 the shot rows of the selected matches (``shot_dataset``, the map's own path), so a split and a map of the same
-selection count the same shots. Named players never reach this module: the player-subject path (C11a) answers
-them first. Anything that cannot run is refused with a precise reason, never drawn as zero.
+selection count the same shots. Named players (player grain) run on C11a's ``named_player_result``, with its refusals and its
+pick wizard; compare_to with players stays C11a's refusal. Anything that cannot run is refused with a precise reason, never drawn as zero.
 """
 from __future__ import annotations
 
@@ -20,7 +20,9 @@ from fpl_grounded_assistant.block_contract import Block, formatted
 from fpl_grounded_assistant.dataset_grains import CONFIRMED_ZERO, COVERED, MISSING, PENDING, Dataset, shot_dataset
 from fpl_grounded_assistant.match_selection import Selected
 from fpl_grounded_assistant.query_spec import QuerySpecError
-from fpl_grounded_assistant.query_spec_v2 import (BODY_PARTS, SHOT_OUTCOMES, QuerySpecV2, comparison_axis, to_v1)
+from fpl_grounded_assistant.query_spec_v2 import (BODY_PARTS, SHOT_OUTCOMES, QuerySpecV2, comparison_axis,
+                                                  map_events, to_v1)
+from fpl_grounded_assistant.shooter_names import resolve_shooter
 
 #: Metrics a split can count from shot rows: what each one adds per shot.
 SPLIT_METRICS = {"goals_scored": "goals", "team_goals": "goals", "expected_goals": "xg",
@@ -32,7 +34,7 @@ WORDS = {
                          "other": "Otra"},
            "outcome": {"goal": "Gol", "on_target": "A puerta", "off_target": "Fuera", "blocked": "Bloqueado"},
            "split_label": "{metric} por {by}", "by": {"body_part": "parte del cuerpo", "outcome": "resultado del tiro"},
-           "no_rows": "Sin datos de {clubs} en esa selección.",
+           "no_rows": "Sin datos de {clubs} en esa selección.", "player": "Jugador",
            "one_subject": "comparar varios datos de más de un sujeto a la vez",
            "split_metric": "repartir {metric} por tipo de tiro",
            "split_operator": "repartir por tipo de tiro algo que no es un total"},
@@ -40,7 +42,7 @@ WORDS = {
            "body_part": {"head": "Head", "left_foot": "Left foot", "right_foot": "Right foot", "other": "Other"},
            "outcome": {"goal": "Goal", "on_target": "On target", "off_target": "Off target", "blocked": "Blocked"},
            "split_label": "{metric} by {by}", "by": {"body_part": "body part", "outcome": "shot outcome"},
-           "no_rows": "No data for {clubs} in that selection.",
+           "no_rows": "No data for {clubs} in that selection.", "player": "Player",
            "one_subject": "several stats for more than one subject at once",
            "split_metric": "splitting {metric} by shot type",
            "split_operator": "splitting something that is not a total by shot type"},
@@ -108,6 +110,106 @@ def _table(columns: list[str], rows: list[list[str]]) -> Block:
     return Block("StatTable", {"columns": columns, "rows": rows}, "\n".join(" | ".join(r) for r in rows))
 
 
+# ---------------------------------------------------------------------------------------------- named players
+
+def _named(spec: QuerySpecV2, list_spec: QuerySpecV2, data: Any, selected: Selected,
+           lang: str) -> tuple[Any, dict[str, Any] | None]:
+    """(C11a's result for *list_spec*, None), or (None, the card that answers instead): the same refusals and the
+    same pick wizard as a single named player. Never a guess."""
+    from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
+    from fpl_grounded_assistant.query_contract import build  # noqa: PLC0415
+    from fpl_grounded_assistant.query_spec_v2 import unsayable  # noqa: PLC0415
+
+    group = cat.METRICS[list_spec.computation.metric].group
+    if group not in ("additive", "snapshot"):
+        return None, cp._player_refusal(spec, data, "metric_grain", lang)
+    if group == "snapshot":
+        if not cp._snapshot_today(list_spec, data):
+            return None, cp._player_refusal(spec, data, "snapshot_no_window", lang)
+        list_spec = cp._as_today(list_spec)
+    lost = unsayable(list_spec, "player")
+    if lost:
+        return None, cp._cannot_apply(spec, lost, data, selected, lang)
+    result = cp.named_player_result(list_spec, data)
+    v1, _ = cp._named_v1(list_spec)
+    block = build(v1, result, data.bootstrap, lang)["query"]
+    reading = cp._reading(spec, None, data, lang)
+    clarify = cp.player_clarification(spec, result, block, reading)
+    if clarify is not None:
+        return None, clarify
+    if result.state != "complete":
+        return None, _empty(spec, data, reading, result, lang)
+    return result, None
+
+
+def _player_rows(spec: QuerySpecV2, result: Any, data: Any, lang: str) -> tuple[list[Any], dict[str, Any] | None]:
+    """The rows in the order the spec names the players; a player with no row is named, never drawn as 0."""
+    from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
+
+    by_id = {r.id: r for r in result.rows}
+    rows, absent = [], []
+    for written in spec.selection.subject.players:
+        found = result.players.get(written)
+        row = by_id.get(found["id"]) if found else None
+        if row is None:
+            absent.append(found["name"] if found else written)
+        rows.append(row)
+    if absent:
+        reading = cp._reading(spec, None, data, lang)
+        return [], _empty(spec, data, reading, result, lang, WORDS[lang]["no_rows"].format(clubs=", ".join(absent)),
+                          "comparison_player_no_rows")
+    return rows, None
+
+
+def _players(spec: QuerySpecV2, data: Any, selected: Selected, lang: str) -> dict[str, Any]:
+    from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
+
+    w, c = WORDS[lang], spec.computation
+    result, card = _named(spec, _as_list(spec), data, selected, lang)
+    if card is not None:
+        return card
+    rows, card = _player_rows(spec, result, data, lang)
+    if card is not None:
+        return card
+    reading = cp._reading(spec, None, data, lang)
+    dec = _decimals(c.metric, c.operator)
+    table = [[r.name, formatted(r.value, dec).display, str(r.matches)] for r in rows]
+    blocks = [cp._reading_block(reading), _table([w["player"], _name(c.metric, lang), w["matches"]], table)]
+    if len(rows) == 2:
+        blocks.append(_bars(_name(c.metric, lang), [(r.name, r.value, dec) for r in rows]))
+    return cp._card("comparison", cp.LEVEL_TEMPLATE, cp._pinned(spec, "comparison"), reading, blocks)
+
+
+def _unit_rule(subject: str, values: list[tuple[str, float, int]], lang: str) -> list[Block]:
+    """One rule for clubs and players: the table always; bars only when the catalogue gives every metric one
+    unit (goals are "count", xG is "xg": a table only)."""
+    rows = [[_name(m, lang), formatted(v, d).display] for m, v, d in values]
+    blocks = [_table([WORDS[lang]["metric"], subject], rows)]
+    if len({cat.METRICS[m].unit for m, _, _ in values}) == 1:
+        blocks.append(_bars(subject, [(_name(m, lang), v, d) for m, v, d in values]))
+    return blocks
+
+
+def _player_metrics(spec: QuerySpecV2, data: Any, selected: Selected, lang: str) -> dict[str, Any]:
+    from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
+
+    c = spec.computation
+    values: list[tuple[str, float, int]] = []
+    name = ""
+    for metric in (c.metric, *c.metrics):
+        result, card = _named(spec, _as_list(spec, metric), data, selected, lang)
+        if card is not None:
+            return card
+        rows, card = _player_rows(spec, result, data, lang)
+        if card is not None:
+            return card
+        name = rows[0].name
+        values.append((metric, rows[0].value, _decimals(metric, c.operator)))
+    reading = cp._reading(spec, None, data, lang)
+    blocks = [cp._reading_block(reading), *_unit_rule(name, values, lang)]
+    return cp._card("comparison", cp.LEVEL_TEMPLATE, cp._pinned(spec, "comparison"), reading, blocks)
+
+
 # ------------------------------------------------------------------------------------------------------ axes
 
 def _subjects(spec: QuerySpecV2, data: Any, lang: str) -> dict[str, Any]:
@@ -136,7 +238,7 @@ def _metrics(spec: QuerySpecV2, data: Any, lang: str) -> dict[str, Any]:
     from fpl_grounded_assistant import composer as cp  # noqa: PLC0415
 
     w, c, sub = WORDS[lang], spec.computation, spec.selection.subject
-    if sub.kind != "team" or len(sub.clubs) != 1:                 # one subject; named players are C11a's
+    if sub.kind != "team" or len(sub.clubs) != 1:                 # one subject (a named player: _player_metrics)
         return _refusal(spec, data, None, w["one_subject"], "comparison_metrics_one_subject", lang)
     reading = cp._reading(spec, None, data, lang)
     values: list[tuple[str, float, int]] = []
@@ -145,10 +247,7 @@ def _metrics(spec: QuerySpecV2, data: Any, lang: str) -> dict[str, Any]:
         if result.state != "complete" or len(result.rows) != 1:
             return _empty(spec, data, reading, result, lang)
         values.append((metric, result.rows[0].value, _decimals(metric, c.operator)))
-    rows = [[_name(m, lang), formatted(v, d).display] for m, v, d in values]
-    blocks = [cp._reading_block(reading), _table([w["metric"], sub.clubs[0]], rows)]
-    if len({cat.METRICS[m].unit for m, _, _ in values}) == 1:     # bars only on one scale
-        blocks.append(_bars(sub.clubs[0], [(_name(m, lang), v, d) for m, v, d in values]))
+    blocks = [cp._reading_block(reading), *_unit_rule(sub.clubs[0], values, lang)]
     return cp._card("comparison", cp.LEVEL_TEMPLATE, cp._pinned(spec, "comparison"), reading, blocks)
 
 
@@ -165,11 +264,20 @@ def _split(spec: QuerySpecV2, data: Any, selected: Selected, lang: str) -> dict[
     if selected.not_executable:
         return cp._no_source(spec, selected, data, lang)
     reading = cp._reading(spec, selected, data, lang)
+    events = map_events(spec)                    # a named player is the shooter, as on his map
     if data.shots is None:
         dataset = Dataset("shot", (), {**{m.fixture_id: MISSING for m in selected.matches},
                                        **{m.fixture_id: PENDING for m in selected.pending}})
     else:
-        dataset = shot_dataset(selected, data.shots, spec.selection.side, spec.selection.events)
+        if events is not None and events.shooter is not None:
+            known = {r.shooter.casefold() for r in data.shots.rows()}
+            if known:
+                shooter = resolve_shooter(events.shooter, cp._club_ids(spec, data), data.bootstrap, known,
+                                          data.roster)
+                if shooter.reason is not None:
+                    return cp._no_shooter(spec, shooter, data, selected, reading, lang)
+                events = replace(events, shooter=shooter.store_name)
+        dataset = shot_dataset(selected, data.shots, spec.selection.side, events)
     coverage, coverage_block = cp._coverage(dataset, selected, lang)
     if not (set(dataset.in_state(COVERED)) | set(dataset.in_state(CONFIRMED_ZERO))):
         return cp._card("comparison", cp.LEVEL_EMPTY, cp._pinned(spec, "comparison"), reading,
@@ -194,11 +302,16 @@ def _split(spec: QuerySpecV2, data: Any, selected: Selected, lang: str) -> dict[
 def side_by_side(spec: QuerySpecV2, data: Any, selected: Selected, lang: str) -> dict[str, Any] | None:
     """The card for a comparison along a new axis; None for any other spec (compose goes on as before)."""
     axis = comparison_axis(spec)
-    if axis in (None, "compare_to") or spec.selection.subject.players:
-        return None
+    if axis in (None, "compare_to"):
+        return None                              # compare_to: v1's comparison, or C11a's player refusal
+    players = spec.selection.subject.players
+    if players and spec.selection.subject.kind != "player":
+        return None                              # a team-grain spec naming a player refuses the field, as before
     if axis == "split_by":
         return _split(spec, data, selected, lang)
     try:
+        if players:
+            return (_players if axis == "subjects" else _player_metrics)(spec, data, selected, lang)
         return _subjects(spec, data, lang) if axis == "subjects" else _metrics(spec, data, lang)
     except QuerySpecError as exc:                 # a match set or field v1 cannot say: named, never guessed
         from fpl_grounded_assistant import composer as cp  # noqa: PLC0415

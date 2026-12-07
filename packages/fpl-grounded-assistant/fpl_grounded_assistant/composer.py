@@ -589,15 +589,28 @@ def _gw_opponents(team_code: str, gw: int, data: ComposeData) -> str:
     return "+".join(o for o in out if o)
 
 
+def player_clarification(spec: QuerySpecV2, result: Any, block: Mapping[str, Any],
+                         reading: dict[str, Any]) -> dict[str, Any] | None:
+    """The pick-wizard card when a named player does not resolve to one; None otherwise. Never a guess."""
+    from fpl_grounded_assistant.query_engine import NEEDS_CLARIFICATION  # noqa: PLC0415
+
+    if result.state != NEEDS_CLARIFICATION or (result.clarify or {}).get("kind") != "player":
+        return None
+    text = block.get("message") or reading["text"]
+    return _card("clarification", LEVEL_UNSUPPORTED, spec, reading,
+                 [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                 reason=result.reason, chips=_player_chips(spec, result.clarify))
+
+
 def _player(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) -> dict[str, Any]:
     from fpl_grounded_assistant.query_contract import build  # noqa: PLC0415
-    from fpl_grounded_assistant.query_engine import COMPLETE, NEEDS_CLARIFICATION  # noqa: PLC0415
+    from fpl_grounded_assistant.query_engine import COMPLETE  # noqa: PLC0415
 
     c = spec.computation
     hint = spec.presentation.template_hint
     players = spec.selection.subject.players
     if c.shape == "comparison" or spec.selection.compare_to is not None:
-        return _player_refusal(spec, data, "player_comparison", lang)     # C11b takes this one
+        return _player_refusal(spec, data, "player_comparison", lang)     # compare_to; other axes: composer_side
     if hint not in _PLAYER_TEMPLATES:
         return _player_refusal(spec, data, "template_not_built", lang)
     group = cat.METRICS[c.metric].group
@@ -623,11 +636,9 @@ def _player(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str)
     result = named_player_result(spec, data)
     block = build(v1, result, data.bootstrap, lang)["query"]
     reading = _player_reading(spec, result, block, over, data, lang)
-    if result.state == NEEDS_CLARIFICATION and (result.clarify or {}).get("kind") == "player":
-        text = block.get("message") or reading["text"]
-        return _card("clarification", LEVEL_UNSUPPORTED, spec, reading,
-                     [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
-                     reason=result.reason, chips=_player_chips(spec, result.clarify))
+    clarify = player_clarification(spec, result, block, reading)
+    if clarify is not None:
+        return clarify
     if result.state != COMPLETE:
         text = block.get("message") or reading["text"]
         return _card(template, LEVEL_EMPTY, spec, reading,
