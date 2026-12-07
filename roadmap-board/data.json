@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "cards": [
     {
       "id": "s1",
@@ -2986,6 +2986,17 @@
       "tags": [
         "Backend",
         "Datos"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s113",
+      "col": "shipped",
+      "title": "Composer: jugador nombrado como sujeto (C11a)",
+      "desc": "Fusionada (PR #783, #785; 07/12). compose() deja de refusar specs con un jugador nombrado como sujeto: ejecuta toda métrica aditiva × operador (sum, per_match, per_90, per_million, minus, plus) en value/ranking sobre ventanas v1 y selectores v2, series con una barra por GW (pending nunca cuenta en el total, GW sin fila es missing «—» nunca 0, DGW nombra ambos rivales, barras ordenadas por gameweek) y snapshot (now_cost, selected_by_percent, form…) sin ventana, todo detrás de FPL_COMPOSER; sigue refusando comparación entre jugadores, plantillas no construidas, métricas de equipo/zona y población, cada una con su propio motivo.",
+      "tags": [
+        "Backend",
+        "FPL Asistente"
       ],
       "progress": 100
     }
