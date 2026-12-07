@@ -134,6 +134,19 @@ def run_over_selector(spec: Any, match_set: Any, bootstrap: dict[str, Any], cale
     return run_query(spec, bootstrap, batch, match_set=match_set, gameweeks=wanted)
 
 
+def run_named(spec: Any, match_set: Any, named: tuple[str, ...], bootstrap: dict[str, Any], calendar: Any) -> Any:
+    """The engine's result for named players (composer, C11a): the same loading as any query, no other fetch.
+    *match_set*: a v2 set for the selector, or None for the spec's own window."""
+    if match_set is not None:
+        wanted = selector_gameweeks(match_set, bootstrap, calendar)
+    else:
+        wanted = needed_gameweeks(spec, bootstrap)
+    cache = bootstrap.get(CACHE_KEY) or (default_cache() if wanted else None)
+    batch = cache.load(wanted, bootstrap) if wanted else None
+    return run_query(spec, bootstrap, batch, match_set=match_set, gameweeks=wanted if match_set is not None else (),
+                     named=named)
+
+
 def _zone_data(bootstrap: dict[str, Any], lang: str) -> ZoneData | None:
     """The shot store with the zonal cards' own stamp and club bridge, or None when there is none to read."""
     from fpl_grounded_assistant import zonal_weakness as zw  # noqa: PLC0415

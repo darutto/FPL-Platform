@@ -77,7 +77,18 @@ WORDS: dict[str, dict[str, str]] = {
            "shooter_unmatched": "No puedo saber qué tiros son de {name}",
            "shooter_ambiguous": "¿Qué jugador es «{name}»?",
            "map_label": "Mapa de tiros: {n} tiros", "goals_for": "Goles", "conceded": "Goles en contra",
-           "clean_sheets": "Porterías a cero", "per_gw": "por partido", "stamp": "Datos de tiros: {label}"},
+           "clean_sheets": "Porterías a cero", "per_gw": "por partido", "stamp": "Datos de tiros: {label}",
+           "player": {"player_comparison": "comparar dos tramos de un jugador",
+                      "template_not_built": "esa tarjeta de jugador",
+                      "metric_grain": "esa métrica para un jugador",
+                      "snapshot_no_window": "un valor de hoy en otro periodo (solo lo tengo para hoy)",
+                      "snapshot_no_series": "una serie de un valor que solo tengo para hoy",
+                      "series_several_players": "una serie de varios jugadores a la vez",
+                      "no_minutes": "{name} no tiene minutos en esos partidos",
+                      "no_matches": "{name} no tiene partidos en esa selección",
+                      "low_minutes": "Pocos minutos: {minutes}' (una lista pide al menos {floor}')",
+                      "minutes": "{minutes}' en {matches} partidos", "today": "hoy",
+                      "per_gw": "por jornada"}},
     "en": {"shots": "Shots", "goals": "Goals", "xg": "xG", "per_match": "Shots per match",
            "of_goal": "of the shots that ended in a goal", "of_on_target": "of the shots on target",
            "of_off_target": "of the shots off target", "of_blocked": "of the blocked shots",
@@ -101,7 +112,18 @@ WORDS: dict[str, dict[str, str]] = {
            "shooter_unmatched": "I cannot tell which shots are {name}'s",
            "shooter_ambiguous": "Which player is “{name}”?",
            "map_label": "Shot map: {n} shots", "goals_for": "Goals", "conceded": "Goals conceded",
-           "clean_sheets": "Clean sheets", "per_gw": "per match", "stamp": "Shot data: {label}"},
+           "clean_sheets": "Clean sheets", "per_gw": "per match", "stamp": "Shot data: {label}",
+           "player": {"player_comparison": "comparing two spells of one player",
+                      "template_not_built": "that player card",
+                      "metric_grain": "that metric for a player",
+                      "snapshot_no_window": "today's value over another period (I only have it for today)",
+                      "snapshot_no_series": "a series of a value I only have for today",
+                      "series_several_players": "a series of several players at once",
+                      "no_minutes": "{name} has no minutes in those matches",
+                      "no_matches": "{name} has no matches in that selection",
+                      "low_minutes": "Few minutes: {minutes}' (a list asks for at least {floor}')",
+                      "minutes": "{minutes}' in {matches} matches", "today": "today",
+                      "per_gw": "per gameweek"}},
 }
 _OUTCOME_WORD = {"goal": "goal", "on_target": "on target", "off_target": "off target", "blocked": "blocked"}
 _OUTCOME_ES = {"goal": "Gol", "on_target": "A puerta", "off_target": "Fuera", "blocked": "Bloqueado"}
@@ -425,6 +447,256 @@ def _v1(spec: QuerySpecV2, data: ComposeData, lang: str) -> dict[str, Any] | Non
                  reason=reason, chips=[_wider_chip(spec, lang)])
 
 
+# ---------------------------------------------------------------------------------- player subject (C11a)
+#
+# Named players (``selection.subject.players``) over the v1 engine's own rows: the same batch, floors-as-notes,
+# pending and double-gameweek rules as a ranking. Value (one player, the default), a table (several, or a ranking
+# hint) and a series per gameweek. A name is resolved by the deterministic resolver; a miss or a tie is a
+# clarification with one chip per candidate, never a guess. What is not executable keeps its own reason.
+
+_PLAYER_TEMPLATES = (None, "value", "ranking", "series")
+
+
+def _player_subject(spec: QuerySpecV2) -> bool:
+    """A computation whose subject is named players (player grain). A team-grain spec that names a player still
+    refuses the field, as before."""
+    sel = spec.selection
+    return (spec.computation is not None and sel.subject.kind == "player" and bool(sel.subject.players)
+            and not _wants_map(spec))
+
+
+def _player_refusal(spec: QuerySpecV2, data: ComposeData, reason: str, lang: str,
+                    chips: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    reading = _reading(spec, None, data, lang)
+    text = WORDS[lang]["cannot_apply"].format(what=WORDS[lang]["player"][reason])
+    return _card("refusal", LEVEL_UNSUPPORTED, spec, reading,
+                 [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                 reason=reason, chips=chips if chips is not None else [_wider_chip(spec, lang)])
+
+
+def _current_gw(bootstrap: Mapping[str, Any]) -> int | None:
+    for e in bootstrap.get("events") or []:
+        if e.get("is_current"):
+            return int(e["id"])
+    return None
+
+
+def _snapshot_today(spec: QuerySpecV2, data: ComposeData) -> bool:
+    """A snapshot metric is today's value: no window, the season, or the current gameweek all mean today."""
+    ms = spec.selection.match_set
+    if replace(ms, window=Window("season")) != MatchSet():
+        return False
+    w = ms.window
+    # "season" is the default window, so stating it is the same as stating none: today's value.
+    return w.kind == "season" or (w.kind == "gw" and w.value == _current_gw(data.bootstrap))
+
+
+def _as_today(spec: QuerySpecV2) -> QuerySpecV2:
+    return replace(spec, selection=replace(spec.selection, match_set=MatchSet()), defaults_applied=())
+
+
+def _named_v1(spec: QuerySpecV2) -> tuple[Any, MatchSet | None]:
+    """(v1's spec for the arithmetic, a v2 match set for the selector or None). The players are the engine's
+    ``named``; a stated club stays v1's club filter (it settles a tie between two players of one name)."""
+    from fpl_grounded_assistant.query_spec_v2 import over_selector, to_v1  # noqa: PLC0415
+
+    bare = replace(spec, selection=replace(spec.selection, subject=replace(spec.selection.subject, players=())))
+    try:
+        return to_v1(bare), None
+    except QuerySpecError:
+        found = over_selector(bare)
+        if found is None:
+            raise
+        return found
+
+
+def named_player_result(spec: QuerySpecV2, data: ComposeData) -> Any:
+    """The v1 engine's result for the subject's named players over the spec's match set (``QueryResult``).
+
+    Rows: one per resolved player that has a value, in the order named, never cut by ``top_n`` and never dropped
+    by a minutes floor (``min_minutes`` still says the floor a list would apply). ``Row.per_gw``: one entry per
+    gameweek of the window: (gw, value or None, covered | pending | missing). For C11b: one side of a comparison
+    goes in as a ``shape: list`` spec."""
+    from fpl_grounded_assistant.query_engine import run_query, selector_gameweeks  # noqa: PLC0415
+
+    v1, over = _named_v1(spec)
+    named = spec.selection.subject.players
+    if data.batch is None:                           # the server: the query tool loads its own batch
+        from fpl_grounded_assistant.query_tool import run_named  # noqa: PLC0415
+
+        return run_named(v1, over, named, dict(data.bootstrap), data.calendar)
+    if over is not None:
+        wanted = selector_gameweeks(over, data.bootstrap, data.calendar)
+        return run_query(v1, data.bootstrap, data.batch, match_set=over, gameweeks=wanted, named=named)
+    return run_query(v1, data.bootstrap, data.batch, named=named)
+
+
+def _player_chips(spec: QuerySpecV2, clarify: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """One chip per candidate: the whole spec with the unclear name replaced by the player's id (the one spelling
+    the resolver cannot find ambiguous)."""
+    written = clarify.get("written")
+    chips = []
+    for candidate in clarify.get("candidates") or ():
+        players = tuple(str(candidate["id"]) if p == written else p for p in spec.selection.subject.players)
+        chosen = replace(spec, selection=replace(spec.selection, subject=replace(spec.selection.subject,
+                                                                                 players=players)),
+                         defaults_applied=())
+        chips.append({"label": f"{candidate['web_name']} ({candidate['team_short']})", "spec": chosen.to_dict()})
+    return chips
+
+
+def _metric_word(spec: QuerySpecV2, block: Mapping[str, Any]) -> str:
+    return next((p["label"] for p in block["reading"]["parts"] if p["kind"] == "metric"),
+                cat.METRICS[spec.computation.metric].name.get("es", spec.computation.metric))
+
+
+def _player_reading(spec: QuerySpecV2, result: Any, block: Mapping[str, Any], over: Any, data: ComposeData,
+                    lang: str) -> dict[str, Any]:
+    if over is not None:
+        return _selector_reading(spec, result, block, data, lang)
+    return {"parts": [{"key": p["kind"], "text": p["label"], "alternatives": alternatives(spec, p["kind"], lang)}
+                      for p in block["reading"]["parts"]],
+            "text": block["reading"]["text"]}
+
+
+def _decimals(metric: str, value: float) -> int:
+    unit = cat.METRICS[metric].unit
+    if unit in ("gbp_m", "percent"):
+        return 1
+    if unit in ("count", "order", "minutes", "points", "matches") and float(value).is_integer():
+        return 0
+    return 2
+
+
+def _gw_coverage(points: list[tuple[int, str]], lang: str) -> Block:
+    w = WORDS[lang]
+    by = {state: tuple(gw for gw, s in points if s == state) for state in (COVERED, MISSING, PENDING)}
+    props = {"covered": gameweeks_text(by[COVERED], lang), "missing": gameweeks_text(by[MISSING], lang),
+             "pending": gameweeks_text(by[PENDING], lang)}
+    lines = [w[key].format(gws=props[key]) for key in ("covered", "missing", "pending") if by[
+        {"covered": COVERED, "missing": MISSING, "pending": PENDING}[key]]]
+    return Block("CoverageLine", props, " · ".join(lines) or w["nothing"])
+
+
+def _gw_opponents(team_code: str, gw: int, data: ComposeData) -> str:
+    codes = _codes(data.bootstrap)
+    team_id = next((i for i, c in codes.items() if c == team_code), None)
+    out = []
+    for fx in data.calendar:
+        if fx.get("event") != gw or team_id not in (fx.get("team_h"), fx.get("team_a")):
+            continue
+        out.append(codes.get(fx["team_a"] if fx["team_h"] == team_id else fx["team_h"], ""))
+    return "+".join(o for o in out if o)
+
+
+def _player(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str) -> dict[str, Any]:
+    from fpl_grounded_assistant.query_contract import build  # noqa: PLC0415
+    from fpl_grounded_assistant.query_engine import COMPLETE, NEEDS_CLARIFICATION  # noqa: PLC0415
+
+    c = spec.computation
+    hint = spec.presentation.template_hint
+    players = spec.selection.subject.players
+    if c.shape == "comparison" or spec.selection.compare_to is not None:
+        return _player_refusal(spec, data, "player_comparison", lang)     # C11b takes this one
+    if hint not in _PLAYER_TEMPLATES:
+        return _player_refusal(spec, data, "template_not_built", lang)
+    group = cat.METRICS[c.metric].group
+    if group not in ("additive", "snapshot"):
+        return _player_refusal(spec, data, "metric_grain", lang)
+    lost = unsayable(spec, "player")
+    if lost:
+        return _cannot_apply(spec, lost, data, selected, lang)
+    if group == "snapshot":
+        if hint == "series":
+            return _player_refusal(spec, data, "snapshot_no_series", lang,
+                                   [chip("without_unapplied", _pinned(_as_today(spec), "value"), lang)])
+        if not _snapshot_today(spec, data):
+            return _player_refusal(spec, data, "snapshot_no_window", lang,
+                                   [chip("without_unapplied", _as_today(spec), lang)])
+        spec = _as_today(spec)
+    if hint == "series" and len(players) != 1:
+        return _player_refusal(spec, data, "series_several_players", lang)
+    template = hint or ("value" if len(players) == 1 else "ranking")
+    spec = _pinned(spec, template)
+
+    v1, over = _named_v1(spec)
+    result = named_player_result(spec, data)
+    block = build(v1, result, data.bootstrap, lang)["query"]
+    reading = _player_reading(spec, result, block, over, data, lang)
+    if result.state == NEEDS_CLARIFICATION and (result.clarify or {}).get("kind") == "player":
+        text = block.get("message") or reading["text"]
+        return _card("clarification", LEVEL_UNSUPPORTED, spec, reading,
+                     [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                     reason=result.reason, chips=_player_chips(spec, result.clarify))
+    if result.state != COMPLETE:
+        text = block.get("message") or reading["text"]
+        return _card(template, LEVEL_EMPTY, spec, reading,
+                     [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                     reason=result.reason or result.state,
+                     chips=block.get("chips") or [_wider_chip(spec, lang)])
+
+    words = WORDS[lang]["player"]
+    by_id = {r.id: r for r in result.rows}
+    absent = [result.players[w]["name"] for w in players
+              if w in result.players and result.players[w]["id"] not in by_id]
+    if absent and len(players) == 1:                 # never a 0 that was not played
+        why = "no_minutes" if c.operator in ("per_90", "per_match") else "no_matches"
+        text = words[why].format(name=absent[0])
+        return _card(template, LEVEL_EMPTY, spec, reading,
+                     [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
+                     reason=why, chips=[_wider_chip(spec, lang)])
+
+    metric = _metric_word(spec, block)
+    notes = []
+    rate = c.operator in ("per_90", "per_match")
+    for r in result.rows:
+        if rate and r.minutes is not None and r.minutes < result.min_minutes:
+            notes.append(f"{r.name}: " + words["low_minutes"].format(minutes=r.minutes, floor=result.min_minutes))
+    for name in absent:
+        notes.append(words["no_minutes" if rate else "no_matches"].format(name=name))
+
+    blocks = [_reading_block(reading)]
+    if template == "value":
+        r = result.rows[0]
+        value = formatted(r.value, _decimals(c.metric, r.value))
+        caption = (words["today"] if group == "snapshot"
+                   else words["minutes"].format(minutes=r.minutes or 0, matches=r.matches))
+        blocks.append(Block("HeroStat", {"label": f"{r.name} · {metric}", "value": value, "caption": caption},
+                            f"{r.name} · {metric}: {value.display}"))
+    elif template == "series":
+        r = result.rows[0]
+        points, states = [], []
+        per_gw = list(r.per_gw)
+        # His club's matches the selector holds as still to play (the open gameweek): drawn pending, never 0.
+        team_id = next((i for i, code in _codes(data.bootstrap).items() if code == r.club), None)
+        listed = {gw for gw, _, _ in per_gw}
+        pending = sorted({m.gameweek for m in getattr(result.selected, "pending", ()) or ()
+                          if m.team == team_id and m.gameweek not in listed})
+        per_gw += [(gw, None, "pending") for gw in pending]
+        for gw, v, status in per_gw:
+            state = {"covered": COVERED, "pending": PENDING}.get(status, MISSING)
+            states.append((gw, state))
+            label = _gw_opponents(r.club, gw, data)
+            shown = v is not None and state == COVERED
+            points.append({"label": label, "gameweek": gameweeks_text((gw,), lang), "status": state,
+                           "size": formatted(v if shown else 0, 2),
+                           "text": formatted(v, _decimals(c.metric, v)).display if shown else "—"})
+        total = formatted(r.value, _decimals(c.metric, r.value))
+        blocks += [Block("StatGrid", {"columns": formatted(1), "stats": [{"label": f"{r.name} · {metric}",
+                                                                          "value": total}]},
+                         f"{r.name} · {metric} {total.display}"),
+                   Block("MatchBars", {"label": f"{metric} · {words['per_gw']}", "points": points},
+                         " · ".join(f"{p['gameweek']} {p['label']} {p['text']}" for p in points) or metric),
+                   _gw_coverage(states, lang)]
+    else:
+        table = block["table"]
+        blocks.append(Block("StatTable", {"columns": [col["header"] for col in table["columns"]],
+                                          "rows": table["rows"]},
+                            "\n".join(" | ".join(row) for row in table["rows"]) or reading["text"]))
+    if notes:
+        blocks.append(Block("FootNote", {"lines": notes}, " · ".join(notes)))
+    return _card(template, LEVEL_TEMPLATE, spec, reading, blocks)
+
 # ------------------------------------------------------------------------------------------------------ entry
 
 def _cannot_apply(spec: QuerySpecV2, lost: tuple[str, ...], data: ComposeData, selected: Selected,
@@ -514,13 +786,16 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
                          [_reading_block(reading), Block("SummaryLine", {"text": text}, text)],
                          reason=blocked[0], chips=[chip("without_group", nearest, lang)])
         selected = select_matches(spec.selection, Context(data.bootstrap, data.calendar, data.minutes))
-        lost = unsayable(spec, "map" if spec.computation is None else "v1")
+        lost = unsayable(spec, "map" if spec.computation is None
+                         else "player" if _player_subject(spec) else "v1")
         if lost:
             return _cannot_apply(spec, lost, data, selected, lang)
         # A v1 ranking or comparison reads its minutes from its own gameweek batch; every other card stands on
         # ``selected``, so what the selector could not run is said and never drawn.
         # A card pinned as a series (its own echo, after a tap) is built as one even when v1 could now say it.
         hint = spec.presentation.template_hint
+        if _player_subject(spec):
+            return _player(spec, data, selected, lang)
         if spec.computation is not None and not _wants_map(spec) and hint != "series":
             card = _v1(spec, data, lang)
             if card is not None:
