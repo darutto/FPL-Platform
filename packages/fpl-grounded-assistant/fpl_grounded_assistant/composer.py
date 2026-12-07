@@ -672,7 +672,8 @@ def _player(spec: QuerySpecV2, data: ComposeData, selected: Selected, lang: str)
         listed = {gw for gw, _, _ in per_gw}
         pending = sorted({m.gameweek for m in getattr(result.selected, "pending", ()) or ()
                           if m.team == team_id and m.gameweek not in listed})
-        per_gw += [(gw, None, "pending") for gw in pending]
+        per_gw = sorted(per_gw + [(gw, None, "pending") for gw in pending],
+                        key=lambda t: t[0])                                    # a postponed GW sits in its place
         for gw, v, status in per_gw:
             state = {"covered": COVERED, "pending": PENDING}.get(status, MISSING)
             states.append((gw, state))
