@@ -1,148 +1,148 @@
 {
-  "generatedAt": "2026-12-07T05:05:20Z",
+  "generatedAt": "2026-12-08T05:04:39Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
-  "gameweek": 13,
+  "gameweek": 14,
   "teams": [
     {
       "name": "Arsenal",
       "short": "ARS",
-      "goalsFor": 20,
-      "goalsAgainst": 10,
-      "played": 13
+      "goalsFor": 21,
+      "goalsAgainst": 11,
+      "played": 14
     },
     {
       "name": "Aston Villa",
       "short": "AVL",
-      "goalsFor": 18,
-      "goalsAgainst": 20,
-      "played": 13
+      "goalsFor": 21,
+      "goalsAgainst": 23,
+      "played": 14
     },
     {
       "name": "Bournemouth",
       "short": "BOU",
       "goalsFor": 20,
-      "goalsAgainst": 15,
-      "played": 13
+      "goalsAgainst": 17,
+      "played": 14
     },
     {
       "name": "Brentford",
       "short": "BRE",
-      "goalsFor": 25,
-      "goalsAgainst": 12,
-      "played": 13
+      "goalsFor": 26,
+      "goalsAgainst": 13,
+      "played": 14
     },
     {
       "name": "Brighton",
       "short": "BHA",
       "goalsFor": 26,
       "goalsAgainst": 10,
-      "played": 13
+      "played": 14
     },
     {
       "name": "Chelsea",
       "short": "CHE",
-      "goalsFor": 24,
+      "goalsFor": 27,
       "goalsAgainst": 24,
-      "played": 13
+      "played": 14
     },
     {
       "name": "Coventry City",
       "short": "COV",
-      "goalsFor": 15,
-      "goalsAgainst": 24,
-      "played": 13
+      "goalsFor": 16,
+      "goalsAgainst": 27,
+      "played": 14
     },
     {
       "name": "Crystal Palace",
       "short": "CRY",
-      "goalsFor": 15,
-      "goalsAgainst": 32,
-      "played": 13
+      "goalsFor": 18,
+      "goalsAgainst": 35,
+      "played": 14
     },
     {
       "name": "Everton",
       "short": "EVE",
-      "goalsFor": 14,
-      "goalsAgainst": 17,
-      "played": 13
+      "goalsFor": 16,
+      "goalsAgainst": 19,
+      "played": 14
     },
     {
       "name": "Fulham",
       "short": "FUL",
-      "goalsFor": 13,
-      "goalsAgainst": 16,
-      "played": 13
+      "goalsFor": 15,
+      "goalsAgainst": 18,
+      "played": 14
     },
     {
       "name": "Hull City",
       "short": "HUL",
-      "goalsFor": 17,
+      "goalsFor": 19,
       "goalsAgainst": 14,
-      "played": 13
+      "played": 14
     },
     {
       "name": "Ipswich Town",
       "short": "IPS",
-      "goalsFor": 17,
-      "goalsAgainst": 26,
-      "played": 13
+      "goalsFor": 18,
+      "goalsAgainst": 28,
+      "played": 14
     },
     {
       "name": "Leeds",
       "short": "LEE",
-      "goalsFor": 17,
-      "goalsAgainst": 11,
-      "played": 13
+      "goalsFor": 19,
+      "goalsAgainst": 12,
+      "played": 14
     },
     {
       "name": "Liverpool",
       "short": "LIV",
       "goalsFor": 21,
-      "goalsAgainst": 12,
-      "played": 13
+      "goalsAgainst": 15,
+      "played": 14
     },
     {
       "name": "Man City",
       "short": "MCI",
-      "goalsFor": 26,
-      "goalsAgainst": 16,
-      "played": 13
+      "goalsFor": 27,
+      "goalsAgainst": 17,
+      "played": 14
     },
     {
       "name": "Man Utd",
       "short": "MUN",
-      "goalsFor": 15,
-      "goalsAgainst": 29,
-      "played": 13
+      "goalsFor": 18,
+      "goalsAgainst": 30,
+      "played": 14
     },
     {
       "name": "Newcastle",
       "short": "NEW",
       "goalsFor": 18,
-      "goalsAgainst": 19,
-      "played": 13
+      "goalsAgainst": 20,
+      "played": 14
     },
     {
       "name": "Nott'm Forest",
       "short": "NFO",
       "goalsFor": 13,
       "goalsAgainst": 18,
-      "played": 13
+      "played": 14
     },
     {
       "name": "Spurs",
       "short": "TOT",
-      "goalsFor": 15,
-      "goalsAgainst": 12,
-      "played": 13
+      "goalsFor": 16,
+      "goalsAgainst": 13,
+      "played": 14
     },
     {
       "name": "Sunderland",
       "short": "SUN",
-      "goalsFor": 9,
+      "goalsFor": 10,
       "goalsAgainst": 21,
-      "played": 13
+      "played": 14
     }
   ],
   "players": [
