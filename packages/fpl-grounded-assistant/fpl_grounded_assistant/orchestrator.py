@@ -2870,17 +2870,6 @@ def ask_orchestrated(
     succeeded (``llm_used``), and leaves it ``None`` otherwise. Done here,
     once, rather than at each of the body's ~20 return sites.
     """
-    if split_enabled() and _SPLIT_SPAN_KEY not in bootstrap:
-        # C12c: a paragraph Jev splits is answered one door v2 turn per ask; else the pre-route is passed on.
-        split = _split_by_code(
-            question, bootstrap, raw_question=raw_question,
-            kwargs=dict(client=client, model=model, api_key=api_key, provider=provider,
-                        web_search_enabled=web_search_enabled, max_tokens=max_tokens, temperature=temperature,
-                        top_p=top_p, _gate=_gate, _orch_request_fn=_orch_request_fn, _eval_client=_eval_client,
-                        locale=locale))
-        if isinstance(split, OrchestratorResult):
-            return split
-        bootstrap = split
     _guard_events: list[Any] = []
     _turn_notes: dict[str, Any] = {}
     result = _ask_orchestrated_impl(
@@ -3347,6 +3336,18 @@ def _ask_orchestrated_impl(
     _timeout_s   = get_orch_timeout()
     _max_retries = get_orch_max_retries()
     # Door v2: the pre-route, and a note of the card on screen. Off: the question as it is.
+    if split_enabled() and _SPLIT_SPAN_KEY not in actual_bootstrap:
+        # C12c: here, where the pre-route is asked today, so a turn answered earlier pays no Jev call. A paragraph
+        # Jev splits is answered one door v2 turn per ask; otherwise the pre-route is passed on, asked once.
+        _split = _split_by_code(
+            question, actual_bootstrap, raw_question=raw_question,
+            kwargs=dict(client=client, model=model, api_key=api_key, provider=provider,
+                        web_search_enabled=web_search_enabled, max_tokens=max_tokens, temperature=temperature,
+                        top_p=top_p, _gate=_gate, _orch_request_fn=_orch_request_fn, _eval_client=_eval_client,
+                        locale=locale))
+        if isinstance(_split, OrchestratorResult):
+            return _split
+        actual_bootstrap = _split
     _model_question = prepare_turn(question, actual_bootstrap)
     # The short reading: one budget for the whole turn, shared by every ``query`` call. Not with the test request
     # override, which stands in for the interpretation call only.

@@ -186,3 +186,57 @@ def test_no_split_verdict_is_today_s_path_with_one_jev_call(monkeypatch, jev):
 def test_malformed_cut_answers_fall_back():
     assert split.plan(["a. ", "b"], {"r0": {"noul": 0.9}})[0] is None
     assert split.plan(["a"], {})[1] == "pieces_out_of_range"
+
+
+# ------------------------------------------------------------------------------------- cap, audit, early turns
+
+def test_the_merge_caps_the_parts_and_says_so():
+    from fpl_grounded_assistant.query_door_v2_text import MAX_PARTS
+    one = {"state": "answered", "reason": None, "reason_kind": None, "message": None, "quotes": ["q"],
+           "spec": None, "chips": [], "card": None}
+    output = {"query": {"v": 2, "parts": [one] * MAX_PARTS}, "query_audit": {"parts": [{}] * MAX_PARTS}}
+    asks = [split.Ask("a", ()), split.Ask("b", ())]
+    merged = split.merge(asks, [output, output], "en", {"source": "jev_boundaries", "spans": 2}, None)
+    assert len(merged["query"]["parts"]) == MAX_PARTS and merged["query"]["parts_dropped"] is True
+    assert len(merged["query_audit"]["parts"]) == MAX_PARTS
+    small = split.merge(asks, [output, None], "en", {}, None)
+    assert small["query"]["parts_dropped"] is True       # MAX_PARTS answered + 1 pending
+    alone = split.merge(asks[:1], [None], "en", {}, None)
+    assert alone["query"]["parts_dropped"] is False
+
+
+def test_the_audit_holds_no_text(monkeypatch):
+    import dataclasses
+    import json
+    text = "SECRET-BACKGROUND here. Alder Town shots SECRET-ONE. Also Cedar Rovers shots SECRET-TWO"
+    jev = Jev(new=(1, 2), background=(0,), depends=(2,))
+    script = Recording(ask("Alder Town", "Alder Town shots"), says("prose SECRET-PROSE"))
+    monkeypatch.setenv(split.SPLIT_BY_CODE_ENV, "1")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key-never-used")
+    audit, client, url = http(monkeypatch, script, "ask")
+    monkeypatch.setattr(requests, "post", jev)
+    client.post(url, json={"question": text, "locale": "en"})
+    fpl_server._sessions.clear()
+    reset_quota()
+    query_audits = [c["query"] for e in audit for c in e.tool_calls if c.get("query")]
+    assert query_audits and query_audits[-1]["budget"]["split"]["spans"] == 2
+    dumped = json.dumps(query_audits, default=str) + json.dumps(
+        [e.query_preroute for e in audit], default=str)
+    assert "SECRET" not in dumped
+
+
+def test_a_turn_answered_before_the_pre_route_asks_jev_nothing(monkeypatch):
+    from fpl_grounded_assistant import orchestrator as orch_mod
+    from test_query_door_v2 import on
+
+    class Closed:
+        def is_open(self):
+            return True
+
+    on(monkeypatch)
+    monkeypatch.setenv(split.SPLIT_BY_CODE_ENV, "1")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key-never-used")
+    jev = Jev(new=(1,))
+    monkeypatch.setattr(requests, "post", jev)
+    result = orch_mod.ask_orchestrated(TWO, {}, client=Script(), _gate=Closed())
+    assert result.outcome == orch_mod.OUTCOME_COOLDOWN and jev.requests == []
