@@ -81,3 +81,16 @@ def test_the_audit_holds_no_values(monkeypatch):
     out = run(monkeypatch, "Alder Town shots", [part(flat(players=VALUES["players"], venue="home"), "x")])
     assert "SECRET" not in json.dumps(out["query_audit"]) and "home" not in json.dumps(logged(out))
     assert all(set(e) == {"key", "outcome"} for e in logged(out))
+
+
+def test_an_invalid_moved_value_is_rejected_where_it_lands_and_sinks_only_its_part(monkeypatch):
+    bad = flat(venue="moon")
+    normalized, log, problem = door._normalize_part(part(bad, "x"))
+    assert problem is None and log == [{"key": "match_set.venue", "outcome": "moved"}]
+    with pytest.raises(door.QuerySpecError) as error:
+        door.parse_spec_v2({**normalized["spec"], "v": 2})
+    assert error.value.path == "selection.match_set.venue"
+    out = run(monkeypatch, "Alder Town shots. Cedar Rovers shots",
+              [part(bad, "Alder Town shots"), part(club("Cedar Rovers"), "Cedar Rovers shots")])
+    assert [(p["state"], p["reason"]) for p in out["query"]["parts"]] == [
+        ("pending", f"invalid_spec:{error.value.code}"), ("answered", None)]
