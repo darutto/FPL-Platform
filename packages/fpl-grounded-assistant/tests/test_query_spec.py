@@ -45,7 +45,9 @@ def test_fixture_is_the_frozen_vocabulary():
 
 
 def test_every_vocabulary_id_has_a_row_in_vocabulary_order():
-    assert list(cat.METRICS) == ALL_IDS + ZONE_IDS
+    assert list(cat.METRICS) == ALL_IDS + ZONE_IDS + list(cat.COMPOSER_METRICS)
+    assert list(cat.DOOR_METRICS) == ALL_IDS + ZONE_IDS                 # the v1 list, as frozen
+    assert cat.COMPOSER_METRICS == ("team_shots",)
     assert list(cat.metric_ids("zone")) == ZONE_IDS
     assert [len(cat.metric_ids(g)) for g in ("additive", "snapshot", "team")] == [27, 9, 5]
     for group, key in (("additive", "additive"), ("snapshot", "snapshot_season_only"), ("team", "team")):

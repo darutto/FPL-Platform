@@ -804,6 +804,12 @@ def compose(spec: QuerySpecV2, data: ComposeData, lang: str = "es") -> dict[str,
         side = side_by_side(spec, data, selected, lang)
         if side is not None:
             return side
+        # C12b: shots / xG / goals for or against a club, or with the shot filter, from the shot store.
+        from fpl_grounded_assistant.composer_shots import shots_card  # noqa: PLC0415
+
+        shots = shots_card(spec, data, selected, lang)
+        if shots is not None:
+            return shots
         lost = unsayable(spec, "map" if spec.computation is None
                          else "player" if _player_subject(spec) else "v1")
         if lost:

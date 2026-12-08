@@ -225,7 +225,9 @@ ADOPTERS = {"query_engine", "query_taps", "query_spec", "player_form", "composer
             # C9b: the one table builder reads the one "not played yet" rule
             "team_card",
             # C11b: side-by-side comparisons without compare_to
-            "composer_side"}
+            "composer_side",
+            # C12b: shots / xG / goals for or against, and the shot filter, from the shot store
+            "composer_shots"}
 
 
 def test_only_the_named_adopters_import_the_contract():

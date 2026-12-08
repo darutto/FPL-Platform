@@ -65,7 +65,11 @@ SET_PIECES: tuple[str, ...] = tuple(_DOC["set_pieces"])
 #: Area id -> the zonal engine's zone keys it adds up (left / right are the attacker's; a flank is both depths).
 ZONE_AREAS: Mapping[str, tuple[str, ...]] = MappingProxyType({k: tuple(v) for k, v in _DOC["zone_areas"].items()})
 #: Metric groups that rank clubs.
-TEAM_GROUPS: tuple[str, ...] = ("team", "zone")
+TEAM_GROUPS: tuple[str, ...] = ("team", "zone", "shot")
+#: Metrics only the composer runs (from the owned shot store, C12b). Never offered to the v1 door and never parsed
+#: by a v1 spec, so the v1 freeze and the v1 re-probe stay valid.
+COMPOSER_METRICS: tuple[str, ...] = tuple(m for m, row in METRICS.items() if row.group == "shot")
+DOOR_METRICS: tuple[str, ...] = tuple(m for m in METRICS if m not in COMPOSER_METRICS)
 FILTER_OPS: Mapping[str, tuple[str, ...]] = MappingProxyType({k: tuple(v) for k, v in _DOC["filter_ops"].items()})
 FILTER_RANGES: Mapping[str, tuple[float, float]] = MappingProxyType(
     {k: (v[0], v[1]) for k, v in _DOC["filter_ranges"].items()})

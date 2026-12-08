@@ -13,7 +13,7 @@ QUERY_TOOL_NAME = "query"
 
 # --------------------------------------------------------------------------------------- the frozen tool schema
 
-_METRICS = list(cat.METRICS)
+_METRICS = list(cat.DOOR_METRICS)      # the frozen v1 list: composer-only metrics never reach v1
 _OPERATORS = list(cat.OPERATORS)
 
 _Q = {"type": ["string", "array"], "items": {"type": "string"},

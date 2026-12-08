@@ -261,8 +261,9 @@ def _filter(item: dict) -> Filter:
 
 # ------------------------------------------------------------------------------------------------------- parse
 
-def parse_spec(raw: Any) -> QuerySpec:
-    """The flat JSON form -> a complete ``QuerySpec``, or :class:`QuerySpecError`."""
+def parse_spec(raw: Any, composer: bool = False) -> QuerySpec:
+    """The flat JSON form -> a complete ``QuerySpec``, or :class:`QuerySpecError`. *composer*: also the
+    composer-only metrics (``cat.COMPOSER_METRICS``), for v2's own check of its arithmetic; v1 never passes it."""
     if not isinstance(raw, dict):
         raise QuerySpecError("bad_type", "spec")
     if set(raw) - _KEYS:
@@ -281,7 +282,7 @@ def parse_spec(raw: Any) -> QuerySpec:
         value = raw[key]
         if grain == "team" and isinstance(value, str):
             value = cat.TEAM_GRAIN_METRIC_MAP.get(value, value)
-        return _enum(value, cat.METRICS, key, "unknown_metric")
+        return _enum(value, cat.METRICS if composer else cat.DOOR_METRICS, key, "unknown_metric")
 
     metric = metric_id("metric")
     row = cat.METRICS[metric]

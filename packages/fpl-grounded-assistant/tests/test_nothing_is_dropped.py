@@ -108,9 +108,8 @@ MAP_LOST = {
     "subject.positions": {"subject": {"clubs": ["Alder Town"], "positions": ["DEF"]}},
     "compare_to": {"subject": WITH_SUBJECT, "compare_to": {"venue": "away"}},
 }
+#: side and events are the shot store's since C12b (test_composer_shots): a computation that states them is answered.
 SERIES_LOST = {
-    "events": {"events": {"outcome": ["goal"]}},
-    "side": {"side": "against"},
     "population": {"population": [{"field": "club", "op": "eq", "value": "Alder Town"}]},
     "subject.players": {"subject": {"kind": "team", "players": ["Someone"]}},
 }
@@ -227,6 +226,9 @@ def test_through_the_door_a_dropped_field_is_not_supported_never_answered(monkey
         {"parts": [{"spec": spec, "quotes": [text]}], "context_ignored": [{"quote": text}]},
         {**data.bootstrap, "_question": text, "_query_today": dt.date(2026, 10, 10), door.DATA_KEY: data})
     found = out["query"]["parts"][0]
-    assert (found["state"], found["reason"], found["reason_kind"]) == (
-        "not_supported", "not_expressible", "not_expressible")
+    want = {"map_of_two_players": ("not_supported", "not_expressible", "not_expressible"),
+            # C12b: a shot filter on a player ranking keeps its own reason (never answered)
+            "ranking_over_a_shot_filter": ("not_supported", "shot_filter_player_grain", "unsupported_metric")}
+    assert (found["state"], found["reason"], found["reason_kind"]) in want.values()
+    assert found["reason"] != "not_expressible" or "events" not in spec["selection"]
     assert out["status"] != "ok"
