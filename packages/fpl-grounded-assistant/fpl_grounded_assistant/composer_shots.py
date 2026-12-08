@@ -12,7 +12,8 @@ missing (the store lacks it: drawn «—», never 0, never counted) or pending (
 ``per_match`` divides by the covered and confirmed-zero matches only.
 
 What cannot run keeps its own reason (never ``not_expressible``): ``shot_filter_player_grain``,
-``shot_metric_unsupported``, ``operator_on_shots``, ``side_conflict``, ``area_conflict``, ``shots_<field>``.
+``shot_metric_unsupported``, ``operator_on_shots``, ``side_conflict``, ``area_conflict``, ``shots_<field>``
+(subject_players, subject_positions, population, compare_to). ``versus`` is refused before, as ``versus``.
 """
 from __future__ import annotations
 
@@ -47,8 +48,7 @@ WORDS = {
                        "shots_subject_players": "un jugador como sujeto de un conteo de tiros",
                        "shots_subject_positions": "la posición en un conteo de tiros de equipo",
                        "shots_population": "el filtro de filas en un conteo de tiros",
-                       "shots_compare_to": "dos tramos de partidos en un conteo de tiros",
-                       "shots_versus": "dos sujetos cara a cara en un conteo de tiros"}},
+                       "shots_compare_to": "dos tramos de partidos en un conteo de tiros"}},
     "en": {"shots": "Shots", "goals": "Goals", "xg": "xG", "against": "against", "per_match": "per match",
            "club": "Team", "matches": "Matches", "per_gw": "per match", "stamp": "Shot data: {label}",
            "stamp_bare": "Shot data", "no_data": "No shot data: {clubs}",
@@ -60,8 +60,7 @@ WORDS = {
                        "shots_subject_players": "a player as the subject of a shot count",
                        "shots_subject_positions": "the position in a team shot count",
                        "shots_population": "the row filter in a shot count",
-                       "shots_compare_to": "two sets of matches in a shot count",
-                       "shots_versus": "two subjects head to head in a shot count"}},
+                       "shots_compare_to": "two sets of matches in a shot count"}},
 }
 
 
@@ -76,6 +75,8 @@ def _refusal_reason(spec: QuerySpecV2) -> str | None:
     c, sel = spec.computation, spec.selection
     if sel.subject.kind != "team":
         return "shot_filter_player_grain"
+    if c.area is not None and sel.events is not None and sel.events.zone is not None:
+        return "area_conflict"                     # checked first: it names the clash, whatever the metric
     if c.metric not in SHOT_METRICS:
         return "shot_metric_unsupported"
     if c.operator not in OPERATORS or c.metric_minus is not None or c.metric_plus is not None:
@@ -84,11 +85,11 @@ def _refusal_reason(spec: QuerySpecV2) -> str | None:
     if meaning == "against" and sel.side == "for":
         return "side_conflict"
     if c.area is not None:
-        return "area_conflict" if sel.events is not None and sel.events.zone is not None else "shot_metric_unsupported"
+        return "shot_metric_unsupported"
     for field, stated in (("subject_players", bool(sel.subject.players)),
                           ("subject_positions", bool(sel.subject.positions)),
-                          ("population", bool(sel.population)), ("compare_to", sel.compare_to is not None),
-                          ("versus", sel.versus is not None)):
+                          ("population", bool(sel.population)), ("compare_to", sel.compare_to is not None)):
+        # (versus never reaches here: not_executable refuses it first, with its own reason "versus")
         if stated:
             return f"shots_{field}"
     return None

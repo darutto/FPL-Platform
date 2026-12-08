@@ -213,12 +213,20 @@ def test_what_a_card_can_apply_is_still_answered():
     assert set(PATHS) == {"v1", "series", "map", "player"}
 
 
-@pytest.mark.parametrize("spec", [
-    {"selection": {"subject": {"kind": "player", "players": ["Nobody Atall", "P10"]}}},
-    {"selection": {"subject": {"kind": "player"}, "events": {"outcome": ["goal"]}},
-     "computation": {"metric": "total_points"}},
-], ids=["map_of_two_players", "ranking_over_a_shot_filter"])
-def test_through_the_door_a_dropped_field_is_not_supported_never_answered(monkeypatch, spec):
+@pytest.mark.parametrize("spec, expected", [
+    ({"selection": {"subject": {"kind": "player", "players": ["Nobody Atall", "P10"]}}},
+     ("not_supported", "not_expressible", "not_expressible")),
+    # C12b: a shot filter on a player ranking keeps its own reason (never answered)
+    ({"selection": {"subject": {"kind": "player"}, "events": {"outcome": ["goal"]}},
+      "computation": {"metric": "total_points"}},
+     ("not_supported", "shot_filter_player_grain", "unsupported_metric")),
+    # C12b: a row filter on a shot count
+    ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]}, "side": "for",
+                    "population": [{"field": "club", "op": "eq", "value": "Alder Town"}]},
+      "computation": {"metric": "team_shots"}},
+     ("not_supported", "shots_population", "not_expressible")),
+], ids=["map_of_two_players", "ranking_over_a_shot_filter", "shot_count_with_a_row_filter"])
+def test_through_the_door_a_dropped_field_is_not_supported_never_answered(monkeypatch, spec, expected):
     monkeypatch.setenv("FPL_QUERY_DOOR_V2", "1")
     data = world()
     text = "Nobody Atall goals"
@@ -226,9 +234,5 @@ def test_through_the_door_a_dropped_field_is_not_supported_never_answered(monkey
         {"parts": [{"spec": spec, "quotes": [text]}], "context_ignored": [{"quote": text}]},
         {**data.bootstrap, "_question": text, "_query_today": dt.date(2026, 10, 10), door.DATA_KEY: data})
     found = out["query"]["parts"][0]
-    want = {"map_of_two_players": ("not_supported", "not_expressible", "not_expressible"),
-            # C12b: a shot filter on a player ranking keeps its own reason (never answered)
-            "ranking_over_a_shot_filter": ("not_supported", "shot_filter_player_grain", "unsupported_metric")}
-    assert (found["state"], found["reason"], found["reason_kind"]) in want.values()
-    assert found["reason"] != "not_expressible" or "events" not in spec["selection"]
+    assert (found["state"], found["reason"], found["reason_kind"]) == expected
     assert out["status"] != "ok"

@@ -80,8 +80,15 @@ def test_an_edit_a_series_cannot_draw_is_refused_never_a_ranking(path, value):
 
 def test_a_shot_filter_tapped_on_a_series_stays_a_series_from_the_shot_store():
     """C12b: the shot filter now applies (the shot store's goals); it stays a series, never a ranking."""
-    card = compose(tap(series_of_a_group(), "selection.events.outcome", ["goal"]), data(), "en")
-    assert card["template"] == "series" and card["reason"] != "not_expressible"
+    source = shots_world()
+    first = compose(parse_spec_v2({"v": 2, "selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]},
+                                                         "match_set": {"last_matches": {"n": 5, "of": "all"}}},
+                                   "computation": {"metric": "team_goals"},
+                                   "presentation": {"template_hint": "series"}}), source, "en")
+    assert first["template"] == "series"
+    card = compose(tap(first, "selection.events.outcome", ["goal"]), source, "en")
+    assert (card["template"], card["fallback_level"], card["reason"]) == ("series", 1, None)
+    assert [b for b in card["blocks"] if b["id"] == "MatchBars"]
     assert not [b for b in card["blocks"] if b["id"] == "StatTable"]
 
 

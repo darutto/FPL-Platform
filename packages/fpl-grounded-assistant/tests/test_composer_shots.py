@@ -128,6 +128,21 @@ def test_a_pending_match_is_never_counted():
     ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]}, "side": "against"},
       "computation": {"metric": "team_goals", "operator": "minus", "metric_minus": "team_expected_goals"}},
      "operator_on_shots"),
+    ({"selection": {"subject": {"kind": "team"}, "side": "against", "events": {"zone": "in-box / left"}},
+      "computation": {"metric": "team_zone_xg_conceded", "area": "box_left"}}, "area_conflict"),
+    ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"], "players": ["P10"]}, "side": "for"},
+      "computation": {"metric": "team_shots"}}, "shots_subject_players"),
+    ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"], "positions": ["DEF"]}, "side": "for"},
+      "computation": {"metric": "team_shots"}}, "shots_subject_positions"),
+    ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]}, "side": "for",
+                    "population": [{"field": "club", "op": "eq", "value": "Alder Town"}]},
+      "computation": {"metric": "team_shots"}}, "shots_population"),
+    ({"selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]}, "side": "for",
+                    "match_set": {"venue": "home"}, "compare_to": {"venue": "away"}},
+      "computation": {"metric": "team_shots", "shape": "comparison"}}, "shots_compare_to"),
+    # versus is refused before the shot path, with its own reason
+    ({"selection": {"subject": {"kind": "team"}, "versus": ["Alder Town", "Birch City"], "side": "for"},
+      "computation": {"metric": "team_shots"}}, "versus"),
 ])
 def test_an_unsupported_combination_has_its_precise_reason(raw, reason):
     card = compose(parse_spec_v2({"v": 2, **raw}), world(), "en")

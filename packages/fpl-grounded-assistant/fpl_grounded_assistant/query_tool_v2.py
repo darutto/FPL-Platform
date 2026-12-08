@@ -53,7 +53,7 @@ SHOT_REFUSALS = {"shot_filter_player_grain": UNSUPPORTED_METRIC, "shot_metric_un
                  "operator_on_shots": UNSUPPORTED_METRIC, "side_conflict": NOT_EXPRESSIBLE,
                  "area_conflict": NOT_EXPRESSIBLE, "shots_subject_players": NOT_EXPRESSIBLE,
                  "shots_subject_positions": NOT_EXPRESSIBLE, "shots_population": NOT_EXPRESSIBLE,
-                 "shots_compare_to": NOT_EXPRESSIBLE, "shots_versus": NOT_EXPRESSIBLE}
+                 "shots_compare_to": NOT_EXPRESSIBLE}
 
 #: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
 CONTEXT_KEY = "_query_context"
