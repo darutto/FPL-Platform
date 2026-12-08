@@ -129,7 +129,7 @@ from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
 from .query_door_v2_text import rewrite_prompt_v2
 from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY, READER_KEY, READING_BUDGET_KEY
 from .query_turn_v2 import prepare_turn
-from .query_split_v2 import merge as merge_split, split_enabled
+from .query_split_v2 import CARRIED, merge as merge_split, split_enabled
 from .card_reading import new_budget as new_reading_budget, tokens_of as reading_tokens_of
 from .short_reading import MAX_OUTPUT_TOKENS as READING_MAX_TOKENS, TIMEOUT_S as READING_TIMEOUT_S, Reply, reading_enabled
 from . import query_with_without
@@ -2929,8 +2929,21 @@ _SPLIT_SPAN_KEY = "_query_split_span"
 #: The usage fields summed over the asks of a split paragraph.
 _SPLIT_TOKEN_FIELDS = ("primary_input_tokens", "primary_output_tokens", "primary_cache_read_tokens",
                        "evaluator_input_tokens", "evaluator_output_tokens", "retry_input_tokens",
-                       "retry_output_tokens", "retry_cache_read_tokens", "total_tokens", "reading_input_tokens",
-                       "reading_output_tokens", "reading_cache_read_tokens")
+                       "retry_output_tokens", "retry_cache_read_tokens", "total_tokens")
+#: Counted once more by ``_count_reading`` off the merged budget, so taken out of the summed total here.
+_SPLIT_READING_FIELDS = ("reading_input_tokens", "reading_output_tokens", "reading_cache_read_tokens")
+
+
+def _split_output(result: "OrchestratorResult | None") -> "dict[str, Any] | None":
+    """What one ask of a split paragraph gives the merge: its query output; or, answered by another tool, that
+    tool's name and the answer text the user would have read (after every guard); else None (a pending part)."""
+    if result is None:
+        return None
+    if result.outcome == OUTCOME_QUERY:
+        return result.tool_output
+    if result.tool_chosen and result.error is None and (result.answer_text or "").strip():
+        return {CARRIED: {"tool": result.tool_chosen, "text": result.answer_text}}
+    return None
 
 
 def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "str | None",
@@ -2953,7 +2966,7 @@ def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "s
         except Exception:  # noqa: BLE001 -- one ask never sinks the others (C6f)
             _LOG.exception("split ask failed")
             results.append(None)
-    outputs = [r.tool_output if r is not None and r.outcome == OUTCOME_QUERY else None for r in results]
+    outputs = [_split_output(r) for r in results]
     merged = merge_split(plan.asks, outputs, str(kwargs.get("locale") or DEFAULT_LOCALE), plan.audit(),
                          decision.audit())
     done = [r for r in results if r is not None]
@@ -2963,6 +2976,7 @@ def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "s
     trace += ({"tool_call_id": "split", "name": QUERY_TOOL_NAME, "args": {"split_spans": len(plan.asks)},
                "output": merged},)
     sums = {f: sum(getattr(r, f, 0) or 0 for r in done) for f in _SPLIT_TOKEN_FIELDS}
+    sums["total_tokens"] -= sum(getattr(r, f, 0) or 0 for r in done for f in _SPLIT_READING_FIELDS)
     common = dict(question=question, tool_chosen=QUERY_TOOL_NAME, tool_args={"split_spans": len(plan.asks)},
                   tool_output=merged, answer_text=query_final_text(merged["query"]), outcome=OUTCOME_QUERY,
                   error=None, tool_calls_trace=trace, tool_call_count=len(trace), synthesis_turn=False,

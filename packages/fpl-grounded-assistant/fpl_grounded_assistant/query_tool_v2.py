@@ -634,6 +634,10 @@ def final_text_v2(block: Mapping[str, Any]) -> str:
     chunks = []
     for part in block["parts"]:
         card, lines = part.get("card"), []
+        carried = part.get("carried")
+        if carried:                                   # C12c: an ask another tool answered, its own text
+            chunks.append(str(carried.get("text") or WORDS[block["lang"]]["pending"]))
+            continue
         if card and card["reading"]["text"]:
             lines.append(contract.PREFIX[block["lang"]] + card["reading"]["text"])
         if part["state"] == ANSWERED:

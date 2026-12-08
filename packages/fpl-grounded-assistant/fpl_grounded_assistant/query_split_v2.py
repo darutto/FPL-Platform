@@ -29,6 +29,10 @@ THRESHOLD = 0.5
 SOURCE = "jev_boundaries"
 #: The reason a span that did not end in a query part is shown as a pending part.
 SPAN_FAILED = "split_ask_failed"
+#: An ask answered by a tool other than ``query`` (squad, captain, fixtures...): its text is carried as a part.
+#: Shape ``{kind: "tool", tool, text}``; a ``generic_card`` may be added later without a rename.
+CARRIED, CARRIED_REASON = "carried", "split_carried_tool"
+READING_TOKENS = ("reading_input_tokens", "reading_output_tokens", "reading_cache_read_tokens")
 
 #: A cut after a sentence end, or before a joiner that often opens a new ask. A cut is only a candidate: Jev
 #: decides, so "goals and xG for X" stays one ask when Jev sees no new request at " and".
@@ -177,8 +181,17 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
     unread: list[str] = []
     messages: list[str] = []
     outcomes: list[str] = []
-    reading = {"reading_calls": 0}
+    reading = {"reading_calls": 0, **{k: 0 for k in READING_TOKENS}}
     for ask, output in zip(asks, outputs):
+        carried = output.get(CARRIED) if isinstance(output, Mapping) else None
+        if isinstance(carried, Mapping):         # answered by another tool: its text, in the order asked
+            parts.append({"state": ANSWERED, "reason": None, "reason_kind": None, "message": None,
+                          "quotes": [ask.text], "spec": None, "chips": [], "card": None,
+                          "carried": {"kind": "tool", "tool": carried.get("tool"), "text": carried.get("text")}})
+            audit_parts.append({"state": ANSWERED, "reason": CARRIED_REASON, "reason_kind": None,
+                                "fallback_level": None, "normalized_keys": [], "tool": carried.get("tool")})
+            outcomes.append("carried")
+            continue
         block = output.get("query") if isinstance(output, Mapping) else None
         if not isinstance(block, Mapping) or block.get("v") != BLOCK_VERSION:
             parts.append({"state": PENDING, "reason": SPAN_FAILED, "reason_kind": None,
@@ -201,7 +214,8 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
         outcomes.append(str(own[0]["state"]) if len(own) == 1 else
                         ("answered" if any(p.get("state") == ANSWERED for p in own) else str(block.get("state"))))
         budget = (output.get("query_audit") or {}).get("budget") or {}
-        reading["reading_calls"] += int(budget.get("reading_calls") or 0)
+        for key in reading:
+            reading[key] += int(budget.get(key) or 0)
     dropped = len(parts) > MAX_PARTS
     parts, audit_parts = parts[:MAX_PARTS], audit_parts[:MAX_PARTS]
     states = {p.get("state") for p in parts}

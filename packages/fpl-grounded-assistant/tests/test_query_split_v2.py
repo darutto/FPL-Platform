@@ -240,3 +240,38 @@ def test_a_turn_answered_before_the_pre_route_asks_jev_nothing(monkeypatch):
     monkeypatch.setattr(requests, "post", jev)
     result = orch_mod.ask_orchestrated(TWO, {}, client=Script(), _gate=Closed())
     assert result.outcome == orch_mod.OUTCOME_COOLDOWN and jev.requests == []
+
+
+# ------------------------------------------------------------------------------- an ask another tool answered
+
+def test_an_ask_answered_by_another_tool_reaches_the_user_in_order(monkeypatch):
+    jev = Jev(new=(1, 2))
+    script = Recording(ask("Alder Town", "Alder Town"), calls(("get_current_gameweek", {})),
+                       says("CARRIED-ANSWER about the gameweek"), ask("Cedar Rovers", "Cedar Rovers"))
+    body, logged = turn(monkeypatch, THREE, script, jev)
+    parts = body["query"]["parts"]
+    assert [p["state"] for p in parts] == ["answered", "answered", "answered"]
+    assert parts[0]["spec"]["selection"]["subject"]["clubs"] == ["Alder Town"]
+    assert parts[2]["spec"]["selection"]["subject"]["clubs"] == ["Cedar Rovers"]
+    carried = parts[1]["carried"]
+    assert carried["kind"] == "tool" and carried["tool"] == "get_current_gameweek"
+    assert "CARRIED-ANSWER" in carried["text"] and parts[1]["quotes"] == ["Birch City shots?"]
+    text = body["final_text"]
+    assert text.index("CARRIED-ANSWER") > 0 and text == final_text(body["query"])
+    assert logged[-1]["budget"]["split"]["outcomes"] == ["answered", "carried", "answered"]
+    assert "CARRIED-ANSWER" not in str(logged)
+
+
+def test_the_merged_budget_sums_the_readings():
+    one = {"state": "answered", "reason": None, "reason_kind": None, "message": None, "quotes": ["q"],
+           "spec": None, "chips": [], "card": None}
+
+    def out(n):
+        return {"query": {"v": 2, "parts": [one]}, "query_audit": {"parts": [{}], "budget": {
+            "reading_calls": 1, "reading_input_tokens": n, "reading_output_tokens": 2 * n,
+            "reading_cache_read_tokens": 3 * n}}}
+
+    asks = [split.Ask("a", ()), split.Ask("b", ())]
+    budget = split.merge(asks, [out(10), out(5)], "en", {}, None)["query_audit"]["budget"]
+    assert (budget["reading_calls"], budget["reading_input_tokens"], budget["reading_output_tokens"],
+            budget["reading_cache_read_tokens"]) == (2, 15, 30, 45)
