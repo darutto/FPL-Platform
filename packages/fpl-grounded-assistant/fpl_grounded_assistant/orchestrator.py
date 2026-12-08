@@ -129,6 +129,7 @@ from .query_door_text import QUERY_TOOL_NAME, rewrite_prompt
 from .query_door_v2_text import rewrite_prompt_v2
 from .query_tool_v2 import PREROUTE_KEY as QUERY_PREROUTE_KEY, READER_KEY, READING_BUDGET_KEY
 from .query_turn_v2 import prepare_turn
+from .query_split_v2 import merge as merge_split, split_enabled
 from .card_reading import new_budget as new_reading_budget, tokens_of as reading_tokens_of
 from .short_reading import MAX_OUTPUT_TOKENS as READING_MAX_TOKENS, TIMEOUT_S as READING_TIMEOUT_S, Reply, reading_enabled
 from . import query_with_without
@@ -2869,6 +2870,17 @@ def ask_orchestrated(
     succeeded (``llm_used``), and leaves it ``None`` otherwise. Done here,
     once, rather than at each of the body's ~20 return sites.
     """
+    if split_enabled() and _SPLIT_SPAN_KEY not in bootstrap:
+        # C12c: a paragraph Jev splits is answered one door v2 turn per ask; else the pre-route is passed on.
+        split = _split_by_code(
+            question, bootstrap, raw_question=raw_question,
+            kwargs=dict(client=client, model=model, api_key=api_key, provider=provider,
+                        web_search_enabled=web_search_enabled, max_tokens=max_tokens, temperature=temperature,
+                        top_p=top_p, _gate=_gate, _orch_request_fn=_orch_request_fn, _eval_client=_eval_client,
+                        locale=locale))
+        if isinstance(split, OrchestratorResult):
+            return split
+        bootstrap = split
     _guard_events: list[Any] = []
     _turn_notes: dict[str, Any] = {}
     result = _ask_orchestrated_impl(
@@ -2922,6 +2934,53 @@ def ask_orchestrated(
         return result
     _label = provider if provider in _ALL_PROVIDERS else PROVIDER_ANTHROPIC
     return replace(result, provider=_label)
+
+
+_SPLIT_SPAN_KEY = "_query_split_span"
+#: The usage fields summed over the asks of a split paragraph.
+_SPLIT_TOKEN_FIELDS = ("primary_input_tokens", "primary_output_tokens", "primary_cache_read_tokens",
+                       "evaluator_input_tokens", "evaluator_output_tokens", "retry_input_tokens",
+                       "retry_output_tokens", "retry_cache_read_tokens", "total_tokens", "reading_input_tokens",
+                       "reading_output_tokens", "reading_cache_read_tokens")
+
+
+def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "str | None",
+                   kwargs: dict[str, Any]) -> "OrchestratorResult | dict[str, Any]":
+    """C12c. The pre-route is asked once, with the cut questions in the same Jev request when code found two
+    pieces or more. Split into two asks or more: one turn per ask, merged into one query block. Otherwise the
+    bootstrap to run today's path with, carrying the pre-route already asked (no second Jev call)."""
+    from .query_turn_v2 import DECIDED_KEY, split_turn  # noqa: PLC0415
+
+    text = raw_question if isinstance(raw_question, str) and raw_question.strip() else question
+    decision, plan, span_decision = split_turn(text)
+    if plan is None:
+        return {**bootstrap, DECIDED_KEY: decision}
+    results: list[OrchestratorResult | None] = []
+    for ask in plan.asks:
+        try:
+            results.append(ask_orchestrated(
+                ask.message(), {**bootstrap, _SPLIT_SPAN_KEY: True, DECIDED_KEY: span_decision},
+                raw_question=ask.raw(), **kwargs))
+        except Exception:  # noqa: BLE001 -- one ask never sinks the others (C6f)
+            _LOG.exception("split ask failed")
+            results.append(None)
+    outputs = [r.tool_output if r is not None and r.outcome == OUTCOME_QUERY else None for r in results]
+    merged = merge_split(plan.asks, outputs, str(kwargs.get("locale") or DEFAULT_LOCALE), plan.audit(),
+                         decision.audit())
+    done = [r for r in results if r is not None]
+    base = next((r for r in done if r.outcome == OUTCOME_QUERY), done[0] if done else None)
+    trace = tuple(e for r in done for e in r.tool_calls_trace
+                  if not (isinstance(e, dict) and e.get("name") == QUERY_TOOL_NAME))
+    trace += ({"tool_call_id": "split", "name": QUERY_TOOL_NAME, "args": {"split_spans": len(plan.asks)},
+               "output": merged},)
+    sums = {f: sum(getattr(r, f, 0) or 0 for r in done) for f in _SPLIT_TOKEN_FIELDS}
+    common = dict(question=question, tool_chosen=QUERY_TOOL_NAME, tool_args={"split_spans": len(plan.asks)},
+                  tool_output=merged, answer_text=query_final_text(merged["query"]), outcome=OUTCOME_QUERY,
+                  error=None, tool_calls_trace=trace, tool_call_count=len(trace), synthesis_turn=False,
+                  query_preroute=decision.audit(), **sums)
+    if base is None:
+        return OrchestratorResult(llm_used=False, model="none", **common)
+    return replace(base, **common)
 
 
 def _compose_captain_answer(
