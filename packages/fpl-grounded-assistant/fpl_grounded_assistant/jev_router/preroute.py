@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import requests
@@ -42,6 +42,8 @@ class PrerouteDecision:
     latency_ms: float | None = None
     input_tokens: int | None = None
     called: bool = False
+    #: C12c: Jev's answers to the extra questions, when any were asked (never audited).
+    extra_answers: dict[str, Any] | None = field(default=None, compare=False, repr=False)
 
     def audit(self) -> dict[str, Any]:
         """Enums and counts only."""
@@ -49,8 +51,12 @@ class PrerouteDecision:
                 "confidence": self.confidence, "latency_ms": self.latency_ms, "input_tokens": self.input_tokens}
 
 
-def build_request(question: str) -> dict[str, Any]:
-    return {"model": JEV_MODEL, "state": question, "questions": {"parts": QUESTION}}
+def build_request(question: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """*extra*: more questions over the same state (C12c's boundaries), asked in the same call. None: as before."""
+    questions: dict[str, Any] = {"parts": QUESTION}
+    if extra:
+        questions.update(extra)
+    return {"model": JEV_MODEL, "state": question, "questions": questions}
 
 
 def decide(answers: Any) -> tuple[str, str, float | None]:
@@ -62,7 +68,8 @@ def decide(answers: Any) -> tuple[str, str, float | None]:
     return choice, "jev", answer.get("confidence")
 
 
-def preroute(question: str, *, post: PostFn | None = None) -> PrerouteDecision:
+def preroute(question: str, *, post: PostFn | None = None,
+             extra: dict[str, Any] | None = None) -> PrerouteDecision:
     """Ask Jev once. Never raises (``Exception``); never retries."""
     api_key = os.environ.get(API_KEY_ENV)
     if not api_key:
@@ -75,7 +82,7 @@ def preroute(question: str, *, post: PostFn | None = None) -> PrerouteDecision:
 
     try:
         resp = send(JEV_URL, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                    json=build_request(question), timeout=read_timeout_s())
+                    json=build_request(question, extra), timeout=read_timeout_s())
     except requests.Timeout:
         return fallback("timeout")
     except Exception:  # noqa: BLE001 -- any transport failure is one call
@@ -87,6 +94,8 @@ def preroute(question: str, *, post: PostFn | None = None) -> PrerouteDecision:
         body = resp.json()
         decision, reason, confidence = decide(body["answers"])
         tokens = (body.get("usage") or {}).get("input_tokens")
+        answers = body["answers"]
+        extra_answers = {k: answers.get(k) for k in extra} if extra and isinstance(answers, dict) else None
     except Exception:  # noqa: BLE001
         return fallback("malformed_response")
-    return PrerouteDecision(decision, reason, confidence, _ms(t0), tokens, True)
+    return PrerouteDecision(decision, reason, confidence, _ms(t0), tokens, True, extra_answers)

@@ -16,6 +16,9 @@ from fpl_grounded_assistant.query_door_v2_text import CARD_ON_SCREEN_NOTE, SPLIT
 from fpl_grounded_assistant.query_spec import QuerySpecError
 from fpl_grounded_assistant.query_spec_v2 import parse_spec_v2
 from fpl_grounded_assistant.query_tool_v2 import CONTEXT_KEY, PREROUTE_KEY
+
+#: C12c: a pre-route already asked for this turn (the split path asks it once, before the per-ask turns).
+DECIDED_KEY = "_query_preroute_decided"
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
 
 
@@ -25,7 +28,9 @@ def prepare_turn(question: str, bootstrap: dict[str, Any]) -> str:
         return question
     from fpl_grounded_assistant.jev_router.preroute import SPLIT, preroute  # noqa: PLC0415 -- only with the door on
 
-    decision = preroute(str(bootstrap.get(RAW_QUESTION_KEY) or question))
+    decision = bootstrap.pop(DECIDED_KEY, None)
+    if decision is None:
+        decision = preroute(str(bootstrap.get(RAW_QUESTION_KEY) or question))
     bootstrap[PREROUTE_KEY] = decision.audit()
     notes = SPLIT_NOTE if decision.decision == SPLIT else ""
     context = bootstrap.get(CONTEXT_KEY)
@@ -36,3 +41,17 @@ def prepare_turn(question: str, bootstrap: dict[str, Any]) -> str:
         except (QuerySpecError, TypeError, ValueError):
             bootstrap.pop(CONTEXT_KEY)
     return notes + question
+
+
+def split_turn(text: str) -> tuple[Any, Any, Any]:
+    """C12c (``FPL_QUERY_SPLIT_BY_CODE``): ask the pre-route once, with the cut questions in the same Jev request
+    when code found two pieces or more. Returns (the decision, the plan or None, the decision each ask's own turn
+    is given so it asks Jev nothing)."""
+    from fpl_grounded_assistant.jev_router.preroute import SPLIT, PrerouteDecision, preroute  # noqa: PLC0415
+    from fpl_grounded_assistant.query_split_v2 import boundary_questions, candidates, plan  # noqa: PLC0415
+
+    pieces = candidates(text)
+    extra = boundary_questions(pieces)
+    decision = preroute(text, extra=extra or None)
+    found = plan(pieces, decision.extra_answers)[0] if decision.decision == SPLIT and extra else None
+    return decision, found, PrerouteDecision("single", "split_span")
