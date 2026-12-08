@@ -198,6 +198,8 @@ def _quotes(value: Any) -> list[str]:
 
 #: Selection keys the model sometimes writes at the spec root. A closed list: any other root key stays unknown_key.
 FLATTENED_SELECTION_KEYS = ("side", "match_set", "events", "compare_to", "population", "versus")
+#: The keys of ``selection.match_set`` (query_spec_v2._match_set). A closed list; none is a key of selection itself.
+MATCH_SET_KEYS = ("window", "last_matches", "opponent", "group", "venue", "result", "players")
 
 
 def _normalize_part(raw: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, str]], str | None]:
@@ -230,6 +232,25 @@ def _normalize_part(raw: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[s
                 entry(key, "conflict")
                 return part, log, "conflicting_key"
         spec["selection"] = selection
+
+    # A match_set key written straight under selection, one level too high (C12a). Moved after the step above, so
+    # a match_set the model put at the root collects it too. Each moved value is checked where it lands.
+    if isinstance(selection, dict) and any(k in selection for k in MATCH_SET_KEYS):
+        match_set = selection.get("match_set", {})
+        if isinstance(match_set, dict):
+            selection, match_set = dict(selection), dict(match_set)
+            for key in [k for k in MATCH_SET_KEYS if k in selection]:
+                value = selection.pop(key)
+                if key not in match_set:
+                    match_set[key] = value
+                    entry(f"match_set.{key}", "moved")
+                elif match_set[key] == value:
+                    entry(f"match_set.{key}", "deduped")
+                else:
+                    entry(f"match_set.{key}", "conflict")
+                    return part, log, "conflicting_key"
+            selection["match_set"] = match_set
+            spec["selection"] = selection
 
     if "quotes" in spec:
         inner = _quotes(spec.pop("quotes"))
