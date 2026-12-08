@@ -160,7 +160,7 @@
       "per_match",
       "minus",
       "plus"
-    ], "zone": ["sum", "per_match"]
+    ], "zone": ["sum", "per_match"], "shot": ["sum", "per_match"]
   },
   "operator_exclusions": {
     "minutes": [
@@ -291,6 +291,7 @@
     {"id": "team_expected_goals_conceded", "group": "team", "field": "own.expected_goals_conceded.mode_90", "unit": "xg", "default_order": "desc", "floor": "none", "name": {"es": "xG en contra", "en": "xG conceded"}, "desc": {"es": "Mayor xG en contra", "en": "Highest xG conceded"}, "asc": {"es": "Menor xG en contra", "en": "Lowest xG conceded"}},
     {"id": "team_clean_sheets", "group": "team", "field": "fixtures.clean_sheet", "unit": "count", "default_order": "desc", "floor": "none", "name": {"es": "porterías a cero", "en": "clean sheets"}, "desc": {"es": "Más porterías a cero", "en": "Most clean sheets"}, "asc": {"es": "Menos porterías a cero", "en": "Fewest clean sheets"}},
     {"id": "team_zone_xg_conceded", "group": "zone", "field": "xga_per_game", "unit": "xg", "default_order": "desc", "floor": "none", "name": {"es": "xG concedido por partido en la zona", "en": "xG conceded per match in the area"}, "desc": {"es": "Más ocasiones concedidas (xG por partido)", "en": "Most chances conceded (xG per match)"}, "asc": {"es": "Menos ocasiones concedidas (xG por partido)", "en": "Fewest chances conceded (xG per match)"}},
-    {"id": "team_zone_xg_conceded_vs_avg", "group": "zone", "field": "pct_over_avg", "unit": "percent", "default_order": "desc", "floor": "none", "name": {"es": "xG concedido en la zona frente a la media", "en": "xG conceded in the area vs the average"}, "desc": {"es": "Más ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Most chances conceded vs the league average (% of xG)"}, "asc": {"es": "Menos ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Fewest chances conceded vs the league average (% of xG)"}}
+    {"id": "team_zone_xg_conceded_vs_avg", "group": "zone", "field": "pct_over_avg", "unit": "percent", "default_order": "desc", "floor": "none", "name": {"es": "xG concedido en la zona frente a la media", "en": "xG conceded in the area vs the average"}, "desc": {"es": "Más ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Most chances conceded vs the league average (% of xG)"}, "asc": {"es": "Menos ocasiones concedidas frente a la media de la liga (% de xG)", "en": "Fewest chances conceded vs the league average (% of xG)"}},
+    {"id": "team_shots", "group": "shot", "field": "shots.count", "unit": "count", "default_order": "desc", "floor": "none", "name": {"es": "tiros", "en": "shots"}, "desc": {"es": "Más tiros", "en": "Most shots"}, "asc": {"es": "Menos tiros", "en": "Fewest shots"}}
   ]
 }

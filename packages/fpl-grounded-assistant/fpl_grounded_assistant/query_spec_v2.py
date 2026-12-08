@@ -432,7 +432,7 @@ def _computation(raw: Any, kind: str | None, population: list) -> tuple[Computat
     if "area" in raw:
         filters.append({"field": "zone", "op": "eq", "value": raw["area"]})
     v1["filters"] = filters
-    spec = parse_spec(v1)                                    # shape "list": compare_to is v2's own check
+    spec = parse_spec(v1, composer=True)                     # shape "list": compare_to is v2's own check
     area = next((f.value for f in spec.filters if f.field == "zone"), None)
     metrics: tuple[str, ...] = ()
     if "metrics" in raw:

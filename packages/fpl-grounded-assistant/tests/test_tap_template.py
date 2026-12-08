@@ -71,12 +71,25 @@ def test_a_team_ranking_of_one_club_never_turns_into_a_series():
 @pytest.mark.parametrize("path, value", [
     ("computation.metric", "team_expected_goals"),           # not a score metric
     ("selection.subject.clubs", []),                          # no single club
-    ("selection.events.outcome", ["goal"]),                   # a shot filter a series cannot apply
 ])
 def test_an_edit_a_series_cannot_draw_is_refused_never_a_ranking(path, value):
     card = compose(tap(series_of_a_group(), path, value), data(), "en")
     assert (card["template"], card["fallback_level"]) == ("refusal", 4), card["reason"]
     assert card["chips"] and not [b for b in card["blocks"] if b["id"] in ("StatTable", "MatchBars")]
+
+
+def test_a_shot_filter_tapped_on_a_series_stays_a_series_from_the_shot_store():
+    """C12b: the shot filter now applies (the shot store's goals); it stays a series, never a ranking."""
+    source = shots_world()
+    first = compose(parse_spec_v2({"v": 2, "selection": {"subject": {"kind": "team", "clubs": ["Alder Town"]},
+                                                         "match_set": {"last_matches": {"n": 5, "of": "all"}}},
+                                   "computation": {"metric": "team_goals"},
+                                   "presentation": {"template_hint": "series"}}), source, "en")
+    assert first["template"] == "series"
+    card = compose(tap(first, "selection.events.outcome", ["goal"]), source, "en")
+    assert (card["template"], card["fallback_level"], card["reason"]) == ("series", 1, None)
+    assert [b for b in card["blocks"] if b["id"] == "MatchBars"]
+    assert not [b for b in card["blocks"] if b["id"] == "StatTable"]
 
 
 def test_the_no_club_chip_offers_a_ranking_that_really_runs():

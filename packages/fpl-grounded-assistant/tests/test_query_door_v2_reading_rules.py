@@ -12,7 +12,7 @@ DESCRIPTION_HASH = "f58df8927c7bb9c7"   # C11b: comparison axes (was 98725e4246a
 
 
 #: The whole v2 parameters schema (C11b pin). A change here is a change to what the next door v2 probe measures.
-PARAMETERS_HASH = "0b02df305a8679e9"
+PARAMETERS_HASH = "0abaa782024aaac8"   # C12b: team_shots in the metric enum + its line (was 0b02df305a8679e9)
 
 
 def test_the_parameters_schema_is_the_frozen_one():

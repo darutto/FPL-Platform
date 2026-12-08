@@ -102,7 +102,8 @@ def _spec() -> dict[str, Any]:
     metrics = list(cat.METRICS)
     computation = _object({
         "metric": _enum(metrics, "The statistic asked for; team_ ids at team grain. If no id means it, do not pick "
-                                 "the nearest: report it in not_expressible."),
+                                 "the nearest: report it in not_expressible. team_shots = a club's shots; with "
+                                 "selection.side against = the shots it concedes."),
         "operator": _enum(cat.OPERATORS), "metric_minus": _enum(metrics), "metric_plus": _enum(metrics),
         "area": _enum(cat.ZONE_AREAS, "Only with the team_zone_ metrics; left and right are the ATTACKER's."),
         "metrics": _array(_enum(metrics), "Other statistics shown beside metric for the same subject and matches "

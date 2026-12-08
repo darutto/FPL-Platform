@@ -48,6 +48,12 @@ MAX_CHIPS = 2
 UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE = (
     "unsupported_base", "not_expressible", "past_season", "unsupported_metric", "unsupported_template")
 NOT_SUPPORTED_KINDS = (UNSUPPORTED_BASE, NOT_EXPRESSIBLE, PAST_SEASON, UNSUPPORTED_METRIC, UNSUPPORTED_TEMPLATE)
+#: C12b's refusals of a shot computation -> their kind. ``reason`` keeps the precise id.
+SHOT_REFUSALS = {"shot_filter_player_grain": UNSUPPORTED_METRIC, "shot_metric_unsupported": UNSUPPORTED_METRIC,
+                 "operator_on_shots": UNSUPPORTED_METRIC, "side_conflict": NOT_EXPRESSIBLE,
+                 "area_conflict": NOT_EXPRESSIBLE, "shots_subject_players": NOT_EXPRESSIBLE,
+                 "shots_subject_positions": NOT_EXPRESSIBLE, "shots_population": NOT_EXPRESSIBLE,
+                 "shots_compare_to": NOT_EXPRESSIBLE}
 
 #: Per-turn bootstrap keys. ``CONTEXT_KEY``: the spec of the card on screen, as the UI sent it.
 CONTEXT_KEY = "_query_context"
@@ -486,6 +492,8 @@ def _compose(part: _Part, data: ComposeData, lang: str) -> None:
             part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_BASE)
         elif reason == "metric_over_v2_selection":
             part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=UNSUPPORTED_METRIC)
+        elif reason in SHOT_REFUSALS:                # C12b: a shot computation this data cannot run (reason exact)
+            part.end(NOT_SUPPORTED, reason, text, card["chips"], kind=SHOT_REFUSALS[reason])
         elif str(reason).endswith("_ambiguous"):
             part.end(CLARIFICATION, reason, text, card["chips"])
         else:
