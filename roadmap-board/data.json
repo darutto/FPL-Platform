@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07",
+  "updated": "2026-12-09",
   "cards": [
     {
       "id": "s1",
@@ -2994,6 +2994,41 @@
       "col": "shipped",
       "title": "Composer: jugador nombrado como sujeto (C11a)",
       "desc": "Fusionada (PR #783, #785; 07/12). compose() deja de refusar specs con un jugador nombrado como sujeto: ejecuta toda métrica aditiva × operador (sum, per_match, per_90, per_million, minus, plus) en value/ranking sobre ventanas v1 y selectores v2, series con una barra por GW (pending nunca cuenta en el total, GW sin fila es missing «—» nunca 0, DGW nombra ambos rivales, barras ordenadas por gameweek) y snapshot (now_cost, selected_by_percent, form…) sin ventana, todo detrás de FPL_COMPOSER; sigue refusando comparación entre jugadores, plantillas no construidas, métricas de equipo/zona y población, cada una con su propio motivo.",
+      "tags": [
+        "Backend",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s114",
+      "col": "shipped",
+      "title": "Puerta v2: normalización de match_set (C12a)",
+      "desc": "Fusionada (PR #788, 08/12). Tras el paso C6f, la puerta v2 mueve las claves listadas (window, last_matches, opponent, group, venue, result, players) de selection a selection.match_set siguiendo las reglas de parse_spec_v2, dedupea valores iguales, bloquea solo la parte con valores en conflicto y registra cada movimiento/dedupe/conflicto en normalized_keys sin exponer valores.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s115",
+      "col": "shipped",
+      "title": "Puerta v2: división de mensajes multi-ask por código (C12c)",
+      "desc": "Fusionada (PR #789, 08/12). Detrás de FPL_QUERY_SPLIT_BY_CODE (off por defecto, requiere FPL_QUERY_DOOR_V2 y FPL_COMPOSER), query_split_v2 corta el mensaje en fragmentos por código, Jev los juzga dentro del pre-ruteo existente solo si hay dos o más, cada ask corre su propio turno de puerta v2 con el contexto de los asks previos y el fondo no-ask, y los resultados se fusionan en un solo bloque {v:2} ordenado, con una parte pending por cada ask sin bloque de consulta.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s116",
+      "col": "shipped",
+      "title": "Composer: tiros a favor/en contra (C12b)",
+      "desc": "Fusionada (PR #790, 08/12). Detrás de FPL_COMPOSER y FPL_QUERY_DOOR_V2, composer_shots responde computaciones de grano de equipo que nombran side o events (team_shots, team_expected_goals/_conceded, team_goals/_conceded) sobre el store de tiros propio, con series StatGrid para un club o ranking entre varios, per_match que solo divide por partidos cubiertos o cero-confirmado, y sigue refusando filtro a nivel jugador, métricas no soportadas, operadores no aditivos y conflictos de side/zona, cada uno con su propio motivo not_supported.",
       "tags": [
         "Backend",
         "FPL Asistente"
