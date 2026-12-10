@@ -2797,6 +2797,18 @@
       "progress": 0
     },
     {
+      "id": "i166",
+      "col": "idea",
+      "title": "Tarjeta de transferencia: se contradice cuando el consejo es conservar",
+      "desc": "Reporte de Leo (09/12, Isak → Thiago); en espera hasta que termine la migración a respuestas componibles. Con recommendation «hold»: (1) TransferCard muestra siempre «← Saca» y el botón «Hacer la transferencia en FPL»; (2) el motivo visible es una ventaja del jugador que entra: get_transfer_advice calcula hold_reasons para su texto, pero devuelve transfer_reasons y _extract_transfer_meta se los pasa a la tarjeta; (3) «Pts capitán» rotula score_delta, que sale de position_score (compuesto por posición), no de captain_score ni de puntos. Hecho cuando: al conservar no hay «Saca» ni botón de transferir, los motivos explican por qué conservar y la cifra lleva el nombre de lo que mide.",
+      "tags": [
+        "UI",
+        "Backend",
+        "FPL Asistente"
+      ],
+      "progress": 0
+    },
+    {
       "id": "i165",
       "col": "shipped",
       "title": "Rendimiento de local vs visita por jugador y por rival: medido y descartado",
