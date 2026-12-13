@@ -83,6 +83,44 @@ def test_a_single_sentence_carries_no_extra_questions():
     assert split.boundary_questions(["Alder Town shots"]) == {}
 
 
+CURRENT_CUT = ("The message is cut right before `after`. Does `after` start a new, separate request that needs its "
+               "own answer? No when it only continues the same request (another metric, filter or condition of the "
+               "same analysis, such as 'goals and xG' or 'with and without him').")
+V2_CUT = ("The message is cut right before `after`. Is `after` a new ask? It is a new ask when it has a new subject "
+          "(another player or team), a new period or window (other gameweeks, home or away, another group of "
+          "opponents), or a new kind of question (a table, a map, a ranking, a comparison). It is the same ask when "
+          "it only adds more metrics for the same subject and period, such as 'goals and xG', or a condition of the "
+          "same analysis, such as 'with and without him'.")
+
+
+@pytest.mark.parametrize("value, wording", [(None, CURRENT_CUT), ("", CURRENT_CUT), ("v3", CURRENT_CUT),
+                                            ("true", CURRENT_CUT), ("v2", V2_CUT)])
+def test_the_flag_changes_only_the_cut_question(monkeypatch, value, wording):
+    pieces = split.candidates(THREE)
+    monkeypatch.delenv(split.CUT_WORDING_ENV, raising=False)
+    unset = split.boundary_questions(pieces)
+    if value is not None:
+        monkeypatch.setenv(split.CUT_WORDING_ENV, value)
+    asked = split.boundary_questions(pieces)
+    assert list(asked) == list(unset)
+    for key, judgment in asked.items():
+        expected = unset[key]
+        if key.startswith("b"):
+            expected = {**expected, "instructions": {**expected["instructions"], "question": wording}}
+        assert judgment == expected
+    assert [asked[k]["instructions"]["question"] for k in ("b1", "b2")] == [wording, wording]
+
+
+def test_the_v2_wording_is_sent_and_named_in_the_audit(monkeypatch):
+    monkeypatch.setenv(split.CUT_WORDING_ENV, "v2")
+    jev = Jev(new=(1,))
+    script = Recording(ask("Alder Town", "Alder Town shots against Birch City", **VS_BIRCH),
+                       ask("Cedar Rovers", "Cedar Rovers shots"))
+    _, logged = turn(monkeypatch, TWO, script, jev)
+    assert jev.requests[0]["questions"]["b1"]["instructions"]["question"] == V2_CUT
+    assert logged[-1]["budget"]["split"]["cut_wording"] == "v2"
+
+
 def test_with_the_flag_off_the_jev_request_is_byte_identical(monkeypatch):
     assert pre.build_request("q") == {"model": pre.JEV_MODEL, "state": "q", "questions": {"parts": pre.QUESTION}}
     jev = Jev(new=(1,))
@@ -110,7 +148,7 @@ def test_two_asks_are_two_calls_and_two_ordered_parts(monkeypatch):
     budget = logged[-1]["budget"]
     assert budget["interpretation_calls"] == 2
     assert budget["split"] == {"source": "jev_boundaries", "spans": 2, "background": 0, "dependent": 0,
-                               "outcomes": ["answered", "answered"]}
+                               "cut_wording": "current", "outcomes": ["answered", "answered"]}
     assert budget["preroute"]["decision"] == "split"
 
 

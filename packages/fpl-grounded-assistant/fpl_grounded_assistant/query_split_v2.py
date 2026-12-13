@@ -24,6 +24,18 @@ from fpl_grounded_assistant.orch_config import is_query_door_v2_enabled
 
 SPLIT_BY_CODE_ENV = "FPL_QUERY_SPLIT_BY_CODE"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
+#: C12d: which wording the ``b<i>`` cut question uses. ``v2`` selects the second one; anything else, today's.
+CUT_WORDING_ENV = "FPL_QUERY_SPLIT_CUT_WORDING"
+_CUT_QUESTIONS = {
+    "current": "The message is cut right before `after`. Does `after` start a new, separate request that "
+               "needs its own answer? No when it only continues the same request (another metric, filter "
+               "or condition of the same analysis, such as 'goals and xG' or 'with and without him').",
+    "v2": "The message is cut right before `after`. Is `after` a new ask? It is a new ask when it has a new "
+          "subject (another player or team), a new period or window (other gameweeks, home or away, another "
+          "group of opponents), or a new kind of question (a table, a map, a ranking, a comparison). It is the "
+          "same ask when it only adds more metrics for the same subject and period, such as 'goals and xG', or "
+          "a condition of the same analysis, such as 'with and without him'.",
+}
 MAX_PIECES = 6
 THRESHOLD = 0.5
 SOURCE = "jev_boundaries"
@@ -48,6 +60,10 @@ CONTEXT_NOTE = "[Context from the same message, quoted so you can resolve refere
 
 def split_enabled() -> bool:
     return os.environ.get(SPLIT_BY_CODE_ENV, "").strip().lower() in _TRUTHY and is_query_door_v2_enabled()
+
+
+def cut_wording() -> str:
+    return "v2" if os.environ.get(CUT_WORDING_ENV, "").strip().lower() == "v2" else "current"
 
 
 def candidates(text: str) -> list[str]:
@@ -77,6 +93,7 @@ def boundary_questions(pieces: Sequence[str]) -> dict[str, Any]:
     if not 2 <= len(pieces) <= MAX_PIECES:
         return {}
     out: dict[str, Any] = {}
+    cut_question = _CUT_QUESTIONS[cut_wording()]
     for i, piece in enumerate(pieces):
         text = piece.strip()
         out[f"r{i}"] = {"type": "noul", "instructions": {
@@ -87,9 +104,7 @@ def boundary_questions(pieces: Sequence[str]) -> dict[str, Any]:
             continue
         before = "".join(pieces[:i]).strip()
         out[f"b{i}"] = {"type": "noul", "instructions": {
-            "question": "The message is cut right before `after`. Does `after` start a new, separate request that "
-                        "needs its own answer? No when it only continues the same request (another metric, filter "
-                        "or condition of the same analysis, such as 'goals and xG' or 'with and without him').",
+            "question": cut_question,
             "before": before, "after": text}}
         out[f"d{i}"] = {"type": "noul", "instructions": {
             "question": "Does `piece` need the text before it to be understood (a pronoun such as him or them, "
@@ -118,9 +133,9 @@ class Plan:
     dependent: int                # asks that quote the ask before them
 
     def audit(self) -> dict[str, Any]:
-        """Counts only: no text."""
+        """Counts and the cut wording's label: no text."""
         return {"source": SOURCE, "spans": len(self.asks), "background": self.background,
-                "dependent": self.dependent}
+                "dependent": self.dependent, "cut_wording": cut_wording()}
 
 
 def _noul(answers: Mapping[str, Any], key: str) -> float | None:
