@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12",
+  "updated": "2026-12-14",
   "cards": [
     {
       "id": "s1",
@@ -3041,6 +3041,17 @@
       "col": "shipped",
       "title": "Composer: tiros a favor/en contra (C12b)",
       "desc": "Fusionada (PR #790, 08/12). Detrás de FPL_COMPOSER y FPL_QUERY_DOOR_V2, composer_shots responde computaciones de grano de equipo que nombran side o events (team_shots, team_expected_goals/_conceded, team_goals/_conceded) sobre el store de tiros propio, con series StatGrid para un club o ranking entre varios, per_match que solo divide por partidos cubiertos o cero-confirmado, y sigue refusando filtro a nivel jugador, métricas no soportadas, operadores no aditivos y conflictos de side/zona, cada uno con su propio motivo not_supported.",
+      "tags": [
+        "Backend",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s117",
+      "col": "shipped",
+      "title": "Puerta v2: segunda redacción de la pregunta de corte (C12d)",
+      "desc": "Fusionada (PR #798, 13/12). Detrás de FPL_QUERY_SPLIT_CUT_WORDING=v2 (requiere FPL_QUERY_DOOR_V2 y FPL_QUERY_SPLIT_BY_CODE), la división por código usa una segunda redacción para la pregunta de corte del split; sin el flag o con cualquier otro valor se mantiene la redacción actual byte a byte, el audit del split suma cut_wording (current/v2) y no se toca v1, /card, preguntas simples ni el esquema de la herramienta.",
       "tags": [
         "Backend",
         "FPL Asistente"
