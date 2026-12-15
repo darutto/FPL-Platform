@@ -59,6 +59,14 @@ describe('sanitizeNext — open-redirect hardening', () => {
     expect(Array.from(decodeURIComponent(emoji.slice('/chat?q='.length)))).toHaveLength(MAX_Q_LENGTH);
   });
 
+  test('send=1 (and only exactly 1) survives, after q', () => {
+    expect(sanitizeNext('/chat?q=Nico%20Jackson&send=1')).toBe('/chat?q=Nico%20Jackson&send=1');
+    expect(sanitizeNext('/chat?send=1&q=Nico%20Jackson')).toBe('/chat?q=Nico%20Jackson&send=1');
+    expect(sanitizeNext('/chat?q=hola&send=true')).toBe('/chat?q=hola');
+    expect(sanitizeNext('/chat?q=hola&send=1%26evil%3D1')).toBe('/chat?q=hola');
+    expect(sanitizeNext('/chat?send=1')).toBe('/chat');
+  });
+
   test('absurdly long raw input is ignored', () => {
     expect(sanitizeNext(`/chat?q=${'a'.repeat(10000)}`)).toBe('/chat');
   });
@@ -84,6 +92,16 @@ describe('round trip (accents, ¿?, &, spaces)', () => {
     const dest = new URL(sanitizeNext(afterAuth.searchParams.get('next')), 'http://localhost');
     expect(dest.pathname).toBe('/chat');
     expect(dest.searchParams.get('q')).toBe(prompt);
+  });
+
+  test('send=1 is kept through middleware → /login → /post-login', () => {
+    const original = `/chat?q=${encodeURIComponent('Ødegaard')}&send=1`;
+    const login = new URL(loginPathFor(original), 'http://localhost');
+    const afterAuth = new URL(postLoginPathFor(login.searchParams.get('next')), 'http://localhost');
+    const dest = new URL(sanitizeNext(afterAuth.searchParams.get('next')), 'http://localhost');
+    expect(dest.pathname).toBe('/chat');
+    expect(dest.searchParams.get('q')).toBe('Ødegaard');
+    expect(dest.searchParams.get('send')).toBe('1');
   });
 
   test('no q → plain /login and /post-login', () => {

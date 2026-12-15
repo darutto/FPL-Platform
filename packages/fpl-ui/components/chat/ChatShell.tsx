@@ -59,6 +59,7 @@ import { FixturesBoard } from '@/components/intents/FixturesBoard';
 import { migrateLegacyMainLeague, readMainLeagueFor, writeMainLeagueFor } from '@/lib/main-league';
 import { useEoPoll } from '@/lib/use-eo-poll';
 import { validateTeamId } from '@/lib/squad-context';
+import { MAX_Q_LENGTH, SEND_PARAM, SEND_VALUE } from '@/lib/safe-next';
 import type { EoPollResponse } from '@/lib/types';
 
 // Pager screen order: 0 Calendario · 1 Squad · 2 Chat (home) · 3 Commands (labels: pager.* in the dictionary).
@@ -232,12 +233,25 @@ export default function ChatShell() {
   }, []);
 
   // Deep-link seed: /chat?q=... (e.g. from the /fixtures page) prefills the
-  // composer (no auto-send, matching command-panel/pitch inserts). Cleared from
-  // the URL so a refresh doesn't re-seed.
+  // composer (no auto-send, matching command-panel/pitch inserts). With
+  // &send=1 (e.g. a player name linked from a benditofantasy.com article) the
+  // question is sent instead, once: it is parked in a ref and sent by the
+  // effect below, after sendMessage exists. Cleared from the URL so a refresh
+  // doesn't re-seed or re-send.
+  const autoSendRef = useRef<string | null>(null);
+  // Bumped once a question is parked, so the send waits for the next render:
+  // by then the stored team id (restored in an effect above) is in place.
+  const [autoSendTick, setAutoSendTick] = useState(0);
   useEffect(() => {
-    const seed = new URLSearchParams(window.location.search).get('q');
+    const params = new URLSearchParams(window.location.search);
+    const seed = params.get('q')?.trim();
     if (seed) {
-      handleInsert(seed);
+      if (params.get(SEND_PARAM) === SEND_VALUE) {
+        autoSendRef.current = Array.from(seed).slice(0, MAX_Q_LENGTH).join('');
+        setAutoSendTick((n) => n + 1);
+      } else {
+        handleInsert(seed);
+      }
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, [handleInsert]);
@@ -531,6 +545,16 @@ export default function ChatShell() {
     setScreen(CHAT_SCREEN);
     sendMessage(text);
   }, [sendMessage]);
+
+  // Sends a `&send=1` deep-link question (see the seed effect above) exactly
+  // once: the ref is emptied before sending.
+  useEffect(() => {
+    if (autoSendTick === 0) return;
+    const question = autoSendRef.current;
+    if (!question) return;
+    autoSendRef.current = null;
+    handleSend(question);
+  }, [autoSendTick, handleSend]);
 
   // Cards inside a message (the player card's signal pills) send their
   // question through the normal path, like a typed one.
