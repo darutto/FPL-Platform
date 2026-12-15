@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T05:05:59Z",
+  "generatedAt": "2026-12-15T05:06:04Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
   "gameweek": 14,
@@ -307,6 +307,14 @@
       "minutes": 1152
     },
     {
+      "name": "McBurnie",
+      "team": "HUL",
+      "position": "FWD",
+      "xg": 5.22,
+      "xa": 0.41,
+      "minutes": 1204
+    },
+    {
       "name": "Gonzalo",
       "team": "FUL",
       "position": "FWD",
@@ -337,14 +345,6 @@
       "xg": 3.48,
       "xa": 1.82,
       "minutes": 1320
-    },
-    {
-      "name": "Havertz",
-      "team": "ARS",
-      "position": "FWD",
-      "xg": 4.31,
-      "xa": 0.84,
-      "minutes": 1057
     }
   ]
 }
