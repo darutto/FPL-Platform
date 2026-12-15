@@ -21,6 +21,17 @@ import type { AskResponse, TeamCardBody } from '../lib/types';
 jest.mock('@/lib/data/fixture-outlook-2026-27.json', () => jest.requireActual('./fixtures/fixture-outlook-2026-27.pinned.json'));
 jest.mock('@/lib/fixture-outlook-real', () => ({ buildRealSeasonOutlook: () => ({ teams: [] }) }));
 
+// The injury rows show the news date relative to now ("hace 4 meses"), so the
+// clock is pinned to the day the snapshot was recorded; otherwise the file goes
+// red by itself as the months pass.
+const SNAPSHOT_RECORDED_AT = Date.parse('2026-11-29T12:00:00Z');
+beforeAll(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(SNAPSHOT_RECORDED_AT);
+});
+afterAll(() => {
+  jest.restoreAllMocks();
+});
+
 const read = (name: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, name), 'utf8'));
 const BODIES = read('fixtures/card-blocks/card_bodies.json');
 const QUERY: Record<string, AskResponse> = read(
