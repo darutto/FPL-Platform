@@ -59,3 +59,15 @@ def test_both_problems_report_both():
 def test_unreadable_comparison_alerts_instead_of_staying_silent():
     assert len(_find(bundle_played=None)) == 1
     assert len(_find(live_finished=None)) == 1
+
+
+def test_checker_failure_exits_nonzero_so_the_workflow_cannot_read_it_as_fresh():
+    import subprocess, sys
+    bad = subprocess.run([sys.executable, str(_PATH), "staleness"], capture_output=True)  # missing --bundle
+    assert bad.returncode != 0
+    missing = subprocess.run(
+        [sys.executable, str(_PATH), "staleness", "--bundle", "no/such/file.json", "--live-finished", "15"],
+        capture_output=True, text=True,
+    )
+    # An unreadable bundle is a finding, never silence.
+    assert missing.returncode == 0 and missing.stdout.strip()
