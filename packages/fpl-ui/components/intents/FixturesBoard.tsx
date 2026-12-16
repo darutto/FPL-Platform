@@ -282,9 +282,6 @@ export function FixturesBoard({
   };
 
   const openPresentation = () => {
-    // The overlay is an invisible copy of the board until opened; opening it before the first live read
-    // would show bundle numbers on a big screen, so it waits (a second or two at most).
-    if (loadingLive) return;
     setView('compact');
     setPresentationMode(true);
     void presentationRef.current?.requestFullscreen?.().catch(() => {
@@ -608,7 +605,14 @@ export function FixturesBoard({
               {t('fx.present.exit')} <span className="text-white/50">Esc</span>
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
+          {/* Opens at once (fullscreen has to be requested inside the click); while the first live read is
+              pending its rows are hidden by the same rule as the board's, so no bundle band shows. */}
+          <div
+            className="min-h-0 flex-1 overflow-hidden"
+            data-testid="fixture-presentation-rows"
+            data-loading={loadingLive ? 'true' : undefined}
+            style={loadingLive ? { visibility: 'hidden' } : undefined}
+          >
             {layer ? (
               // The timeline only exists while presenting: the overlay is otherwise a hidden copy of the board.
               presentationMode && <PresentationTimeline data={presentationData} extrasFor={extrasFor} />
