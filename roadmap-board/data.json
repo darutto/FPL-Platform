@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14",
+  "updated": "2026-12-16",
   "cards": [
     {
       "id": "s1",
@@ -3055,6 +3055,17 @@
       "tags": [
         "Backend",
         "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s118",
+      "col": "shipped",
+      "title": "Envío automático de preguntas enlazadas al chat (send=1)",
+      "desc": "Fusionada (PR #800, 15/12). Un enlace a /chat con q y send=1 (por ejemplo desde un nombre de jugador en un artículo de benditofantasy.com) envía la pregunta sola al abrir el chat, una sola vez y sobreviviendo recarga y el login de Patreon; sanitizeNext conserva el flag, ChatShell la dispara tras restaurar el team id y limpia la URL, mientras que enlaces sin send=1 (como los de /fixtures) siguen solo precargando el texto.",
+      "tags": [
+        "Chat",
+        "Web"
       ],
       "progress": 100
     }
