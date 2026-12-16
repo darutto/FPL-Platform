@@ -32,9 +32,13 @@ for _p in sorted((REPO_ROOT / "packages").iterdir()):
     if _p.is_dir() and str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from fpl_tool_contract.scoring_core import captain_pool_elements  # noqa: E402
 from fpl_tool_runner import run_tool  # noqa: E402
 
 TOP_N_TABLE = 6
+#: FPL element_type of the players the poll offers: midfielders and forwards. The chatbot tool does not filter by
+#: position on purpose (anyone can be captained); the poll does, because it is about the real captain choices.
+POLL_ELEMENT_TYPES = (3, 4)
 #: Of the table's rows, how many are filled by score alone; the rest go to the most-owned players of the pool.
 SCORE_SLOTS = 4
 #: Only the best POOL_SIZE by score compete for the ownership slots, so a popular player with no case stays out.
@@ -97,9 +101,13 @@ def _availability_label(av: dict[str, Any]) -> str:
     return f"duda {av['chance']}%" if av["chance"] is not None else "duda"
 
 
-def offered(av: dict[str, Any]) -> bool:
-    """Whether the player can be put in a poll as a captain option."""
-    if av["state"] == "out":
+def offered(av: dict[str, Any], tier: str | None = None) -> bool:
+    """Whether the player can be put in a poll as a captain option.
+
+    A caller-provided list is never split into ``held_back``, so the tool's "avoid" tier (minutes risk) is
+    applied here: such a player is not offered.
+    """
+    if tier == "avoid" or av["state"] == "out":
         return False
     return av["state"] == "ok" or (av["chance"] is not None and av["chance"] >= MIN_CHANCE_TO_OFFER)
 
@@ -165,7 +173,11 @@ def build(bootstrap: dict[str, Any], gameweek: int | None) -> dict[str, Any]:
         gameweek = int(ev["id"])
     ev = events.get(gameweek, {})
 
-    out = run_tool("rank_captain_candidates", {"gameweek": gameweek}, bootstrap)
+    # An explicit list is ranked whole (the derived pool is cut to its best 12 across all positions before we could
+    # filter it), so the poll's midfielders and forwards are chosen here from the same eligible pool.
+    pool = [{"query": int(el["id"])} for el in captain_pool_elements(bootstrap)
+            if el.get("element_type") in POLL_ELEMENT_TYPES]
+    out = run_tool("rank_captain_candidates", {"gameweek": gameweek, "candidates": pool}, bootstrap)
     if out.get("status") != "ok":
         raise SystemExit(f"rank_captain_candidates failed: {json.dumps(out)[:500]}")
 
@@ -213,10 +225,12 @@ def build(bootstrap: dict[str, Any], gameweek: int | None) -> dict[str, Any]:
 
     scored = [row(c) for c in out.get("ranked_candidates", []) if c.get("status", "ok") == "ok" and c.get("player_id")]
     # Not offered as captains: out, or doubtful below MIN_CHANCE_TO_OFFER. They stay visible under "Bajas".
-    ranked = [r for r in scored if offered(r["availability"])]
+    ranked = [r for r in scored if offered(r["availability"], r.get("tier"))]
     for i, r in enumerate(ranked, start=1):
         r["rank"] = i
-    not_offered = [r for r in scored if not offered(r["availability"])]
+    # Only the ones people could ask about: the explicit pool holds every fringe player of the league.
+    not_offered = [r for r in scored if not offered(r["availability"], r.get("tier"))
+                   and r["selected_by_percent"] >= RELEVANT_OWNERSHIP]
     held_count = len([c for c in out.get("held_back", []) if c.get("player_id")])
 
     kickoffs = sorted(
@@ -241,7 +255,7 @@ def build(bootstrap: dict[str, Any], gameweek: int | None) -> dict[str, Any]:
         "time_context": out.get("time_context"),
         "table": pick_table(ranked),
         "candidates": ranked[:POOL_SIZE],
-        "not_offered": [{k: r[k] for k in ("player_id", "web_name", "team_short", "captain_score", "availability")} for r in not_offered],
+        "not_offered": [{k: r[k] for k in ("player_id", "web_name", "team_short", "position", "selected_by_percent", "captain_score", "availability", "tier")} for r in not_offered],
         "unavailable": unavailable_relevant(bootstrap),
         "held_back_count": held_count,
     }
@@ -253,6 +267,11 @@ def _fx(r: dict[str, Any]) -> str:
         venue = "local" if f["is_home"] else "visita"
         parts.append(f"vs {f['opponent']} {venue} ({f['difficulty']})")
     return " + ".join(parts) or "sin partido"
+
+
+def _not_offered_reason(r: dict[str, Any]) -> str:
+    av = r["availability"]
+    return "riesgo de minutos" if offered(av) else _availability_label(av)
 
 
 def _unavailable_line(r: dict[str, Any]) -> str:
@@ -291,8 +310,8 @@ def to_markdown(data: dict[str, Any], top_n: int = TOP_N_TABLE) -> str:
     if rest:
         lines += ["", "Siguientes: " + ", ".join(f"{r['web_name']} ({r['team_short']})" for r in rest)]
     if data.get("not_offered"):
-        lines += ["", f"No se ofrecen (fuera, o con menos de {MIN_CHANCE_TO_OFFER} % de jugar): " + ", ".join(
-            f"{r['web_name']} ({r['team_short']}, {_availability_label(r['availability'])})" for r in data["not_offered"])]
+        lines += ["", f"No se ofrecen (fuera, con menos de {MIN_CHANCE_TO_OFFER} % de jugar o riesgo de minutos alto): " + ", ".join(
+            f"{r['web_name']} ({r['team_short']}, {_not_offered_reason(r)})" for r in data["not_offered"])]
     if data.get("unavailable"):
         lines += ["", f"Bajas y dudas de jugadores con al menos {RELEVANT_OWNERSHIP:.0f}% de posesión:"]
         lines += [_unavailable_line(r) for r in data["unavailable"]]

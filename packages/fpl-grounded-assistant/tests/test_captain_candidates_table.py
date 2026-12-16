@@ -96,3 +96,26 @@ def test_the_markdown_shows_state_reason_and_the_bajas():
 
 def test_a_close_deadline_asks_for_a_last_look_at_the_news():
     assert "Cierre en 20 h: revisar bajas" in cc.to_markdown(_data(20))
+
+
+def test_a_derived_tier_of_avoid_is_not_offered_even_when_available():
+    ok = cc.availability(_el(1))
+    assert cc.offered(ok) and cc.offered(ok, "strong") and not cc.offered(ok, "avoid")
+    assert cc._not_offered_reason({"availability": ok}) == "riesgo de minutos"
+    assert cc._not_offered_reason({"availability": cc.availability(_el(1, "i", 0))}) == "fuera"
+    assert cc._not_offered_reason({"availability": cc.availability(_el(1, "d", 75))}) == "riesgo de minutos"  # offered on chance alone
+
+
+def test_the_poll_pool_is_midfielders_and_forwards_only():
+    """End to end over the checked-in offline bootstrap: no goalkeepers or defenders anywhere in the output."""
+    import json
+    path = Path(__file__).resolve().parents[3] / "field-notes" / "artifacts" / "captaincy-scoring-bootstrap-complete-fixtures-2026-09-03.json"
+    bootstrap = json.loads(path.read_text(encoding="utf-8"))
+    data = cc.build(bootstrap, 3)
+    assert data["candidates"] and len(data["table"]) == cc.TOP_N_TABLE
+    shown = data["table"] + data["candidates"] + data["not_offered"]
+    positions = {r["position"] for r in shown}
+    assert positions <= {"MID", "FWD"}, positions
+    assert len(data["candidates"]) <= cc.POOL_SIZE
+    assert all(r["selected_by_percent"] >= cc.RELEVANT_OWNERSHIP for r in data["not_offered"])
+    assert [r["rank"] for r in data["candidates"]] == list(range(1, len(data["candidates"]) + 1))
