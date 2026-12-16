@@ -6,6 +6,8 @@
  * inside the click) with its rows hidden by the same rule, and the live bands appear when the answer lands.
  */
 jest.mock('@/lib/presentation-access', () => ({ usePresentationAccess: () => true }));
+// Pinned: this suite must not depend on whichever bundle the weekly PR shipped last (bundle-pinning-guard).
+jest.mock('@/lib/data/fixture-outlook-2026-27.json', () => jest.requireActual('./fixtures/fixture-outlook-2026-27.pinned.json'));
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -68,6 +70,7 @@ test('click while loading: the overlay opens, shows no bundle band, and the live
   expect(screen.getByTestId('fixture-board-rows')).toHaveAttribute('data-source', 'live');
   expect(screen.getByTestId('fixture-presentation-rows')).not.toHaveAttribute('data-loading');
   const titles = ranges();
+  // The window starts at the next gameweek, so every drawn cell is unplayed: every one carries FPL's 5.
   expect(titles.length).toBeGreaterThan(0);
-  expect(titles.some((t) => /(FDR|dificultad) 5/.test(t))).toBe(true);
+  expect(titles.filter((t) => !/(FDR|dificultad) 5\b/.test(t))).toEqual([]);
 });
