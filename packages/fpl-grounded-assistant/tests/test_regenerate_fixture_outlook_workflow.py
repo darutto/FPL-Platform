@@ -39,11 +39,29 @@ def test_delivery_is_gated_on_a_real_diff():
     assert "git diff --quiet -- 'packages/fpl-ui/lib/data/fixture-outlook-*.json'" in text
 
 
-def test_never_pushes_to_main_never_stages_everything_never_auto_merges():
+def test_never_pushes_to_main_never_stages_everything():
     text = _text()
     assert "HEAD:main" not in text
     assert not re.search(r"git add (-A|--all|\.)(\s|$)", text)
-    assert "gh pr merge" not in text
+
+
+def test_auto_merge_is_enabled_only_behind_the_diff_guard():
+    # Leo approved auto-merge for the bundle PR on 2026-12-15 (it replaced a
+    # "never auto-merges" rule). The policy now: one enabling call, gated on the
+    # diff guard, never --admin.
+    text = _text()
+    merges = re.findall(r"gh pr merge[^\n]*", text)
+    enabling = [m for m in merges if "--disable-auto" not in m]
+    assert len(enabling) == 1 and "--auto --squash" in enabling[0]
+    assert "--admin" not in text
+    guard_at = text.index("id: guard")
+    step_at = text.index("name: Enable auto-merge")
+    assert guard_at < step_at
+    step = text[step_at:text.index("- name:", step_at + 1)]
+    assert "steps.guard.outputs.ok == 'true'" in step
+    # A failed guard switches auto-merge off, in case an earlier run enabled it.
+    guard_step = text[guard_at:step_at]
+    assert 'else' in guard_step and "--disable-auto" in guard_step
 
 
 def test_only_the_bundle_files_are_staged():
