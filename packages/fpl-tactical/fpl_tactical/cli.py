@@ -116,6 +116,7 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
     from fpl_tactical.strikerapi_client import StrikerApiClient, StrikerApiError
     from fpl_tactical.strikerapi_raw import RawCacheError
 
+    client = None
     try:
         if args.command == "strikerapi-activate":
             return _activate(args.season)
@@ -144,9 +145,11 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
                                      cache=cache)
     except si.SyncRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
+        _print_credits(client)
         return 3
     except (si.IngestError, StrikerApiError, RawCacheError, KeyError, OSError) as exc:
         print(f"{args.command} FAILED, nothing published: {exc}", file=sys.stderr)
+        _print_credits(client)
         return 1
     import dataclasses
 
@@ -156,6 +159,13 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
             print(f"ALERT: {line}", file=sys.stderr)
         return 4
     return 0
+
+
+def _print_credits(client) -> None:
+    """What the run paid and what the source says is left, also when it failed (the paid responses stay kept)."""
+    if client is not None:
+        print(f"credits spent this run: {client.credits_spent}; the source reports "
+              f"{client.credits_remaining} remaining", file=sys.stderr)
 
 
 def _dry_run_now():

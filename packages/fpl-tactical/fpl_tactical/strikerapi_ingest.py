@@ -196,11 +196,20 @@ def schedule_from_games(games: Iterable[dict]) -> dict[str, dict]:
 def normalize_shots(shots: Iterable[dict], schedule: dict[str, dict], season: str) -> pd.DataFrame:
     """Raw StrikerAPI shot dicts -> the owned schema. Pure; fails on anything unknown."""
     rows = []
+    seen_events: set[tuple[str, str]] = set()
     for s in shots:
         gid = str(s.get("game_id"))
         game = schedule.get(gid)
         if game is None:
             raise IngestError(f"shot in game {gid} absent from the game list")
+        # The source's own identity of a shot is its event_id within a game. Two real shots can share player,
+        # minute, position and xG (a quick rebound), so only this id tells a repeated shot from a second one.
+        event = s.get("event_id")
+        if event is None or str(event) == "":
+            raise IngestError(f"shot in game {gid} without an event_id")
+        if (gid, str(event)) in seen_events:
+            raise IngestError(f"event_id repeated in game {gid}: the response holds a shot twice")
+        seen_events.add((gid, str(event)))
         team = store_name_from_api(str(s.get("team")))
         if team == game["home"]:
             is_home, conceding = True, game["away"]
@@ -238,6 +247,23 @@ def normalize_shots(shots: Iterable[dict], schedule: dict[str, dict], season: st
             "result": RESULT_MAP[outcome],
         })
     return pd.DataFrame(rows, columns=SHOT_COLUMNS)
+
+
+def raw_side_counts(shot_lists: Iterable[Iterable[dict]], schedule: dict[str, dict]) -> dict[str, tuple[int, int]]:
+    """``{game_id: (home shots, away shots)}`` counted on the RAW responses, before they become rows.
+
+    The counts the stored rows must reproduce: counting them on the frame being checked would agree with itself.
+    """
+    out: dict[str, list[int]] = {}
+    for shots in shot_lists:
+        for s in shots:
+            gid = str(s.get("game_id"))
+            game = schedule.get(gid)
+            if game is None:
+                continue  # normalize_shots refuses it
+            counts = out.setdefault(gid, [0, 0])
+            counts[0 if store_name_from_api(str(s.get("team"))) == game["home"] else 1] += 1
+    return {g: (c[0], c[1]) for g, c in out.items()}
 
 
 def _store_frame(df: pd.DataFrame) -> pd.DataFrame:
@@ -333,7 +359,8 @@ def due_fixtures(fixtures: list[FplFixture], stored: pd.DataFrame | None, now: d
 # ---------------------------------------------------------------------------
 
 def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
-                   fetched_final: Iterable[tuple[str, str]] = ()) -> list[str]:
+                   fetched_final: Iterable[tuple[str, str]] = (),
+                   expected_counts: dict[int, tuple[int, int]] | None = None) -> list[str]:
     """Problems that block publishing. Empty list = all checks passed.
 
     A side with no shots (or a match with no rows at all) is accepted only when two things hold: the source's
@@ -344,7 +371,10 @@ def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
     Something to check at all (shots, and at least one due match: with neither,
     every check below would pass by saying nothing); every due finished match
     present; both teams have shots; goals per match = FPL's score, own goals taken from FPL's own_goals stat; coordinates in
-    range; no duplicate shots.
+    range; and, when *expected_counts* is given (``{match_id: (home, away)}`` counted on the source's raw
+    responses, or taken from the manifest), every listed match holds exactly those rows per side, so a match
+    stored twice or a shot lost fails. A shot is never judged a duplicate by its fields: two real shots can share
+    all of them, and the source's ``event_id`` is checked on the raw shots (``normalize_shots``).
 
     An FPL score correction after a match was stored changes the expected
     score, so the next run reports a goals mismatch for that match and
@@ -390,10 +420,21 @@ def validate_store(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
             )
     if ((df["x"] < 0) | (df["x"] > 1) | (df["y"] < 0) | (df["y"] > 1)).any():
         problems.append("coordinates outside 0-1")
-    ndup = int(df.duplicated(["match_id", "shooting_team", "player", "minute", "x", "y"]).sum())
-    if ndup:
-        problems.append(f"{ndup} duplicate shots")
+    if expected_counts:
+        problems += _count_problems(df, expected_counts)
     return problems
+
+
+def _count_problems(df: pd.DataFrame, expected: dict[int, tuple[int, int]]) -> list[str]:
+    home = df[df["is_home_shot"].astype(bool)].groupby("match_id").size()
+    away = df[~df["is_home_shot"].astype(bool)].groupby("match_id").size()
+    out = []
+    for mid in sorted(expected):
+        have = (int(home.get(mid, 0)), int(away.get(mid, 0)))
+        if have != tuple(expected[mid]):
+            out.append(f"match {mid} holds {have[0]}-{have[1]} shots (home-away), the source's responses "
+                       f"had {expected[mid][0]}-{expected[mid][1]}")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -923,19 +964,25 @@ def sync(
                 f"{client.credits_remaining}); raise --max-credits on purpose"
             )
 
-    frames, when = [], {}
+    frames, when, raw = [], {}, []
     for gid, f in zip(todo, listed):
         shots, team_when = _game_shots(client, cache, files, gid, code_of[sched[gid]["home"]],
                                        code_of[sched[gid]["away"]], f.due_at)
         frames.append(normalize_shots(shots, sched, season))
+        raw.append(shots)
         when[gid] = team_when or ingested_at_of(cache, gid, now)
+    counts = raw_side_counts(raw, sched)
     # An empty answer has untyped columns: leave it out. validate_store accepts its sides as confirmed zeros only
     # when the source's game record is final and FPL's goals agree; else it reports the match as missing.
     merged = pd.concat([_store_frame(current)] + [f for f in frames if len(f)], ignore_index=True)
     prior_matches = list((prior or {}).get("matches") or [])
     fetched_final = {(sched[g]["home"], sched[g]["away"]) for g in todo if sched[g]["final"]}
     fetched_final |= {(e["home"], e["away"]) for e in prior_matches if e.get("final")}
-    problems = validate_store(merged, fixtures, now, fetched_final)
+    # What every stored match must hold: the raw counts of this run's matches, the manifest's for the rest.
+    expected = {int(e["match_id"]): (int(e["shots_home"]), int(e["shots_away"])) for e in prior_matches}
+    expected.update({int(g): c for g, c in counts.items()})
+    problems = validate_store(merged, fixtures, now, fetched_final, expected)
+    problems += [f"match {g} is already in the store" for g in todo if int(g) in set(current["match_id"])]
     players = (prior or {}).get("flank_players")
     pending = {int(m) for m in (prior or {}).get("flank_pending_matches") or []}
     pending |= {int(m) for frame in frames for m in frame["match_id"].unique()}
@@ -952,7 +999,7 @@ def sync(
         raise ValidationFailed(problems)
     canaries = {**(prior or {}).get("canaries", {}), "known_flank": flank}
     # A manifest covers every stored match or none: a store from before the manifest gets it from the backfill.
-    manifest = (build_manifest(merged, sched, todo, fixtures, when, prior_matches)
+    manifest = (build_manifest(merged, sched, todo, fixtures, when, prior_matches, counts)
                 if "matches" in (prior or {}) else None)
     write_working_store(merged, _build_pointer(merged, season, canaries, fixtures, now, players, pending, manifest),
                         season)
@@ -995,10 +1042,17 @@ def _load_frame(team_shots: dict[str, list[dict]], from_teams: set[str], later_s
     return pd.concat([f for f in frames if len(f)] or frames[:1], ignore_index=True)
 
 
+def _load_counts(team_shots: dict[str, list[dict]], from_teams: set[str], later_shots: list[list[dict]],
+                 sched: dict[str, dict]) -> dict[int, tuple[int, int]]:
+    raw = [[x for x in team_shots[n] if str(x.get("game_id")) in from_teams] for n in sorted(team_shots)]
+    return {int(g): c for g, c in raw_side_counts(raw + list(later_shots), sched).items()}
+
+
 def _check_load(df: pd.DataFrame, fixtures: list[FplFixture], now: datetime,
-                backup: pd.DataFrame, fetched_final: Iterable[tuple[str, str]] = ()) -> tuple[list[str], dict, dict]:
+                backup: pd.DataFrame, fetched_final: Iterable[tuple[str, str]] = (),
+                expected_counts: dict[int, tuple[int, int]] | None = None) -> tuple[list[str], dict, dict]:
     """Every first-load check: what blocks publishing, the canaries, and the flank players to record."""
-    problems = validate_store(df, fixtures, now, fetched_final)
+    problems = validate_store(df, fixtures, now, fetched_final, expected_counts)
     overlap = compare_with_backup(df, backup)
     if overlap["status"] != "ok":
         problems.append(f"backup canary {overlap['status']}: {overlap}")
@@ -1094,7 +1148,8 @@ def dry_run_first_load(
         raise SyncRefused("dry run needs responses that are not kept: " + ", ".join(missing))
 
     df = _load_frame(team_shots, from_teams, later_shots, sched, season)
-    problems, canaries, _ = _check_load(df, fixtures, now, backup)
+    problems, canaries, _ = _check_load(df, fixtures, now, backup,
+                                        expected_counts=_load_counts(team_shots, from_teams, later_shots, sched))
     return DryRunReport(schedule=origin, due_matches=len(due), matches=int(df["match_id"].nunique()),
                         shots=int(len(df)), validation_problems=problems, canaries=canaries)
 
@@ -1164,16 +1219,18 @@ def load_by_team(
             f"{len(later)} matches became due after the team files were fetched and need {extra} more credits; "
             f"raise --max-credits on purpose"
         )
-    df = _load_frame(team_shots, from_teams, [_shots_for_game(client, cache, gid) for gid in later], sched, season)
+    later_shots = [_shots_for_game(client, cache, gid) for gid in later]
+    df = _load_frame(team_shots, from_teams, later_shots, sched, season)
+    counts = _load_counts(team_shots, from_teams, later_shots, sched)
     stored = sorted(from_teams | set(later), key=int)
     fetched_final = {(sched[g]["home"], sched[g]["away"]) for g in stored if sched[g]["final"]}
-    problems, canaries, flank_players = _check_load(df, fixtures, now, backup, fetched_final)
+    problems, canaries, flank_players = _check_load(df, fixtures, now, backup, fetched_final, counts)
     if problems:
         raise ValidationFailed(problems)
     # A team file vouches for a match once both clubs' files were fetched after it was due: the later file.
     when = {g: max(team_fetched[sched[g]["home"]], team_fetched[sched[g]["away"]]) for g in from_teams}
     when.update({g: ingested_at_of(cache, g, now) for g in later})
-    manifest = build_manifest(df, sched, stored, fixtures, when)
+    manifest = build_manifest(df, sched, stored, fixtures, when, counts={str(g): c for g, c in counts.items()})
     write_working_store(df, _build_pointer(df, season, canaries, fixtures, now, flank_players, manifest=manifest),
                         season)
     return SyncReport(action="synced", due=len(due_pairs), fetched=len(unpaid_teams) + len(later),
