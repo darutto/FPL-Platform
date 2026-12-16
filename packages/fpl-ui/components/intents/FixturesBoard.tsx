@@ -28,8 +28,11 @@ import {
 } from '@/lib/fixture-outlook-real';
 import {
   fixtureOutlookProvenance,
+  withLiveSource,
   type FixtureOutlookProvenance,
 } from '@/lib/fixture-outlook-provenance';
+import { resolveOutlook } from '@/lib/fixture-outlook-live';
+import { useLiveSchedule } from '@/lib/use-live-schedule';
 import { axisLabel, gwLabel, gwRange } from '@/lib/fixture-outlook-format';
 import { useLocale, useT } from '@/lib/i18n/LocaleProvider';
 import type { DictKey } from '@/lib/i18n/dictionary';
@@ -126,7 +129,19 @@ export function FixturesBoard({
 
   // The full season is the navigation source; the selector below is a window
   // width over it, never a request for a differently-sized export.
-  const sourceData = useMemo(() => buildRealSeasonOutlook(axis), [axis]);
+  const live = useLiveSchedule();
+  const resolved = useMemo(
+    () => resolveOutlook(
+      axis,
+      { attack: buildRealSeasonOutlook('attack'), defence: buildRealSeasonOutlook('defence') },
+      live.schedule,
+    ),
+    [axis, live.schedule],
+  );
+  const sourceData = resolved.meta;
+  // While the first live read is pending the rows are hidden, not drawn from the
+  // bundle and then recoloured.
+  const loadingLive = live.status === 'loading';
   const gameweeks = useMemo(() => fixtureGameweeks(sourceData), [sourceData]);
   const fallbackGameweek = gameweeks[0] ?? 1;
   const baseGameweek = clampFixtureWindowStart(
@@ -157,8 +172,14 @@ export function FixturesBoard({
     [swingEntries],
   );
   const provenance = useMemo(
-    () => fixtureOutlookProvenance(REAL_SEASON_GENERATION, finishedGameweek, locale),
-    [finishedGameweek, locale],
+    () => withLiveSource(
+      fixtureOutlookProvenance(REAL_SEASON_GENERATION, finishedGameweek, locale),
+      resolved.source,
+      resolved.fetchedAt,
+      REAL_SEASON_GENERATION?.generated_at,
+      locale,
+    ),
+    [finishedGameweek, locale, resolved],
   );
   const presentationStart = clampFixtureWindowStart(startGameweek, gameweeks, presentationHorizon) ?? startGameweek;
   const presentationData = useMemo(
@@ -467,7 +488,7 @@ export function FixturesBoard({
               The axis-switcher bug was invisible to every existing test
               precisely because nothing ever compared one rendering to
               another. */}
-          <div ref={rowsRef} data-testid="fixture-board-rows">
+          <div ref={rowsRef} data-testid="fixture-board-rows" data-source={resolved.source} data-loading={loadingLive ? 'true' : undefined} style={loadingLive ? { visibility: 'hidden' } : undefined}>
           {view === 'detailed' && (
             <div className="fixture-rows" style={{ '--row-cols': rowColumnCount, '--row-rows': Math.ceil(data.teams.length / rowColumnCount) } as CSSProperties}>
               {data.teams.map((team, index) => (
@@ -584,7 +605,14 @@ export function FixturesBoard({
               {t('fx.present.exit')} <span className="text-white/50">Esc</span>
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
+          {/* Opens at once (fullscreen has to be requested inside the click); while the first live read is
+              pending its rows are hidden by the same rule as the board's, so no bundle band shows. */}
+          <div
+            className="min-h-0 flex-1 overflow-hidden"
+            data-testid="fixture-presentation-rows"
+            data-loading={loadingLive ? 'true' : undefined}
+            style={loadingLive ? { visibility: 'hidden' } : undefined}
+          >
             {layer ? (
               // The timeline only exists while presenting: the overlay is otherwise a hidden copy of the board.
               presentationMode && <PresentationTimeline data={presentationData} extrasFor={extrasFor} />

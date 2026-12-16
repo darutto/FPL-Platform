@@ -16,10 +16,10 @@ import type {
   FixtureOutlookMeta,
   FixtureOutlookGW,
   FixtureOutlookRun,
-  OutlookClass,
   TeamOutlook,
   FixtureAxis,
 } from './types';
+import { classOf, detectRuns } from './fixture-outlook-engine';
 
 const TEAMS: Array<{ short: string; name: string }> = [
   { short: 'ARS', name: 'Arsenal' },
@@ -65,50 +65,7 @@ function mulberry32(a: number): () => number {
   };
 }
 
-// --- run detection (port of the backend engine) -----------------------------
-
-function classOf(band: number | null): OutlookClass {
-  if (band === null) return 'blank';
-  if (band <= 2) return 'good';
-  if (band >= 4) return 'bad';
-  return 'neutral';
-}
-
-function detectRuns(series: FixtureOutlookGW[]): FixtureOutlookRun[] {
-  const runs: FixtureOutlookRun[] = [];
-  let startIdx: number | null = null;
-  let runClass: OutlookClass | null = null;
-
-  const flush = (endIdx: number) => {
-    if (startIdx === null || runClass === null) return;
-    const length = endIdx - startIdx + 1;
-    if (length >= 3) {
-      runs.push({
-        type: runClass as 'good' | 'bad',
-        start_gw: series[startIdx].gameweek,
-        end_gw: series[endIdx].gameweek,
-        length,
-        intensity: length >= 5 ? 'strong' : 'mild',
-      });
-    }
-  };
-
-  series.forEach((gw, i) => {
-    const k = gw.klass;
-    if (k === 'good' || k === 'bad') {
-      if (k === runClass) return;
-      flush(i - 1);
-      startIdx = i;
-      runClass = k;
-    } else {
-      flush(i - 1);
-      startIdx = null;
-      runClass = null;
-    }
-  });
-  flush(series.length - 1);
-  return runs;
-}
+// --- run detection: shared engine (lib/fixture-outlook-engine.ts) ----------
 
 // --- verdict (Spanish, schedule-only) ---------------------------------------
 

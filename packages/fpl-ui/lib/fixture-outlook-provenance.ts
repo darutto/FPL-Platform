@@ -21,6 +21,7 @@
 import type { FixtureOutlookGeneration } from './types';
 import { formatUtcDate } from './i18n/format';
 import { translate } from './i18n/dictionary';
+import { axisLabel } from './fixture-outlook-format';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locale';
 
 /**
@@ -128,4 +129,37 @@ export function fixtureOutlookProvenance(
   }
 
   return { status: 'current', label, warning: null };
+}
+
+/** The reader's local time of day; with the date too when the read was not today (their clock, not UTC). */
+export function localReadTime(iso: string, now: Date, locale: Locale = DEFAULT_LOCALE): string {
+  const at = new Date(iso);
+  const tag = locale === 'es' ? 'es' : 'en-GB';
+  const time = at.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (at.toDateString() === now.toDateString()) return time;
+  return `${at.toLocaleDateString(tag, { day: 'numeric', month: 'short' })} ${time}`;
+}
+
+/**
+ * The board's caption says where the bands came from: FPL's FDR read at a stated
+ * time (attack) plus the weekly model (defence), or the stored bundle alone when
+ * there was no usable live read.
+ */
+export function withLiveSource(
+  provenance: FixtureOutlookProvenance,
+  source: 'live' | 'bundle',
+  fetchedAt: string | null,
+  generatedAt: string | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
+  now: Date = new Date(),
+): FixtureOutlookProvenance {
+  if (source === 'bundle' || !fetchedAt || Number.isNaN(Date.parse(fetchedAt))) {
+    return { ...provenance, label: `${provenance.label} ${translate(locale, 'fx.prov.bundleOnly')}` };
+  }
+  const date = formatGeneratedAt(generatedAt, locale);
+  const parts = [
+    translate(locale, 'fx.prov.liveFdr', { axis: axisLabel('attack', locale), when: localReadTime(fetchedAt, now, locale) }),
+  ];
+  if (date) parts.push(translate(locale, 'fx.prov.liveModel', { axis: axisLabel('defence', locale), date }));
+  return { ...provenance, label: `${provenance.label} ${parts.join(' · ')}.` };
 }
