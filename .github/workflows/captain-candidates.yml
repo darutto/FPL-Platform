@@ -1,0 +1,79 @@
+name: Captain candidates
+
+# Weekly captain-candidates table for the Bendito Fantasy captain poll.
+#
+# Runs the same deterministic tool the chatbot uses for "candidatos a
+# capitán" (rank_captain_candidates over the derived bootstrap pool) against
+# the live FPL API, for the NEXT gameweek, and publishes the result to the
+# machine-owned branch bot/captain-candidates (captain-candidates/latest.md,
+# latest.json and a copy per gameweek). It never touches main and opens no PR.
+#
+# Why here: cloud agent sessions cannot reach fantasy.premierleague.com, but
+# they can read this public repo. The poll itself is built and published on
+# benditofantasy-web only after Leo approves the table.
+
+on:
+  schedule:
+    - cron: "0 11 * * 2" # Tuesdays 11:00 UTC (6 AM ET): the gameweek, Monday games and bonus are in
+  workflow_dispatch:
+    inputs:
+      gameweek:
+        description: "Gameweek to score (blank = next deadline)"
+        required: false
+        default: ""
+
+concurrency:
+  group: captain-candidates
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_BRANCH: bot/captain-candidates
+      GW_INPUT: ${{ github.event.inputs.gameweek }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: packages/fpl-grounded-assistant/requirements.txt
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir -r packages/fpl-grounded-assistant/requirements.txt
+
+      - name: Keep earlier gameweeks' tables
+        run: |
+          if git fetch --depth 1 origin "${DATA_BRANCH}" 2>/dev/null; then
+            git checkout FETCH_HEAD -- captain-candidates || true
+            git reset -q
+          fi
+
+      - name: Build the table
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${GW_INPUT}" ]; then
+            [[ "${GW_INPUT}" =~ ^[0-9]{1,2}$ ]] || { echo "::error::gameweek must be a number"; exit 1; }
+            args=(--gameweek "${GW_INPUT}")
+          fi
+          python scripts/captain_candidates.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to the data branch
+        run: |
+          set -euo pipefail
+          git config user.name "bendito-bot"
+          git config user.email "actions@github.com"
+          # Orphan branch that holds only the tables. Force is safe: the
+          # branch is machine-owned and every earlier table was restored above.
+          git checkout --orphan captain-data
+          git rm -rq --cached .
+          git add -f captain-candidates
+          git commit -qm "Captain candidates: $(jq -r '"GW\(.gameweek)"' captain-candidates/latest.json)"
+          git push --force origin "HEAD:${DATA_BRANCH}"
