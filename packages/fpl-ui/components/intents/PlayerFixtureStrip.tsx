@@ -21,6 +21,8 @@
  * Tiles never shrink: on a narrow screen the row scrolls sideways, as /fixtures does. Legend:
  * only the strip's own small one (difficulty ramp, the short-rest note, the axis footnote).
  */
+import { resolveOutlook } from '@/lib/fixture-outlook-live';
+import { useLiveSchedule } from '@/lib/use-live-schedule';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { FixtureAxis, FixtureEntry, FixtureOutlookGW } from '@/lib/types';
@@ -70,13 +72,21 @@ export function PlayerFixtureStrip({
     };
   }, [teamShort, fixtures.length]);
 
+  // Same resolution as the board (resolveOutlook), so the strip and the board
+  // cannot disagree. No bands are drawn until the live read answers or times out.
+  const live = useLiveSchedule();
   useEffect(() => {
-    if (fixtures.length === 0) return;
+    if (fixtures.length === 0 || live.status === 'loading') return;
     let active = true;
     (async () => {
       try {
         const { buildRealSeasonOutlook } = await import('@/lib/fixture-outlook-real');
-        const team = buildRealSeasonOutlook(axis).teams.find((row) => row.team_short === teamShort);
+        const resolved = resolveOutlook(
+          axis,
+          { attack: buildRealSeasonOutlook('attack'), defence: buildRealSeasonOutlook('defence') },
+          live.schedule,
+        );
+        const team = resolved.meta.teams.find((row) => row.team_short === teamShort);
         if (active) setSeries(team?.series ?? null);
       } catch {
         if (active) setSeries(null); // No bundle: every cell falls back to FPL's FDR.
@@ -85,7 +95,7 @@ export function PlayerFixtureStrip({
     return () => {
       active = false;
     };
-  }, [axis, teamShort, fixtures.length]);
+  }, [axis, teamShort, fixtures.length, live.status, live.schedule]);
 
   const premium = view?.tier === 'premium';
   const cells = useMemo(

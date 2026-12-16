@@ -544,6 +544,9 @@ export const en: typeof es = {
   'fx.prov.played': 'difficulty calculated from results up to gameweek {played}',
   'fx.prov.noneYet': 'no gameweeks played yet',
   'fx.prov.updated': 'updated {date}',
+  'fx.prov.liveAttack': "Attack: FPL's official FDR, read at {time} UTC",
+  'fx.prov.liveDefence': 'Defence: model of {date}',
+  'fx.prov.bundleOnly': 'Calendar from the stored file; no live read of FPL.',
   'fx.prov.unknownLabel': 'Real Premier League fixtures from the official FPL API.',
   'fx.prov.unknownWarn':
     '⚠ This data does not say when or how it was generated, so we cannot tell you which gameweek it reaches.',

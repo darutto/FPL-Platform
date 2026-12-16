@@ -129,3 +129,25 @@ export function fixtureOutlookProvenance(
 
   return { status: 'current', label, warning: null };
 }
+
+/**
+ * The board's caption says where the bands came from: FPL's FDR read at a stated
+ * time (attack) plus the weekly model (defence), or the stored bundle alone when
+ * there was no usable live read.
+ */
+export function withLiveSource(
+  provenance: FixtureOutlookProvenance,
+  source: 'live' | 'bundle',
+  fetchedAt: string | null,
+  generatedAt: string | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
+): FixtureOutlookProvenance {
+  if (source === 'bundle' || !fetchedAt || Number.isNaN(Date.parse(fetchedAt))) {
+    return { ...provenance, label: `${provenance.label} ${translate(locale, 'fx.prov.bundleOnly')}` };
+  }
+  const time = new Date(fetchedAt).toISOString().slice(11, 16);
+  const date = formatGeneratedAt(generatedAt, locale);
+  const parts = [translate(locale, 'fx.prov.liveAttack', { time })];
+  if (date) parts.push(translate(locale, 'fx.prov.liveDefence', { date }));
+  return { ...provenance, label: `${provenance.label} ${parts.join(' · ')}.` };
+}

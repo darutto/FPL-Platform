@@ -544,6 +544,9 @@ export const es = {
   'fx.prov.played': 'dificultad calculada con los resultados hasta la jornada {played}',
   'fx.prov.noneYet': 'sin jornadas jugadas todavía',
   'fx.prov.updated': 'actualizado el {date}',
+  'fx.prov.liveAttack': 'Ataque: FDR oficial de FPL leído a las {time} UTC',
+  'fx.prov.liveDefence': 'Defensa: modelo del {date}',
+  'fx.prov.bundleOnly': 'Calendario del archivo; sin lectura en vivo de FPL.',
   'fx.prov.unknownLabel': 'Calendario real de la Premier League desde la API oficial de FPL.',
   'fx.prov.unknownWarn':
     '⚠ Estos datos no declaran cuándo ni cómo se generaron, así que no podemos decirte a qué jornada llegan.',
