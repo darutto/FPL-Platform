@@ -15,6 +15,7 @@ name: Captain candidates
 on:
   schedule:
     - cron: "0 11 * * 2" # Tuesdays 11:00 UTC (6 AM ET): the gameweek, Monday games and bonus are in
+    - cron: "0 11 * * 4" # Thursdays 11:00 UTC: refresh injury news before a Friday/Saturday deadline
   workflow_dispatch:
     inputs:
       gameweek:
