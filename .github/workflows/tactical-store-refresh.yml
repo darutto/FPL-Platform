@@ -19,6 +19,15 @@ name: Tactical-Store Refresh
 # Never pay twice: every paid response is kept on R2 (private `strikerapi/raw/`)
 # before it is read, and a kept match is never fetched again.
 #
+# Sync routes: the matches still to pay are bought all one way, whichever costs
+# less: per match (10 each) or per club (10 each, both clubs of every match, kept
+# as `teamsync_<CODE>_<n>`; a catch-up of any number of gameweeks is 202 at most).
+# A tie goes per match. The default ceiling (130) refuses a 202 run: pass a higher
+# max_credits on purpose. To see the number first, run mode sync with dry_run
+# true: it reads the working store, FPL's public fixtures and the kept responses,
+# prints the route and the credits, and makes no request to the shot source and
+# writes nothing (not on R2 either).
+#
 # The Understat next-season probe (i77) no longer lives here: this job does not
 # wait on Understat, and a probe hidden behind continue-on-error would be
 # green noise. Nothing read its step outputs.
@@ -40,6 +49,10 @@ on:
         description: "Hard credit ceiling for a sync run (the first load has its own: 202)"
         required: false
         default: "130"
+      dry_run:
+        description: "sync only: print the due matches, the route and the credits it would cost; no call to the shot source, nothing written"
+        type: boolean
+        default: false
 
 concurrency:
   group: tactical-store-refresh
@@ -64,6 +77,7 @@ jobs:
     timeout-minutes: 30
     env:
       MODE: ${{ github.event.inputs.mode || 'sync' }}
+      DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
       PYTHONPATH: packages/fpl-tactical
       OWNED_STORE_R2_ENDPOINT: ${{ secrets.OWNED_STORE_R2_ENDPOINT }}
       OWNED_STORE_R2_BUCKET: ${{ secrets.OWNED_STORE_R2_BUCKET }}
@@ -72,6 +86,14 @@ jobs:
       OWNED_STORE_R2_PREFIX: ${{ secrets.OWNED_STORE_R2_PREFIX }}
 
     steps:
+      # dry_run only exists for mode sync. Ticking it together with first-load must never spend:
+      # stop before any step that can.
+      - name: Refuse dry run with first load
+        if: env.MODE == 'first-load' && env.DRY_RUN == 'true'
+        run: |
+          echo "::error::dry_run applies to mode sync only. Mode first-load has no dry run here and would spend 202 credits: untick dry_run, or choose mode sync."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -131,7 +153,9 @@ jobs:
           MAX_CREDITS: ${{ github.event.inputs.max_credits || '130' }}
         run: |
           set +e
-          python -m fpl_tactical.cli strikerapi-sync --season "$SEASON" --require-r2 --max-credits "$MAX_CREDITS" | tee sync.json
+          EXTRA=""
+          if [ "$DRY_RUN" = "true" ]; then EXTRA="--dry-run"; fi
+          python -m fpl_tactical.cli strikerapi-sync --season "$SEASON" --require-r2 --max-credits "$MAX_CREDITS" $EXTRA | tee sync.json
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if grep -q '"action": "synced"' sync.json; then echo "synced=true" >> "$GITHUB_OUTPUT"; fi

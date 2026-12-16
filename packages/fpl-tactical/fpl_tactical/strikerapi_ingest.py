@@ -636,6 +636,133 @@ def _shots_for_game(client: StrikerApiClient, cache: RawCache, gid: str) -> list
 
 
 # ---------------------------------------------------------------------------
+# Catch-up by team (the sync's own files: ``teamsync_<CODE>_<n>``)
+# ---------------------------------------------------------------------------
+# A team response holds only that team's own shots, so a match bought this way needs BOTH clubs' files. The
+# first load's ``team_<CODE>`` files are never read or written here. A club's newest ``teamsync`` file serves a
+# match only when it was fetched at or after the match was due AND shows that match; otherwise the match is
+# paid by game id (once: that response is then kept like any other).
+
+_TEAMSYNC_PROBE_MAX = 500
+
+
+def _teamsync_name(code: str, n: int) -> str:
+    return f"teamsync_{code}_{n}"
+
+
+@dataclass(frozen=True)
+class TeamFile:
+    n: int
+    fetched_at: datetime
+    shots: list[dict]  # that club's own shots only
+
+    @property
+    def games(self) -> set[str]:
+        return {str(s.get("game_id")) for s in self.shots}
+
+
+def _latest_team_file(cache: RawCache, code: str) -> TeamFile | None:
+    """The newest kept ``teamsync`` file of a club: probes n = 1, 2, ... until a miss (the cache has no listing)."""
+    latest: tuple[int, dict] | None = None
+    for n in range(1, _TEAMSYNC_PROBE_MAX):
+        kept = cache.get(_teamsync_name(code, n))
+        if kept is None:
+            break
+        latest = (n, kept)
+    if latest is None:
+        return None
+    fetched_at, shots = _team_file(latest[1], code)
+    return TeamFile(latest[0], fetched_at, shots)
+
+
+def _team_files(cache: RawCache, due: Iterable[FplFixture], code_of: dict[str, str]) -> dict[str, TeamFile | None]:
+    clubs = {c for f in due for c in (f.home, f.away)}
+    return {code_of[c]: _latest_team_file(cache, code_of[c]) for c in sorted(clubs)}
+
+
+@dataclass
+class CatchUpPlan:
+    unpaid: list[FplFixture]       # due matches nothing kept can serve
+    free: int                      # due matches already served by kept files
+    clubs: list[str]               # codes whose team file must be bought (team route)
+    stuck: int                     # unpaid matches no new team file can fix: paid by game id on either route
+    match_cost: int                # by match: 10 per unpaid match
+    team_cost: int                 # by team: 10 per club to buy, plus the stuck matches by game id
+
+    @property
+    def route(self) -> str:
+        if not self.unpaid:
+            return "none"
+        return "team" if self.team_cost < self.match_cost else "match"
+
+    @property
+    def cost(self) -> int:
+        return {"none": 0, "match": self.match_cost, "team": self.team_cost}[self.route]
+
+    @property
+    def other_cost(self) -> int:
+        return {"none": 0, "match": self.team_cost, "team": self.match_cost}[self.route]
+
+
+def _plan_catch_up(due: list[FplFixture], by_pair: dict[tuple[str, str], str], cache: RawCache,
+                   files: dict[str, TeamFile | None], code_of: dict[str, str]) -> CatchUpPlan:
+    unpaid: list[FplFixture] = []
+    clubs: set[str] = set()
+    free = stuck = 0
+    for f in due:
+        gid = by_pair.get((f.home, f.away))
+        if gid is not None and cache.get(gid) is not None:
+            free += 1
+            continue
+        codes = (code_of[f.home], code_of[f.away])
+        fresh = [files.get(c) is not None and files[c].fetched_at >= f.due_at for c in codes]  # type: ignore[union-attr]
+        if gid is not None and all(fresh) and all(gid in files[c].games for c in codes):  # type: ignore[union-attr]
+            free += 1
+            continue
+        unpaid.append(f)
+        stale = [c for c, ok in zip(codes, fresh) if not ok]
+        if stale:
+            clubs.update(stale)
+        else:
+            stuck += 1
+    return CatchUpPlan(unpaid=unpaid, free=free, clubs=sorted(clubs), stuck=stuck,
+                       match_cost=COST_SHOT_MAP * len(unpaid),
+                       team_cost=COST_SHOT_MAP * (len(clubs) + stuck))
+
+
+def _buy_team_files(client: StrikerApiClient, cache: RawCache, now: datetime, codes: list[str],
+                    season: str) -> None:
+    """One call per club, each kept under the next free ``teamsync_<CODE>_<n>`` before it is read."""
+    default = client.on_response
+    try:
+        for code in codes:
+            latest = _latest_team_file(cache, code)
+            name = _teamsync_name(code, (latest.n if latest else 0) + 1)
+            client.on_response = lambda tool, request, text, name=name: cache.put(tool, request, text, now, name=name)
+            client.shot_map_for_team(code, _api_season(season))
+    finally:
+        client.on_response = default
+
+
+def _game_shots(client: StrikerApiClient, cache: RawCache, files: dict[str, TeamFile | None], gid: str,
+                home: str, away: str, due_at: datetime) -> tuple[list[dict], datetime | None]:
+    """A due game's shots, and the team files' fetch time when they served it.
+
+    A kept per-game response first (both sides in one). Else both clubs' files, each side from its own club.
+    A file serves a game only if fetched at or after the game was due and it shows the game; a game one club's
+    file does not cover is never half used: it is paid by game id.
+    """
+    kept = cache.get(gid)
+    if kept is not None:
+        return shots_of(parse_data("get_shot_map", kept["body"])), None
+    pair = [files.get(home), files.get(away)]
+    if all(t is not None and t.fetched_at >= due_at and gid in t.games for t in pair):
+        shots = [s for t in pair for s in t.shots if str(s.get("game_id")) == gid]  # type: ignore[union-attr]
+        return shots, max(t.fetched_at for t in pair)  # type: ignore[union-attr]
+    return client.shot_map_for_game(gid), None
+
+
+# ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
 
@@ -649,6 +776,62 @@ class SyncReport:
     credits_remaining: int | None = None
     missing_alerts: list[str] = field(default_factory=list)
     canaries: dict = field(default_factory=dict)
+    route: str = "none"  # "match" | "team" | "none"
+
+
+def _refusal(plan: CatchUpPlan, total: int, max_credits: int) -> SyncRefused:
+    other = "match" if plan.route == "team" else "team"
+    return SyncRefused(
+        f"{len(plan.unpaid)} matches to pay: route {plan.route} needs {total} credits "
+        f"(route {other}: {plan.other_cost + (total - plan.cost)}), over the ceiling of {max_credits}; "
+        f"raise --max-credits on purpose"
+    )
+
+
+def _code_of() -> dict[str, str]:
+    return {v: k for k, v in API_CODE_TO_STORE.items()}
+
+
+@dataclass
+class SyncDryRun:
+    dry_run: bool
+    due: int
+    due_per_gameweek: dict[str, int]
+    kept: int                  # due matches already served by kept files
+    to_pay: int
+    route: str
+    credits_estimated: int
+    list_games_credits: int
+    by_match_credits: int
+    by_team_credits: int
+    clubs_to_buy: list[str]
+
+
+def sync_dry_run(season: str, fixtures: list[FplFixture], cache: RawCache,
+                 now: datetime | None = None) -> SyncDryRun:
+    """What ``sync`` would pay, from the working store, FPL fixtures and kept responses. No source client exists
+    here, and nothing is written (the cache must be read-only)."""
+    now = now or datetime.now(tz=timezone.utc)
+    current, prior = read_working_store(season)
+    if current is None:
+        raise SyncRefused("no StrikerAPI store yet: run strikerapi-load first (explicit, 202 credits)")
+    _check_working_store(current, prior, season)
+    due = due_fixtures(fixtures, current, now)
+    per_gw: dict[str, int] = {}
+    for f in due:
+        key = str(f.gameweek)
+        per_gw[key] = per_gw.get(key, 0) + 1
+    if not due:
+        return SyncDryRun(True, 0, {}, 0, 0, "none", 0, 0, 0, 0, [])
+    code_of = _code_of()
+    by_pair = _final_pairs(_kept_schedule(cache))
+    plan = _plan_catch_up(due, by_pair, cache, _team_files(cache, due, code_of), code_of)
+    list_cost = COST_LIST_GAMES if any((f.home, f.away) not in by_pair for f in due) else 0
+    return SyncDryRun(dry_run=True, due=len(due), due_per_gameweek=dict(sorted(per_gw.items(), key=lambda kv: (not kv[0].isdigit(), int(kv[0]) if kv[0].isdigit() else 0))),
+                      kept=plan.free, to_pay=len(plan.unpaid), route=plan.route,
+                      credits_estimated=(list_cost + plan.cost) if plan.unpaid else list_cost,
+                      list_games_credits=list_cost, by_match_credits=plan.match_cost,
+                      by_team_credits=plan.team_cost, clubs_to_buy=plan.clubs)
 
 
 def sync(
@@ -667,6 +850,11 @@ def sync(
     is asked only when a due match is not in the kept list. Only what must be
     paid counts against *max_credits* and the source's remaining credits. A
     stored match is never refetched.
+
+    The matches still to pay are bought all one way, whichever is cheaper (a tie goes to by match): one
+    ``get_shot_map`` per match (10 each), or one per club involved (10 each, both clubs of every match), kept
+    as ``teamsync_<CODE>_<n>``. A club's file serves a match only if fetched at or after the match was due and
+    it shows the match; a match a file does not show is paid by game id, within the same ceiling and credits.
     """
     now = now or datetime.now(tz=timezone.utc)
     cache = cache or RawCache(season)
@@ -678,17 +866,15 @@ def sync(
     if not due:
         return SyncReport(action="nothing_due")
 
+    code_of = _code_of()
     sched = _kept_schedule(cache)
     by_pair = _final_pairs(sched)
     need_list = any((f.home, f.away) not in by_pair for f in due)
-    unpaid = [f for f in due
-              if (f.home, f.away) not in by_pair or cache.get(by_pair[(f.home, f.away)]) is None]
-    estimate = (COST_LIST_GAMES if need_list else 0) + COST_SHOT_MAP * len(unpaid)
+    files = _team_files(cache, due, code_of)
+    plan = _plan_catch_up(due, by_pair, cache, files, code_of)
+    estimate = (COST_LIST_GAMES if need_list else 0) + plan.cost
     if not within_ceiling(0, estimate, max_credits):
-        raise SyncRefused(
-            f"{len(unpaid)} matches to fetch need {estimate} credits, over the ceiling of {max_credits}; "
-            f"raise --max-credits on purpose"
-        )
+        raise _refusal(plan, estimate, max_credits)
     if estimate:
         cache.check_writable()
         _keep_responses(client, cache, now)
@@ -698,6 +884,7 @@ def sync(
         by_pair = _final_pairs(sched)
     alerts: list[str] = []
     todo: list[str] = []
+    listed: list[FplFixture] = []
     for f in due:
         gid = by_pair.get((f.home, f.away))
         if gid is None:
@@ -707,17 +894,41 @@ def sync(
                 )
             continue
         todo.append(gid)
-    need = COST_SHOT_MAP * sum(cache.get(gid) is None for gid in todo)
-    if not affordable(need, client.credits_remaining):
+        listed.append(f)
+    plan = _plan_catch_up(listed, by_pair, cache, files, code_of)
+    total = client.credits_spent + plan.cost
+    if not within_ceiling(client.credits_spent, plan.cost, max_credits):
+        raise _refusal(plan, total, max_credits)
+    if not affordable(plan.cost, client.credits_remaining):
         raise SyncRefused(
-            f"the matches to fetch need {need} credits, the source reports {client.credits_remaining} remaining"
+            f"the matches to fetch need {plan.cost} credits by route {plan.route}, "
+            f"the source reports {client.credits_remaining} remaining"
         )
-    base = dict(due=len(due), credits_estimated=estimate, missing_alerts=alerts)
+    base = dict(due=len(due), credits_estimated=estimate, missing_alerts=alerts, route=plan.route)
     if not todo:
         return SyncReport(action="nothing_due", credits_spent=client.credits_spent,
                           credits_remaining=client.credits_remaining, **base)
 
-    frames = [normalize_shots(_shots_for_game(client, cache, gid), sched, season) for gid in todo]
+    if plan.route == "team" and plan.clubs:
+        _buy_team_files(client, cache, now, plan.clubs, season)
+        files = _team_files(cache, due, code_of)
+        # A fresh file may still lack a match (the source can be late): that match is paid by game id.
+        left = _plan_catch_up(listed, by_pair, cache, files, code_of)
+        extra = left.match_cost
+        if not within_ceiling(client.credits_spent, extra, max_credits) or not affordable(
+                extra, client.credits_remaining):
+            raise SyncRefused(
+                f"{len(left.unpaid)} matches are not in the clubs' files and need {extra} more credits by game id "
+                f"(spent {client.credits_spent}, ceiling {max_credits}, source reports "
+                f"{client.credits_remaining}); raise --max-credits on purpose"
+            )
+
+    frames, when = [], {}
+    for gid, f in zip(todo, listed):
+        shots, team_when = _game_shots(client, cache, files, gid, code_of[sched[gid]["home"]],
+                                       code_of[sched[gid]["away"]], f.due_at)
+        frames.append(normalize_shots(shots, sched, season))
+        when[gid] = team_when or ingested_at_of(cache, gid, now)
     # An empty answer has untyped columns: leave it out. validate_store accepts its sides as confirmed zeros only
     # when the source's game record is final and FPL's goals agree; else it reports the match as missing.
     merged = pd.concat([_store_frame(current)] + [f for f in frames if len(f)], ignore_index=True)
@@ -741,8 +952,7 @@ def sync(
         raise ValidationFailed(problems)
     canaries = {**(prior or {}).get("canaries", {}), "known_flank": flank}
     # A manifest covers every stored match or none: a store from before the manifest gets it from the backfill.
-    manifest = (build_manifest(merged, sched, todo, fixtures,
-                               {g: ingested_at_of(cache, g, now) for g in todo}, prior_matches)
+    manifest = (build_manifest(merged, sched, todo, fixtures, when, prior_matches)
                 if "matches" in (prior or {}) else None)
     write_working_store(merged, _build_pointer(merged, season, canaries, fixtures, now, players, pending, manifest),
                         season)

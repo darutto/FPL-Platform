@@ -9,7 +9,10 @@ Local: ``seasons/<season>/strikerapi/raw/<name>.json`` (git-ignored).
 R2 (when given): ``<prefix>tactical/<season>/strikerapi/raw/<name>.json`` --
 private. Neither the publish step nor the server's sync ever touches ``raw/``.
 
-Names: ``<game_id>``, ``team_<CODE>``, ``list_games_<offset>`` (the Premier
+Names: ``<game_id>``, ``team_<CODE>`` (the first load's: never rewritten, renamed or read by the
+sync), ``teamsync_<CODE>_<n>`` (the sync's catch-up by team: n = 1, 2, ... one file per purchase; with no
+listing, a later run probes n upwards until a miss and takes the highest, which is the newest and, a team
+response covering the season to date, supersedes the others), ``list_games_<offset>`` (the Premier
 League list the shots job reads) and ``list_games_<league>_<utcdate>_<offset>``
 (the other competitions' calendar, which changes: a name without the league
 would collide across leagues, and one without the date would never be bought
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -87,6 +91,20 @@ class RawCache:
         tmp.write_text(text, encoding="utf-8")
         os.replace(str(tmp), str(path))
 
+    def _read_from_r2(self, path: Path) -> dict | None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir) / path.name
+            try:
+                self.r2.download_file(self.bucket, self.key_base + path.name, str(tmp))  # type: ignore[union-attr]
+            except Exception as exc:  # noqa: BLE001
+                if _is_missing(exc):
+                    return None
+                raise RawCacheError(f"could not read {path.name} from R2: {type(exc).__name__}") from None
+            try:
+                return json.loads(tmp.read_text(encoding="utf-8"))
+            except ValueError:
+                raise RawCacheError(f"kept response {path.name} is not readable; fix or delete it") from None
+
     def get(self, name: str) -> dict | None:
         """The kept envelope ``{fetched_at, tool, request, body}``, or None when never fetched."""
         path = self._path(name)
@@ -95,6 +113,8 @@ class RawCache:
                 self._upload(path)  # heals an earlier upload that failed
         elif self.r2 is None:
             return None
+        elif self.readonly:
+            return self._read_from_r2(path)  # a dry run leaves nothing in the cache folder
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".json.part")
@@ -110,11 +130,16 @@ class RawCache:
         except ValueError:
             raise RawCacheError(f"kept response {path.name} is not readable; fix or delete it") from None
 
-    def put(self, tool: str, request: dict, body: str, fetched_at: datetime) -> None:
-        """Keep a response verbatim: local first, then R2 (which must succeed)."""
+    def put(self, tool: str, request: dict, body: str, fetched_at: datetime, name: str | None = None) -> None:
+        """Keep a response verbatim: local first, then R2 (which must succeed).
+
+        *name* overrides the derived one (the sync's ``teamsync_<CODE>_<n>``); it never replaces a kept file.
+        """
         if self.readonly:
             raise RawCacheError("this cache is read-only")
-        path = self._path(raw_name(tool, request, fetched_at.strftime("%Y%m%d")))
+        path = self._path(name or raw_name(tool, request, fetched_at.strftime("%Y%m%d")))
+        if name and path.exists():
+            raise RawCacheError(f"{path.name} is already kept; it is never overwritten")
         self._write_local(path, json.dumps(
             {"fetched_at": fetched_at.isoformat(), "tool": tool, "request": request, "body": body}))
         if self.r2 is not None:
