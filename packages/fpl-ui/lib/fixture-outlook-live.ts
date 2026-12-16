@@ -27,8 +27,28 @@
  *    also counted already-played gameweeks.
  *
  * Anything that does not line up returns null and the caller keeps the bundle:
- * unknown team ids, a fixture pair the bundle has never heard of, a missing or
- * out-of-range FDR on an unstarted fixture.
+ * team ids that are not the bundle's (see the identity check below), or a
+ * missing or out-of-range FDR where a band is needed.
+ *
+ * Identity check. Every team plays every other home and away, so ANY relabelling
+ * of the ids still yields pairs the bundle knows; "is this pair in the bundle"
+ * can never fail. What can fail is WHEN they are played. For the pairs both
+ * sides know, the share that sits in the same gameweek as in the bundle:
+ *   - two swapped ids: 80.5 % overall (measured on the real 20-team schedule,
+ *     identical for every one of the 190 swaps), but the two swapped teams sit
+ *     at 0 % each;
+ *   - a random relabelling of all 20: 2.6 % on average, 8 % at the very most;
+ *   - real rescheduling: a few matches, so 90 %+ overall, and no team has most
+ *     of its fixtures moved.
+ * So the overall bar is MIN_SAME_GAMEWEEK = 90 % and no team may fall below
+ * MIN_TEAM_SAME_GAMEWEEK = 50 %.
+ *
+ * Fixtures with no gameweek (`event` null, postponed) are skipped before any
+ * check. A scheduled pair the bundle does not have (the export has no null-event
+ * handling: int(NaN) raises, so a match without a gameweek at export time either
+ * failed that run or was dropped upstream) is drawn with FPL's FDR on BOTH axes
+ * for that cell only, the same fallback the export uses when the overlay has no
+ * band.
  */
 import type {
   FixtureAxis,
@@ -61,6 +81,9 @@ export type OutlookSource = 'live' | 'bundle';
 type BundleTeam = TeamOutlook & { team_id?: number };
 
 const AXES: FixtureAxis[] = ['attack', 'defence'];
+
+export const MIN_SAME_GAMEWEEK = 0.9;
+export const MIN_TEAM_SAME_GAMEWEEK = 0.5;
 const pairKey = (team: string, opponent: string, isHome: boolean) =>
   `${team}|${opponent}|${isHome ? 'H' : 'A'}`;
 const validFdr = (v: unknown): v is number =>
@@ -100,6 +123,18 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
     bundleBand[axis] = map;
   }
 
+  // Where the bundle plays each pairing (home|away -> gameweek), for the identity check.
+  const bundleGameweek = new Map<string, number>();
+  for (const team of bundle.attack.teams) {
+    for (const gw of team.series) {
+      for (const c of gw.fixtures) if (c.is_home) bundleGameweek.set(`${team.team_short}|${c.opponent_short}`, gw.gameweek);
+    }
+  }
+  const known = new Map<string, number>();
+  const same = new Map<string, number>();
+  let knownTotal = 0;
+  let sameTotal = 0;
+
   type Placed = { gameweek: number; opponent: string; isHome: boolean; started: boolean; fdr: number | null };
   const byTeam = new Map<string, Placed[]>();
   for (const short of idToShort.values()) byTeam.set(short, []);
@@ -111,10 +146,20 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
     const away = idToShort.get(f.team_a);
     // Ids must be the bundle's ids, and the pairing one the bundle knows.
     if (!home || !away || home === away) return null;
-    if (!bundleBand.attack.has(pairKey(home, away, true)) || !bundleBand.attack.has(pairKey(away, home, false))) return null;
-    if (f.event === null) continue; // postponed: no gameweek to draw it in
+    if (f.event === null) continue; // postponed: no gameweek to draw it in, nothing to check
     if (!Number.isInteger(f.event) || f.event < 1) return null;
-    if (!f.started && (!validFdr(f.team_h_difficulty) || !validFdr(f.team_a_difficulty))) return null;
+    const inBundle = bundleBand.attack.has(pairKey(home, away, true)) && bundleBand.attack.has(pairKey(away, home, false));
+    // FDR is needed wherever the band comes from FPL: unstarted fixtures, and any pair the bundle lacks.
+    if ((!f.started || !inBundle) && (!validFdr(f.team_h_difficulty) || !validFdr(f.team_a_difficulty))) return null;
+    const inBundleGw = bundleGameweek.get(`${home}|${away}`);
+    if (inBundleGw !== undefined) {
+      for (const t of [home, away]) known.set(t, (known.get(t) ?? 0) + 1);
+      knownTotal += 1;
+      if (inBundleGw === f.event) {
+        for (const t of [home, away]) same.set(t, (same.get(t) ?? 0) + 1);
+        sameTotal += 1;
+      }
+    }
     activeGameweeks.add(f.event);
     if (!f.started) firstOpen = Math.min(firstOpen, f.event);
     byTeam.get(home)!.push({ gameweek: f.event, opponent: away, isHome: true, started: f.started, fdr: f.team_h_difficulty });
@@ -122,6 +167,13 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
   }
   const gameweeks = [...activeGameweeks].sort((a, b) => a - b);
   if (gameweeks.length === 0) return null;
+
+  // Identity: the same pairings must sit (mostly) in the same gameweeks, team by team.
+  if (knownTotal === 0 || sameTotal / knownTotal < MIN_SAME_GAMEWEEK) return null;
+  for (const short of idToShort.values()) {
+    const k = known.get(short) ?? 0;
+    if (k === 0 || (same.get(short) ?? 0) / k < MIN_TEAM_SAME_GAMEWEEK) return null;
+  }
 
   const out = {} as OutlookByAxis;
   for (const axis of AXES) {
@@ -133,8 +185,9 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
           return { gameweek, band: null, klass: 'blank', is_dgw: false, is_bgw: true, fixtures: [] };
         }
         const fixtures: FixtureOutlookCell[] = here.map((p) => {
-          const fromBundle = bundleBand[axis].get(pairKey(team.team_short, p.opponent, p.isHome))!;
-          const band = !p.started && axis === 'attack' ? (p.fdr as number) : fromBundle;
+          const fromBundle = bundleBand[axis].get(pairKey(team.team_short, p.opponent, p.isHome));
+          // FPL's FDR for an unstarted attack cell, and for a pairing the bundle lacks on either axis.
+          const band = fromBundle === undefined || (!p.started && axis === 'attack') ? (p.fdr as number) : fromBundle;
           return { opponent_short: p.opponent, is_home: p.isHome, band };
         });
         const band = gameweekBand(fixtures.map((c) => c.band));

@@ -608,9 +608,9 @@ export function FixturesBoard({
           <div className="min-h-0 flex-1 overflow-hidden">
             {layer ? (
               // The timeline only exists while presenting: the overlay is otherwise a hidden copy of the board.
-              presentationMode && <PresentationTimeline data={presentationData} extrasFor={extrasFor} />
+              presentationMode && !loadingLive && <PresentationTimeline data={presentationData} extrasFor={extrasFor} />
             ) : (
-              <FixtureCompactGrid data={presentationData} presentation />
+              !loadingLive && <FixtureCompactGrid data={presentationData} presentation />
             )}
           </div>
         </div>
