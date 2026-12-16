@@ -56,6 +56,15 @@ def test_the_manual_dry_run_option_reaches_the_sync_command_and_defaults_off():
     option = on["workflow_dispatch"]["inputs"]["dry_run"]
     assert option["type"] == "boolean" and option["default"] is False
     sync = {s.get("name"): s for s in doc["jobs"]["refresh"]["steps"]}["Sync what is due"]
-    assert sync["env"]["DRY_RUN"] == "${{ github.event.inputs.dry_run || 'false' }}"
+    assert doc["jobs"]["refresh"]["env"]["DRY_RUN"] == "${{ github.event.inputs.dry_run || 'false' }}"
     assert '[ "$DRY_RUN" = "true" ]' in sync["run"] and "--dry-run" in sync["run"]
     assert "strikerapi-load" not in sync["run"]
+
+
+def test_dry_run_with_first_load_stops_before_any_step_that_can_spend():
+    doc, _ = load()
+    steps = doc["jobs"]["refresh"]["steps"]
+    guard = steps[0]
+    assert guard["if"] == "env.MODE == 'first-load' && env.DRY_RUN == 'true'"
+    assert "exit 1" in guard["run"] and "dry_run" in guard["run"]
+    assert not any("STRIKERAPI_KEY" in str(guard) or "cli " in guard["run"] for _ in [0])

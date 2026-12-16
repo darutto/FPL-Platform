@@ -827,7 +827,7 @@ def sync_dry_run(season: str, fixtures: list[FplFixture], cache: RawCache,
     by_pair = _final_pairs(_kept_schedule(cache))
     plan = _plan_catch_up(due, by_pair, cache, _team_files(cache, due, code_of), code_of)
     list_cost = COST_LIST_GAMES if any((f.home, f.away) not in by_pair for f in due) else 0
-    return SyncDryRun(dry_run=True, due=len(due), due_per_gameweek=dict(sorted(per_gw.items(), key=lambda kv: kv[0])),
+    return SyncDryRun(dry_run=True, due=len(due), due_per_gameweek=dict(sorted(per_gw.items(), key=lambda kv: (not kv[0].isdigit(), int(kv[0]) if kv[0].isdigit() else 0))),
                       kept=plan.free, to_pay=len(plan.unpaid), route=plan.route,
                       credits_estimated=(list_cost + plan.cost) if plan.unpaid else list_cost,
                       list_games_credits=list_cost, by_match_credits=plan.match_cost,

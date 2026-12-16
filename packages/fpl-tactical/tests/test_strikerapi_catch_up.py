@@ -371,3 +371,10 @@ def test_the_dry_run_reads_r2_without_leaving_a_local_copy(tmp_tactical_root):
     dry = si.sync_dry_run(SEASON, fixtures + [late], RawCache(SEASON, bucket, "b", "base/", True),
                           now=late.due_at + timedelta(hours=1))
     assert dry.due == 1 and dry.kept == 0 and not list(RawCache(SEASON).dir.glob("*"))
+
+
+def test_the_dry_run_lists_gameweeks_in_number_order(tmp_tactical_root):
+    seed_store(tmp_tactical_root)
+    _, _, fixtures = league([(CODES[i], CODES[(i + 1) % 20]) for i in range(12)], gw=9)
+    dry = si.sync_dry_run(SEASON, fixtures, RawCache(SEASON, readonly=True), now=NOW)
+    assert list(dry.due_per_gameweek) == ["9", "10"]
