@@ -6,7 +6,8 @@ Command-line interface for the fpl-tactical ingest pipeline.
 Subcommands:
     ingest   Pull one season of Understat shots into the owned parquet store
     verify   Print row counts + provenance for a stored season
-    strikerapi-sync   Daily: fetch only matches due (>= 36 h past full time) and not stored
+    strikerapi-sync   Daily: fetch only matches due (>= 36 h past full time) and not stored, by match or
+                      by team, whichever is cheaper; --dry-run prints the route and cost, spends nothing
     strikerapi-load   One time, explicit: whole season by team (202 credits)
                       --dry-run: the same checks on kept responses only (no source or FPL request)
     strikerapi-activate   Copy the StrikerAPI working store to the serving paths (local compare)
@@ -51,6 +52,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sync = sub.add_parser("strikerapi-sync", help="Fetch only what is due, within a credit ceiling")
     sync.add_argument("--season", default=CURRENT_SEASON)
     sync.add_argument("--max-credits", type=int, default=130, help="hard ceiling per run (default %(default)s)")
+    sync.add_argument("--dry-run", action="store_true",
+                      help="print what is due, the route and the credits it would cost: no request to the shot "
+                           "source, nothing written (the public FPL API is read)")
     load = sub.add_parser("strikerapi-load", help="First load by team: list_games + 20 team calls = 202 credits")
     load.add_argument("--season", default=CURRENT_SEASON)
     load.add_argument("--backup-parquet", required=True,
@@ -120,6 +124,14 @@ def _cmd_strikerapi(args: argparse.Namespace) -> int:
                 return _dry_run(args)
             if not args.yes_spend_credits:
                 raise si.SyncRefused("a first load spends credits: pass --yes-spend-credits (or --dry-run)")
+        if args.command == "strikerapi-sync" and args.dry_run:
+            import dataclasses
+
+            report = si.sync_dry_run(args.season, si.fetch_fpl_fixtures(),
+                                     _raw_cache(args.season, args.require_r2, readonly=True),
+                                     now=_dry_run_now())
+            print(json.dumps(dataclasses.asdict(report), indent=2, default=str))
+            return 0
         cache = _raw_cache(args.season, args.require_r2)
         fixtures = si.fetch_fpl_fixtures()
         client = StrikerApiClient()

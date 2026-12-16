@@ -67,6 +67,16 @@ One season is one source; the Understat objects on R2 stay untouched as a backup
 
 - `strikerapi-load` (once, explicit, 202 credits) and `strikerapi-sync` (daily, only what is due: finished,
   at least 36 h past full time, not stored; nothing due = no call, no credits; default ceiling 130).
+- Sync routes: the matches still to pay are bought all one way, the cheaper: by match (10 each) or by club
+  (10 each, both clubs of every match: a team response holds only that team's own shots). A tie goes by
+  match; 40 matches over 20 clubs is 202 by team against 402 by match, so a 202 run needs `--max-credits`
+  above the default 130. Team responses are kept as `teamsync_<CODE>_<n>` (never the first load's
+  `team_<CODE>`); a later run probes n upwards and reuses the newest, which serves a match only if it was
+  fetched at or after the match was due and shows it. A match a fresh file does not show is paid by game id,
+  inside the same ceiling and credit check. Both routes store the same rows; stored matches are untouched.
+- `strikerapi-sync --dry-run` prints the due matches per gameweek, the route, the estimated credits and what
+  is already kept. It makes no request to the shot source and writes nothing (the public FPL API is read);
+  the workflow offers it as the `dry_run` input of a manual sync.
 - Never pay twice: each paid response is kept verbatim before it is read (`seasons/<season>/strikerapi/raw/`
   and, in CI, R2 `tactical/<season>/strikerapi/raw/`, private; publish and serving never touch it). A kept
   match is never fetched again, so a failed check costs nothing on later runs. To force one refetch on

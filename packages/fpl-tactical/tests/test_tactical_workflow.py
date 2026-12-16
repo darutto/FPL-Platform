@@ -49,3 +49,13 @@ def test_every_command_that_spends_keeps_its_responses_on_r2():
     commands = [s["run"] for s in doc["jobs"]["refresh"]["steps"]
                 if "cli strikerapi-" in s.get("run", "")]
     assert len(commands) == 2 and all("--require-r2" in c for c in commands)
+
+
+def test_the_manual_dry_run_option_reaches_the_sync_command_and_defaults_off():
+    doc, on = load()
+    option = on["workflow_dispatch"]["inputs"]["dry_run"]
+    assert option["type"] == "boolean" and option["default"] is False
+    sync = {s.get("name"): s for s in doc["jobs"]["refresh"]["steps"]}["Sync what is due"]
+    assert sync["env"]["DRY_RUN"] == "${{ github.event.inputs.dry_run || 'false' }}"
+    assert '[ "$DRY_RUN" = "true" ]' in sync["run"] and "--dry-run" in sync["run"]
+    assert "strikerapi-load" not in sync["run"]
