@@ -33,8 +33,8 @@ exports[`the /fixtures board English: nothing Spanish is left, and the controls 
   "N · Very hard",
   "No clear runs in the fixtures ahead.",
   "Present",
-  "Real fixtures from the official XXX XXX, nothing invented. The attack axis uses XXX's FDR difficulty; the clean-sheet axis adjusts it by the opponent's recent attacking form. End-of-season fixtures will fill in as the XXX publishes them.",
-  "Season N-N · difficulty calculated from results up to gameweek N · updated N Sep N. Stored calendar, no live XXX read.",
+  "Real fixtures from the official XXX XXX, nothing invented. Difficulty is XXX's FDR. End-of-season fixtures will fill in as the XXX publishes them.",
+  "Season N-N · N gameweeks played · updated N Sep N. Stored calendar, no live XXX read.",
   "TEAM",
   "Trend",
   "XXX",
@@ -48,7 +48,6 @@ exports[`the /fixtures board English: nothing Spanish is left, and the controls 
   "[title] GWN · XXX H · FDR N",
   "‹",
   "›",
-  "⚠ Small sample: N of N gameweeks. The two axes already separate, but at this stage clean-sheet difficulty still mostly reflects XXX's pre-season rating, not real form. It sharpens with every gameweek played.",
 ]
 `;
 
@@ -58,7 +57,7 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
   "Ataque · JN–JN",
   "Buen tramo ofensivo: N jornadas de calendario asequible (JN–JN).",
   "Calendario FDR",
-  "Calendario real desde la XXX oficial de XXX, sin datos inventados. El eje de ataque usa la dificultad FDR de XXX; el de portería a cero la ajusta por la forma atacante reciente del rival. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
+  "Calendario real desde la XXX oficial de XXX, sin datos inventados. La dificultad es el FDR de XXX. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
   "Calendario sin rachas claras en el horizonte.",
   "Champions",
   "Compacto",
@@ -95,7 +94,7 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
   "Racha favorable · Racha dura (N+)",
   "Salir",
   "Su equipo jugó XXX hace N días. Todavía no hay evidencia suficiente para cuantificar el riesgo de rotación.",
-  "Temporada N-N · dificultad calculada con los resultados hasta la jornada N · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
+  "Temporada N-N · N jornadas jugadas · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
   "Tendencia",
   "Tramo ofensivo exigente: N jornadas duras (JN–JN).",
   "V",
@@ -113,7 +112,6 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
   "racha favorabledifícil",
   "‹",
   "›",
-  "⚠ Muestra corta: N de N jornadas. Los dos ejes ya se separan, pero a estas alturas la dificultad de portería a cero todavía refleja sobre todo la valoración de pretemporada de XXX, no la forma real. Se afina con cada jornada que se juega.",
 ]
 `;
 
@@ -123,7 +121,7 @@ exports[`the /fixtures board Spanish: the screen is what it was before the dicti
   "Ataque · JN–JN",
   "Buen tramo ofensivo: N jornadas de calendario asequible (JN–JN).",
   "Calendario FDR",
-  "Calendario real desde la XXX oficial de XXX, sin datos inventados. El eje de ataque usa la dificultad FDR de XXX; el de portería a cero la ajusta por la forma atacante reciente del rival. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
+  "Calendario real desde la XXX oficial de XXX, sin datos inventados. La dificultad es el FDR de XXX. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
   "Calendario sin rachas claras en el horizonte.",
   "Compacto",
   "Detallado",
@@ -150,7 +148,7 @@ exports[`the /fixtures board Spanish: the screen is what it was before the dicti
   "Prom N",
   "Racha favorable · Racha dura (N+)",
   "Salir",
-  "Temporada N-N · dificultad calculada con los resultados hasta la jornada N · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
+  "Temporada N-N · N jornadas jugadas · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
   "Tendencia",
   "Tramo ofensivo exigente: N jornadas duras (JN–JN).",
   "V",
@@ -165,7 +163,6 @@ exports[`the /fixtures board Spanish: the screen is what it was before the dicti
   "[title] JN · XXX V · FDR N",
   "‹",
   "›",
-  "⚠ Muestra corta: N de N jornadas. Los dos ejes ya se separan, pero a estas alturas la dificultad de portería a cero todavía refleja sobre todo la valoración de pretemporada de XXX, no la forma real. Se afina con cada jornada que se juega.",
 ]
 `;
 

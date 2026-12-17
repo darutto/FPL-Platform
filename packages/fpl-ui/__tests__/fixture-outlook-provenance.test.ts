@@ -1,16 +1,11 @@
 /**
- * Tests for the /fixtures provenance stamp.
- *
- * The bug this guards: a bundle exported on launch day has `attack` and
- * `defence` banded from the same signal, so the axis switcher re-renders
- * identical rows. That is CORRECT at kickoff and WRONG once gameweeks have
- * been played — the difference is a fact the bundle now carries, so the stamp
- * distinguishes the two rather than guessing.
+ * Tests for the /fixtures provenance stamp. Every band is FPL's FDR; the stamp
+ * states season, gameweeks played and build date, and warns only when the
+ * bundle is behind the league or does not declare `bands_equal_fdr`.
  */
 import {
   fixtureOutlookProvenance,
   formatGeneratedAt,
-  THIN_GAMEWEEKS,
 } from '@/lib/fixture-outlook-provenance';
 import type { FixtureOutlookGeneration } from '@/lib/types';
 
@@ -19,10 +14,10 @@ function generation(overrides: Partial<FixtureOutlookGeneration> = {}): FixtureO
     generated_at: '2026-09-08T22:14:03Z',
     season: '2026-2027',
     season_label: '2026-27',
-    source: 'recipe',
+    source: 'fpl_fdr',
     gameweeks_played: 12,
-    axes_separated: true,
-    axis_separation_by_horizon: { '38': 15 },
+    bands_equal_fdr: true,
+    fdr_mismatches: 0,
     teams: 20,
     source_horizon: 38,
     covers_gameweeks: [1, 38],
@@ -50,53 +45,34 @@ describe('fixtureOutlookProvenance', () => {
     expect(p.status).toBe('current');
     expect(p.warning).toBeNull();
     expect(p.label).toContain('2026-27');
-    expect(p.label).toContain('jornada 12');
+    expect(p.label).toContain('12 jornadas jugadas');
     expect(p.label).toContain('8 sep 2026');
   });
 
-  test('collapsed axes with gameweeks played: warns that the switcher does nothing', () => {
-    const p = fixtureOutlookProvenance(
-      generation({ axes_separated: false, gameweeks_played: 3, source: 'season_start' }),
-      3,
-    );
-    expect(p.status).toBe('axes_collapsed');
-    expect(p.warning).toContain('mismos datos');
-    expect(p.warning).toContain('3');
+  test('a bundle that does not declare bands equal to FDR is flagged, not presented as FPL difficulty', () => {
+    const p = fixtureOutlookProvenance(generation({ bands_equal_fdr: false, fdr_mismatches: 4 }), 12);
+    expect(p.status).toBe('not_fdr');
+    expect(p.warning).toContain('FPL');
   });
 
-  test('collapsed axes at kickoff is legitimate, and says so without crying bug', () => {
-    const p = fixtureOutlookProvenance(
-      generation({ axes_separated: false, gameweeks_played: 0, source: 'season_start' }),
-      0,
-    );
-    expect(p.status).toBe('season_start');
-    expect(p.warning).toContain('Arranque de temporada');
-    expect(p.label).toContain('sin jornadas jugadas');
-  });
-
-  test('thin sample ships, declared — the owner chose publish-and-say-so', () => {
-    const p = fixtureOutlookProvenance(generation({ gameweeks_played: 3 }), 3);
-    expect(p.status).toBe('thin');
-    expect(p.warning).toContain('3 de 38');
-    expect(THIN_GAMEWEEKS).toBeGreaterThan(3);
+  test('no text claims a form model, a weekly model or an adjustment by results', () => {
+    for (const locale of ['es', 'en'] as const) {
+      for (const g of [generation(), generation({ gameweeks_played: 3 }), generation({ gameweeks_played: 0 })]) {
+        const p = fixtureOutlookProvenance(g, g.gameweeks_played + 4, locale);
+        expect(`${p.label} ${p.warning ?? ''}`).not.toMatch(/forma|modelo|ajust|calculad|portería|form\b|model|adjust|calculated|clean sheet|attack|ataque/i);
+      }
+    }
   });
 
   test('staleness is measured against the LIVE league, not against the bundle', () => {
     const behind = fixtureOutlookProvenance(generation({ gameweeks_played: 6 }), 11);
     expect(behind.status).toBe('stale_gameweeks');
     expect(behind.warning).toContain('jornada 11');
+    expect(behind.warning).toContain('6');
 
     // Same bundle, live lookup unavailable: we must not invent staleness.
     expect(fixtureOutlookProvenance(generation({ gameweeks_played: 6 }), null).status)
       .toBe('current');
-  });
-
-  test('collapsed axes outrank staleness — it is what the user can see on screen', () => {
-    const p = fixtureOutlookProvenance(
-      generation({ axes_separated: false, gameweeks_played: 3 }),
-      11,
-    );
-    expect(p.status).toBe('axes_collapsed');
   });
 
   test('a bundle with no generation block admits it rather than staying silent', () => {

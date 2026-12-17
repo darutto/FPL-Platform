@@ -20,16 +20,14 @@
  * the reference and the new run, so nothing is called on thin evidence (the last
  * gameweeks of the data, or a window that is mostly blanks).
  *
- * The threshold is per axis. Attack bands are FPL's own FDR and move slowly; defence
- * bands blend in the opponent's recent form and move a lot, so one number cannot serve
- * both: measured on the 2026-27 bundle, 0.5 flagged 12 of 20 teams on attack and 19 of
- * 20 on defence. The values below flag roughly five teams a week on each axis. They are
- * tuned on one season's data and are meant to be revisited as more of it is played.
+ * One threshold for the whole board (SWING_THRESHOLD): every band is FPL's own FDR on
+ * both axes, so there is one scale. 0.8 is the former attack value; measured on the
+ * 2026-27 bundle it flags roughly five teams a week.
  *
  * Doubles and blanks are NOT swings: they are volume, not difficulty, and keep
  * their own markers. They only enter here through the fixture counts above.
  */
-import type { FixtureAxis, FixtureOutlookGW, TeamOutlook } from './types';
+import type { FixtureOutlookGW, TeamOutlook } from './types';
 
 /** Gameweeks of already-played fixtures that form the reference. */
 export const SWING_TRAILING = 5;
@@ -38,13 +36,11 @@ export const SWING_LOOKAHEAD = 10;
 /** Gameweeks, counted from the swing point, that make up the new run. */
 export const SWING_RUN = 5;
 /**
- * Smallest average change that counts as a swing, per axis. Whole-band averages over five
- * fixtures move in steps of 0.2, so both values are reachable exactly.
+ * Smallest average change that counts as a swing. One value for the whole board: both
+ * axes are FPL's FDR now, so there is one scale. Whole-band averages over five fixtures
+ * move in steps of 0.2, so 0.8 is reachable exactly.
  */
-export const SWING_THRESHOLDS: Record<FixtureAxis, number> = {
-  attack: 0.8,
-  defence: 1.6,
-};
+export const SWING_THRESHOLD = 0.8;
 /** Fewest fixtures allowed behind the reference and behind the new run. */
 export const SWING_MIN_FIXTURES = 3;
 
@@ -88,8 +84,6 @@ function bandsBetween(byGameweek: Map<number, FixtureOutlookGW>, from: number, t
 }
 
 export interface SwingOptions {
-  /** Picks the threshold when `threshold` is not given. Defaults to attack. */
-  axis: FixtureAxis;
   threshold: number;
   lookahead: number;
 }
@@ -105,7 +99,7 @@ export function findSwing(
   now: number,
   options: Partial<SwingOptions> = {},
 ): Swing | null {
-  const threshold = options.threshold ?? SWING_THRESHOLDS[options.axis ?? 'attack'];
+  const threshold = options.threshold ?? SWING_THRESHOLD;
   const lookahead = options.lookahead ?? SWING_LOOKAHEAD;
   const byGameweek = new Map(series.map((gw) => [gw.gameweek, gw]));
 
@@ -165,7 +159,7 @@ export function orderBySwing(
   now: number,
 ): SwingEntry[] {
   const entries: SwingEntry[] = teams.map((team) => {
-    const swing = findSwing(full.get(team.team_short) ?? team.series, now, { axis: team.axis });
+    const swing = findSwing(full.get(team.team_short) ?? team.series, now);
     const group: SwingGroup = swing ? (swing.direction === 'easier' ? 'easier' : 'harder') : 'stable';
     return { team, swing, group };
   });

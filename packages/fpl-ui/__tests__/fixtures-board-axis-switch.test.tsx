@@ -140,7 +140,7 @@ describe('the axis switcher changes what is on screen', () => {
    * it was where the switcher changed nothing whatsoever, not even a verdict
    * string.
    */
-  test('pressing the switcher changes the grid the reader sees', async () => {
+  test('pressing the switcher reaches the grid, and both axes show FPL\'s FDR', async () => {
     render(<FixturesBoard onAsk={() => {}} />);
     // Settle the live-gameweek lookup FIRST. If it lands mid-test it shifts
     // the visible window, and two grids would differ because the gameweeks
@@ -158,21 +158,10 @@ describe('the axis switcher changes what is on screen', () => {
     click(defenceButton());
     expect(defenceButton()).toHaveAttribute('aria-pressed', 'true');
 
-    if (REAL_SEASON_GENERATION?.gameweeks_played === 0) {
-      // A launch-day bundle has both axes on FDR by construction, so identical
-      // grids are CORRECT here and must not fail. What the reader is owed in
-      // that state is being told, which is the stamp's job -- so assert that
-      // instead of asserting a difference that should not exist yet.
-      expect(bandGrid()).toBe(attackBands);
-      expect(screen.getByTestId('fixture-provenance')).toHaveAttribute(
-        'data-status',
-        'season_start',
-      );
-      expect(screen.getByTestId('fixture-provenance-warning')).toBeInTheDocument();
-    } else {
-      expect(bandGrid()).not.toBe(attackBands);
-      expect(averages()).not.toBe(attackAverages);
-    }
+    // Policy (2026-12-16): both axes are FPL's FDR, so the grid is the same data
+    // on either side of the switch. A difference here means a form-blended band.
+    expect(bandGrid()).toBe(attackBands);
+    expect(averages()).toBe(attackAverages);
 
     // And back: the switch is a view over data, not a one-way mutation of it.
     // True in both states above.
@@ -203,8 +192,7 @@ describe('the provenance stamp', () => {
     // The comparison that makes the stamp more than a restatement of itself:
     // the number comes from the live FPL bootstrap, not from the file. This
     // test owns the WIRING; which caveat wins is the provenance module's own
-    // unit test (collapsed axes deliberately outrank staleness, because that
-    // is the one the reader can see on screen).
+    // unit test.
     mockFixtureStatus({ next_gw: 38, finished_gw: 37 });
     render(<FixturesBoard onAsk={() => {}} />);
 
@@ -214,17 +202,10 @@ describe('the provenance stamp', () => {
     const stamp = screen.getByTestId('fixture-provenance');
     expect(stamp).not.toHaveAttribute('data-status', 'current');
 
-    if (REAL_SEASON_GENERATION?.axes_separated) {
-      expect(stamp).toHaveAttribute('data-status', 'stale_gameweeks');
-      // 37 appears nowhere in the bundle -- it can only have come from the
-      // mocked live lookup.
-      expect(screen.getByTestId('fixture-provenance-warning')).toHaveTextContent('37');
-    } else {
-      // Collapsed axes outrank staleness by design.
-      expect(['season_start', 'axes_collapsed']).toContain(
-        stamp.getAttribute('data-status'),
-      );
-    }
+    expect(stamp).toHaveAttribute('data-status', 'stale_gameweeks');
+    // 37 appears nowhere in the bundle -- it can only have come from the
+    // mocked live lookup.
+    expect(screen.getByTestId('fixture-provenance-warning')).toHaveTextContent('37');
   });
 
   test('a failed live lookup degrades quietly instead of crying stale', async () => {

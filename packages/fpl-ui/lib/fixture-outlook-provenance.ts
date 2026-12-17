@@ -2,11 +2,10 @@
  * fixture-outlook-provenance — what the /fixtures board is allowed to claim
  * about its own data.
  *
- * The 2026-27 bundle shipped with `attack` and `defence` collapsed onto a
- * single signal, so the Ataque / Portería a cero switcher re-rendered
- * identical rows. It stayed that way six weeks. The footer did admit, in
- * prose, that the defence axis "se ajustará … en cuanto haya resultados" —
- * and nobody read it, which is exactly why a footer is not enough.
+ * Every band on the calendar is FPL's own FDR (decided 2026-12-16), so the
+ * stamp states the season, how many gameweeks are played and when the stored
+ * file was built, and warns only when the file is behind the league or does not
+ * declare that its bands equal FDR.
  *
  * Two rules carried over from the i74 zonal stamp, and they matter here for
  * the same reason:
@@ -21,31 +20,9 @@
 import type { FixtureOutlookGeneration } from './types';
 import { formatUtcDate } from './i18n/format';
 import { translate } from './i18n/dictionary';
-import { axisLabel } from './fixture-outlook-format';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locale';
 
-/**
- * Below this many played gameweeks the separation rests on a thin sample.
- *
- * Not a round number picked for feel. compute_rolling_strength blends a team's
- * own results against FPL's captured preseason rating with weight
- * w / (w + 3.0), where w is the decayed count of that team's matches AT ONE
- * VENUE — so roughly half the played gameweeks. Measured own-data share:
- *
- *   3 played -> 22%   5 -> 34%   10 -> 47%   19 -> 52%   38 -> 54%
- *
- * Under ~5 the defence axis is still mostly repeating FPL's preseason opinion,
- * which is why the stamp says so instead of calling the separation settled.
- */
-export const THIN_GAMEWEEKS = 5;
-
-export type FixtureOutlookProvenanceStatus =
-  | 'current'
-  | 'thin'
-  | 'season_start'
-  | 'axes_collapsed'
-  | 'stale_gameweeks'
-  | 'unknown';
+export type FixtureOutlookProvenanceStatus = 'current' | 'not_fdr' | 'stale_gameweeks' | 'unknown';
 
 export interface FixtureOutlookProvenance {
   status: FixtureOutlookProvenanceStatus;
@@ -96,20 +73,11 @@ export function fixtureOutlookProvenance(
   if (builtOn) parts.push(translate(locale, 'fx.prov.updated', { date: builtOn }));
   const label = `${parts.join(' · ')}.`;
 
-  // Order matters: the axes being identical is the thing the user can see on
-  // screen, so it outranks every other caveat.
-  if (!generation.axes_separated) {
-    return played === 0
-      ? {
-          status: 'season_start',
-          label,
-          warning: translate(locale, 'fx.prov.seasonStart'),
-        }
-      : {
-          status: 'axes_collapsed',
-          label,
-          warning: translate(locale, 'fx.prov.collapsed', { played }),
-        };
+  // Policy: every band is FPL's FDR. The bundle measures that itself
+  // (`bands_equal_fdr`, computed from its own output); a bundle that does not
+  // say so must not be presented as FPL's difficulty.
+  if (!generation.bands_equal_fdr) {
+    return { status: 'not_fdr', label, warning: translate(locale, 'fx.prov.notFdr') };
   }
 
   if (liveFinishedGameweek !== null && liveFinishedGameweek > played) {
@@ -117,14 +85,6 @@ export function fixtureOutlookProvenance(
       status: 'stale_gameweeks',
       label,
       warning: translate(locale, 'fx.prov.stale', { live: liveFinishedGameweek, played }),
-    };
-  }
-
-  if (played < THIN_GAMEWEEKS) {
-    return {
-      status: 'thin',
-      label,
-      warning: translate(locale, 'fx.prov.thin', { played }),
     };
   }
 
@@ -142,24 +102,18 @@ export function localReadTime(iso: string, now: Date, locale: Locale = DEFAULT_L
 
 /**
  * The board's caption says where the bands came from: FPL's FDR read at a stated
- * time (attack) plus the weekly model (defence), or the stored bundle alone when
- * there was no usable live read.
+ * time, or the stored bundle alone when there was no usable live read.
  */
 export function withLiveSource(
   provenance: FixtureOutlookProvenance,
   source: 'live' | 'bundle',
   fetchedAt: string | null,
-  generatedAt: string | null | undefined,
   locale: Locale = DEFAULT_LOCALE,
   now: Date = new Date(),
 ): FixtureOutlookProvenance {
   if (source === 'bundle' || !fetchedAt || Number.isNaN(Date.parse(fetchedAt))) {
     return { ...provenance, label: `${provenance.label} ${translate(locale, 'fx.prov.bundleOnly')}` };
   }
-  const date = formatGeneratedAt(generatedAt, locale);
-  const parts = [
-    translate(locale, 'fx.prov.liveFdr', { axis: axisLabel('attack', locale), when: localReadTime(fetchedAt, now, locale) }),
-  ];
-  if (date) parts.push(translate(locale, 'fx.prov.liveModel', { axis: axisLabel('defence', locale), date }));
-  return { ...provenance, label: `${provenance.label} ${parts.join(' · ')}.` };
+  const live = translate(locale, 'fx.prov.liveFdr', { when: localReadTime(fetchedAt, now, locale) });
+  return { ...provenance, label: `${provenance.label} ${live}.` };
 }

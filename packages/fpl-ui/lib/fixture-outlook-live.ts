@@ -11,15 +11,10 @@
  * What is live and what is not:
  *  - SCHEDULE (which opponent, which gameweek, double / blank gameweeks) is live
  *    on BOTH axes, so switching axis never shows different opponents.
- *  - ATTACK band of an unstarted fixture = FPL's own FDR for that side.
- *  - DEFENCE band of an unstarted fixture stays the bundle's (it needs the
- *    form model, which only the weekly export can run), looked up by
- *    team + opponent + venue and placed on the live schedule.
- *  - A fixture that has STARTED keeps the bundle's band on both axes: what was
- *    shown for played matches does not change retroactively. A gameweek that
- *    is partly played is drawn as one cell: its played fixtures at their bundle
- *    bands and its unplayed ones at live bands, combined like any double
- *    gameweek (rounded mean).
+ *  - EVERY band, on both axes, played fixtures included, is FPL's own FDR for
+ *    that side of the match (decided 2026-12-16). No bundle band is used, so
+ *    the board never mixes sources: it is all live FDR, or (when the live read
+ *    fails) all the stored bundle, whose bands are the same FDR as of its date.
  *  - class, runs, average and verdict are recomputed from the merged series
  *    with the shared engine (fixture-outlook-engine.ts). Runs, average and
  *    verdict look at the unplayed part of the season only (from the first
@@ -84,8 +79,6 @@ const AXES: FixtureAxis[] = ['attack', 'defence'];
 
 export const MIN_SAME_GAMEWEEK = 0.9;
 export const MIN_TEAM_SAME_GAMEWEEK = 0.5;
-const pairKey = (team: string, opponent: string, isHome: boolean) =>
-  `${team}|${opponent}|${isHome ? 'H' : 'A'}`;
 const validFdr = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5;
 
@@ -110,18 +103,6 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
     idToShort.set(team.team_id, team.team_short);
   }
   if (idToShort.size !== attackTeams.length) return null;
-
-  // Bundle bands per axis, by team + opponent + venue (one such fixture a season).
-  const bundleBand = {} as Record<FixtureAxis, Map<string, number>>;
-  for (const axis of AXES) {
-    const map = new Map<string, number>();
-    for (const team of bundle[axis].teams) {
-      for (const gw of team.series) {
-        for (const cell of gw.fixtures) map.set(pairKey(team.team_short, cell.opponent_short, cell.is_home), cell.band);
-      }
-    }
-    bundleBand[axis] = map;
-  }
 
   // Where the bundle plays each pairing (home|away -> gameweek), for the identity check.
   const bundleGameweek = new Map<string, number>();
@@ -148,9 +129,8 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
     if (!home || !away || home === away) return null;
     if (f.event === null) continue; // postponed: no gameweek to draw it in, nothing to check
     if (!Number.isInteger(f.event) || f.event < 1) return null;
-    const inBundle = bundleBand.attack.has(pairKey(home, away, true)) && bundleBand.attack.has(pairKey(away, home, false));
-    // FDR is needed wherever the band comes from FPL: unstarted fixtures, and any pair the bundle lacks.
-    if ((!f.started || !inBundle) && (!validFdr(f.team_h_difficulty) || !validFdr(f.team_a_difficulty))) return null;
+    // Every band is FPL's FDR, so every fixture needs a valid one (else keep the bundle, whole).
+    if (!validFdr(f.team_h_difficulty) || !validFdr(f.team_a_difficulty)) return null;
     const inBundleGw = bundleGameweek.get(`${home}|${away}`);
     if (inBundleGw !== undefined) {
       for (const t of [home, away]) known.set(t, (known.get(t) ?? 0) + 1);
@@ -185,10 +165,7 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
           return { gameweek, band: null, klass: 'blank', is_dgw: false, is_bgw: true, fixtures: [] };
         }
         const fixtures: FixtureOutlookCell[] = here.map((p) => {
-          const fromBundle = bundleBand[axis].get(pairKey(team.team_short, p.opponent, p.isHome));
-          // FPL's FDR for an unstarted attack cell, and for a pairing the bundle lacks on either axis.
-          const band = fromBundle === undefined || (!p.started && axis === 'attack') ? (p.fdr as number) : fromBundle;
-          return { opponent_short: p.opponent, is_home: p.isHome, band };
+          return { opponent_short: p.opponent, is_home: p.isHome, band: p.fdr as number };
         });
         const band = gameweekBand(fixtures.map((c) => c.band));
         return { gameweek, band, klass: classOf(band), is_dgw: here.length >= 2, is_bgw: false, fixtures };

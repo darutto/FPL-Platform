@@ -2,7 +2,7 @@
 jest.mock('@/lib/data/fixture-outlook-2026-27.json', () => jest.requireActual('./fixtures/fixture-outlook-2026-27.pinned.json'));
 
 import { buildRealSeasonOutlook } from '../lib/fixture-outlook-real';
-import { findSwing, orderBySwing, SWING_THRESHOLDS } from '../lib/fixture-swing';
+import { findSwing, orderBySwing, SWING_THRESHOLD } from '../lib/fixture-swing';
 import type { FixtureOutlookGW, TeamOutlook } from '../lib/types';
 
 /**
@@ -127,39 +127,32 @@ describe('findSwing', () => {
 describe('swing frequency on the pinned 2026-27 bundle', () => {
   const nows = [9, 12, 15, 18, 21, 24, 27];
 
-  test.each(['attack', 'defence'] as const)('%s: a swing is called for a minority of teams', (axis) => {
-    const meta = buildRealSeasonOutlook(axis);
-    const counts = nows.map((now) => meta.teams.filter((t) => findSwing(t.series, now, { axis })).length);
+  test('a swing is called for a minority of teams', () => {
+    const meta = buildRealSeasonOutlook('attack');
+    const counts = nows.map((now) => meta.teams.filter((t) => findSwing(t.series, now)).length);
     const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
-    // 0.5 flagged 12 (attack) and 19 (defence) of 20. The tuned thresholds must stay well under half.
     expect(mean).toBeGreaterThan(1);
     expect(mean).toBeLessThan(9);
     for (const c of counts) expect(c).toBeLessThan(14);
   });
 });
 
-describe('per-axis thresholds', () => {
-  test('the defaults are 0.8 for attack and 1.6 for defence', () => {
-    expect(SWING_THRESHOLDS).toEqual({ attack: 0.8, defence: 1.6 });
+describe('one threshold', () => {
+  test('the default is 0.8 for the whole board', () => {
+    expect(SWING_THRESHOLD).toBe(0.8);
   });
 
-  test('a change big enough for attack is not big enough for defence', () => {
-    // Reference 3.0, run from GW14 is 1,1,2,2,3 = 1.8: Δ -1.2.
+  test('a change of 1.2 is a swing; one of 0.6 is not', () => {
+    // Reference 3.0, run from GW14 is 1,1,2,2,3 = 1.8: change -1.2.
+    expect(findSwing(withPast(3, [3, 3, 3, 1, 1, 2, 2, 3, 3, 2]), NOW)?.gameweek).toBe(14);
+    // Run from GW14 is 2,2,3,3,3 = 2.6: change -0.4.
+    expect(findSwing(withPast(3, [3, 3, 3, 2, 2, 3, 3, 3, 3, 3]), NOW)).toBeNull();
+  });
+
+  test('an explicit threshold wins', () => {
     const series = withPast(3, [3, 3, 3, 1, 1, 2, 2, 3, 3, 2]);
-    expect(findSwing(series, NOW)?.gameweek).toBe(14); // attack by default
-    expect(findSwing(series, NOW, { axis: 'attack' })?.gameweek).toBe(14);
-    expect(findSwing(series, NOW, { axis: 'defence' })).toBeNull();
-  });
-
-  test('defence calls the swing once the change reaches 1.6', () => {
-    // Run from GW14 is 1,1,1,2,2 = 1.4: Δ -1.6.
-    const series = withPast(3, [3, 3, 3, 1, 1, 1, 2, 2, 3, 3]);
-    expect(findSwing(series, NOW, { axis: 'defence' })).toMatchObject({ gameweek: 14, direction: 'easier' });
-  });
-
-  test('an explicit threshold wins over the axis', () => {
-    const series = withPast(3, [3, 3, 3, 1, 1, 2, 2, 3, 3, 2]);
-    expect(findSwing(series, NOW, { axis: 'defence', threshold: 1.0 })?.gameweek).toBe(14);
+    expect(findSwing(series, NOW, { threshold: 1.5 })).toBeNull();
+    expect(findSwing(series, NOW, { threshold: 1.0 })?.gameweek).toBe(14);
   });
 });
 

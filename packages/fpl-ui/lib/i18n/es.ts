@@ -430,7 +430,7 @@ export const es = {
   'fx.league.title': 'Liga · orden por calendario',
   'fx.league.subtitle': 'Mejor calendario primero · FDR promedio {range}',
   'fx.footer':
-    'Calendario real desde la API oficial de FPL, sin datos inventados. El eje de ataque usa la dificultad FDR de FPL; el de portería a cero la ajusta por la forma atacante reciente del rival. El calendario del final de temporada se completará según la API lo vaya publicando.',
+    'Calendario real desde la API oficial de FPL, sin datos inventados. La dificultad es el FDR de FPL. El calendario del final de temporada se completará según la API lo vaya publicando.',
   'fx.dataNote': 'Nota sobre los datos',
   'fx.present.aria': 'Calendario en modo presentación',
   'fx.present.title': 'Calendario FDR',
@@ -541,23 +541,17 @@ export const es = {
 
   // --- The data stamp under the title ---
   'fx.prov.season': 'Temporada {season}',
-  'fx.prov.played': 'dificultad calculada con los resultados hasta la jornada {played}',
+  'fx.prov.played': '{played} jornadas jugadas',
   'fx.prov.noneYet': 'sin jornadas jugadas todavía',
   'fx.prov.updated': 'actualizado el {date}',
-  'fx.prov.liveFdr': "{axis}: FDR de FPL, {when}",
-  'fx.prov.liveModel': "{axis}: modelo del {date}",
+  'fx.prov.liveFdr': "Dificultad de FPL, {when}",
   'fx.prov.bundleOnly': "Calendario guardado, sin lectura de FPL.",
   'fx.prov.unknownLabel': 'Calendario real de la Premier League desde la API oficial de FPL.',
   'fx.prov.unknownWarn':
     '⚠ Estos datos no declaran cuándo ni cómo se generaron, así que no podemos decirte a qué jornada llegan.',
-  'fx.prov.seasonStart':
-    '⚠ Arranque de temporada: aún no hay resultados, así que Ataque y Portería a cero muestran la misma dificultad (el FDR de FPL). Los dos ejes se separan en cuanto se juegan jornadas.',
-  'fx.prov.collapsed':
-    '⚠ Ambos ejes muestran los mismos datos pese a haber {played} jornadas jugadas: este calendario está sin regenerar. Cambiar entre Ataque y Portería a cero no cambiará nada.',
+  'fx.prov.notFdr': '⚠ Este calendario no declara ser la dificultad de FPL.',
   'fx.prov.stale':
-    '⚠ La liga va por la jornada {live} y este calendario se calculó con {played}. Los últimos resultados aún no pesan en la dificultad de portería a cero.',
-  'fx.prov.thin':
-    '⚠ Muestra corta: {played} de 38 jornadas. Los dos ejes ya se separan, pero a estas alturas la dificultad de portería a cero todavía refleja sobre todo la valoración de pretemporada de FPL, no la forma real. Se afina con cada jornada que se juega.',
+    '⚠ La liga va por la jornada {live} y este calendario guardado llega a la {played}.',
 
   // --- Team verdicts. The Spanish templates are the backend's own wording: they are what the
   //     client recognises (fixtureVerdict) to show the English one; any other text passes through. ---

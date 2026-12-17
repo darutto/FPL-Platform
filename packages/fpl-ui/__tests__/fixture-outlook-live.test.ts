@@ -123,15 +123,41 @@ describe('an FDR change', () => {
     expect(t.verdict).toBe(buildVerdict(detectRuns(ahead), 'attack', ahead));
   });
 
-  test('defence keeps the bundle band for the same fixture', () => {
+  test('defence is FPL\'s FDR too: the same band as attack, not the bundle\'s defence band', () => {
     const merged = applyLiveSchedule(bundle(), live)!;
-    expect(cell(merged, 'defence', m.h, 20).band).toBe(defenceBand(m.h, m.a, true));
+    expect(cell(merged, 'defence', m.h, 20).band).toBe(now);
+    expect(cell(merged, 'defence', m.a, 20).band).toBe(3);
+    // The stale bundle defence bands differ from FDR in many cells, and none of them is drawn.
+    const stale = MATCHES.filter((x) => defenceBand(x.h, x.a, true) !== attackFdr(x.h, x.a, true));
+    expect(stale.length).toBeGreaterThan(100);
+    for (const x of stale.filter((y) => !same(y, m))) {
+      expect(cell(merged, 'defence', x.h, x.gw).band).toBe(attackFdr(x.h, x.a, true));
+    }
   });
 
-  test('a fixture that has started keeps its bundle band', () => {
+  test('a fixture that has started shows FPL\'s FDR as well, on both axes', () => {
     const early = find(2);
     const merged = applyLiveSchedule(bundle(), schedule({ fdr: () => [5, 5] }))!;
-    expect(cell(merged, 'attack', early.h, 2).band).toBe(attackFdr(early.h, early.a, true));
+    for (const axis of ['attack', 'defence'] as const) {
+      expect(cell(merged, axis, early.h, 2).band).toBe(5);
+      expect(cell(merged, axis, early.a, 2).band).toBe(5);
+    }
+  });
+
+  test('every cell of both axes equals FPL\'s FDR for that side of the match, whole season', () => {
+    const fdrOf = (x: Match, home: boolean) => attackFdr(x.h, x.a, home);
+    const merged = applyLiveSchedule(bundle(), schedule())!;
+    let checked = 0;
+    for (const axis of ['attack', 'defence'] as const) {
+      for (const x of MATCHES) {
+        const hs = cell(merged, axis, x.h, x.gw).fixtures.find((f) => f.opponent_short === x.a && f.is_home)!;
+        const as = cell(merged, axis, x.a, x.gw).fixtures.find((f) => f.opponent_short === x.h && !f.is_home)!;
+        expect(hs.band).toBe(fdrOf(x, true));
+        expect(as.band).toBe(fdrOf(x, false));
+        checked += 2;
+      }
+    }
+    expect(checked).toBe(380 * 2 * 2);
   });
 });
 
@@ -196,7 +222,7 @@ describe('a moved fixture', () => {
     expect(new Set(SHORTS.map((s) => team(merged, 'attack', s).series.map((g) => g.gameweek).join())).size).toBe(1);
   });
 
-  test('both axes show the same opponents after the move, and the moved fixture keeps its defence band', () => {
+  test('both axes show the same opponents after the move, and the moved fixture has the live FDR on both', () => {
     const merged = applyLiveSchedule(bundle(), live())!;
     for (const short of SHORTS) {
       const opp = (axis: FixtureAxis) =>
@@ -204,7 +230,7 @@ describe('a moved fixture', () => {
       expect(opp('attack')).toEqual(opp('defence'));
     }
     const c = cell(merged, 'defence', m.h, to).fixtures.find((f) => f.opponent_short === m.a)!;
-    expect(c.band).toBe(defenceBand(m.h, m.a, true));
+    expect(c.band).toBe(attackFdr(m.h, m.a, true));
   });
 
   test('a double gameweek is the rounded mean, ties to even (2 and 3 -> 2)', () => {
@@ -247,9 +273,9 @@ describe('a pairing the bundle does not have', () => {
       expect(cell(merged, axis, m.h, 32).band).toBe(2);
       expect(cell(merged, axis, m.a, 32).band).toBe(4);
     }
-    // every other cell on the defence axis is still the bundle's
+    // every other cell on the defence axis is FPL's FDR as well
     const other = find(33);
-    expect(cell(merged, 'defence', other.h, 33).band).toBe(defenceBand(other.h, other.a, true));
+    expect(cell(merged, 'defence', other.h, 33).band).toBe(attackFdr(other.h, other.a, true));
   });
   test('a rescheduled pairing the bundle lacks (moved to a gameweek where those teams had no match) is drawn live', () => {
     const m = find(35);
@@ -266,12 +292,13 @@ describe('a pairing the bundle does not have', () => {
 });
 
 describe('a partly played gameweek', () => {
-  test('one cell per team: the started fixture at its bundle band, the unstarted one at the live band', () => {
+  test('one cell per team: the started and the unstarted fixture both at the live FDR', () => {
     const gw = STARTED_UP_TO + 1;
     const [first, second] = MATCHES.filter((x) => x.gw === gw);
     const live = schedule({ started: (x) => x.gw <= STARTED_UP_TO || same(x, first), fdr: () => [5, 5] });
     const merged = applyLiveSchedule(bundle(), live)!;
-    expect(cell(merged, 'attack', first.h, gw).band).toBe(attackFdr(first.h, first.a, true));
+    expect(cell(merged, 'attack', first.h, gw).band).toBe(5);
+    expect(cell(merged, 'defence', first.h, gw).band).toBe(5);
     expect(cell(merged, 'attack', second.h, gw).band).toBe(5);
   });
 });

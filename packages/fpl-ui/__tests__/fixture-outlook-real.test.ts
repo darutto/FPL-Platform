@@ -4,10 +4,7 @@
  * runs the actual backend fixture_outlook.py engine — no algorithm duplicated
  * here).
  *
- * Includes the axis-separation guard. The equivalent invariant already existed
- * for the SYNTHETIC generator (fixture-outlook-mock.test.ts: "the two axes
- * differ") but was never applied to the real bundle, so a shipped bundle with
- * both axes collapsed onto one signal passed every test for six weeks.
+ * Includes the policy guard: every band is FPL's FDR on both axes.
  */
 import {
   buildRealSeasonOutlook,
@@ -74,27 +71,6 @@ describe('buildRealSeasonOutlook', () => {
 });
 
 /**
- * Measure axis separation the way the diagnosis did: how many of the 20 teams
- * come out with a different avg_band on the two axes. Deliberately computed
- * here from the rendered buckets rather than read from the bundle's metadata —
- * a guard that trusts the file's own self-description checks nothing.
- */
-function teamsWithDifferentBand(horizon: number): number {
-  const windowed = (axis: 'attack' | 'defence') => {
-    const full = buildRealSeasonOutlook(axis);
-    const first = fixtureGameweeks(full)[0];
-    return fixtureOutlookWindow(full, first, horizon).teams;
-  };
-  const attack = new Map(windowed('attack').map((t) => [t.team_short, t.avg_band]));
-  const defence = new Map(windowed('defence').map((t) => [t.team_short, t.avg_band]));
-  let differing = 0;
-  for (const [short, band] of attack) {
-    if (defence.get(short) !== band) differing += 1;
-  }
-  return differing;
-}
-
-/**
  * A bundle with no `generation` block at all is the pre-fix 2026-27 file: it
  * cannot say which season it describes, how many gameweeks it used, or whether
  * its axes are distinct. Fail with that sentence rather than a null deref, so
@@ -122,34 +98,24 @@ describe('the shipped bundle declares how it was built', () => {
     expect(gen.teams).toBe(20);
   });
 
-  test('its axes_separated claim matches what the bucket actually contains', () => {
-    const gen = requireGeneration();
-    const measured = REAL_SEASON_HORIZONS.some((h) => teamsWithDifferentBand(h) > 0);
-    expect(gen.axes_separated).toBe(measured);
-    // The bundle reports separation over its own full-season bucket; that key
-    // is whatever horizon it shipped, so read it rather than assume 5/8/10.
-    expect(gen.axis_separation_by_horizon[String(gen.source_horizon)]).toBeGreaterThanOrEqual(0);
-  });
-
   /**
-   * THE GUARD. Identical axes are correct at kickoff — no results exist, so the
-   * defence recipe has no form to refine FDR with — and stale the moment a
-   * gameweek has been played. The bundle's own gameweeks_played tells the two
-   * apart, so this fails on the obsolete case without failing a legitimate
-   * season-start export.
+   * THE POLICY GUARD (Leo, 2026-12-16): every band is FPL's FDR on both axes.
+   * The two axes are the same data, cell by cell and team by team, and the
+   * bundle says so itself (`bands_equal_fdr`, measured by the exporter against
+   * the FDR of the input fixtures, which also fails the run when it is false).
+   * A form-blended defence axis, or a bundle that does not declare the policy,
+   * fails here.
    */
-  test('once gameweeks have been played, the two axes must be different signals', () => {
+  test('both axes carry the same band in every cell, and the bundle declares bands_equal_fdr', () => {
     const gen = requireGeneration();
-    if (gen.gameweeks_played === 0) {
-      expect(gen.source).toBe('season_start');
-      return;
-    }
-    const perHorizon = REAL_SEASON_HORIZONS.map((h) => `J${h}=${teamsWithDifferentBand(h)}`);
-    expect(
-      `${gen.gameweeks_played} gameweeks played, teams differing per horizon: ` +
-        `${perHorizon.join(', ')}`,
-    ).not.toContain('J5=0, J8=0, J10=0');
-    expect(REAL_SEASON_HORIZONS.some((h) => teamsWithDifferentBand(h) > 0)).toBe(true);
+    expect(gen.bands_equal_fdr).toBe(true);
+    expect(gen.fdr_mismatches).toBe(0);
+    const attack = buildRealSeasonOutlook('attack');
+    const defence = buildRealSeasonOutlook('defence');
+    const cells = (m: typeof attack) =>
+      m.teams.map((t) => [t.team_short, t.series.map((g) => [g.gameweek, g.fixtures.map((f) => [f.opponent_short, f.is_home, f.band])])]);
+    expect(cells(defence)).toEqual(cells(attack));
+    for (const t of attack.teams) expect(t.avg_band).toBe(defence.teams.find((d) => d.team_short === t.team_short)!.avg_band);
   });
 });
 

@@ -1,16 +1,9 @@
-"""The /fixtures bundle must be able to describe its own degraded mode.
+"""The /fixtures bundle is FPL's own difficulty (FDR) on both axes, and says so.
 
-Background: the shipped 2026-27 bundle was exported on launch day, when no
-results existed, so `_defence_overlay_bands` had no rolling form to refine FDR
-with and both axes banded from the same signal. The file that came out was
-structurally perfect -- 20 teams, 3 horizons, valid runs and verdicts -- and
-said nothing at all about having collapsed the two axes into one. It shipped
-that way for six weeks and the Ataque / Porteria a cero switcher did nothing.
-
-These tests pin the two measurements the whole guard chain rests on:
-`gameweeks_played` (which distinguishes a legitimate season-start bundle from
-a stale one) and `axis_separation` (which must be read off the OUTPUT, never
-off the code path that produced it).
+Policy (Leo, 2026-12-16): every band on the calendar is FPL's FDR, attack and
+defence, for every team and gameweek. These tests pin that the claim is
+MEASURED from the output (`fdr_mismatches`), that a bundle with any other band
+cannot ship (exit 1), and the generation block the card stamps itself from.
 """
 from __future__ import annotations
 
@@ -69,11 +62,7 @@ class TestSeasonPaths:
         assert exporter.out_path_for("2026-2027").endswith("fixture-outlook-2026-27.json")
         assert exporter.out_path_for("2025-2026").endswith("fixture-outlook-2025-26.json")
 
-    def test_the_pin_is_only_a_default_and_still_points_where_it_did(self):
-        # SEASON is deliberately decoupled from the season registry rollover.
-        # --season must be able to target another season WITHOUT moving it.
-        assert exporter.SEASON == "2025-2026"
-        assert exporter._OUT_PATH == exporter.out_path_for("2025-2026")
+    def test_the_export_targets_the_live_season_file(self):
         assert exporter._OUT_PATH_NEW == exporter.out_path_for("2026-2027")
 
 
@@ -109,63 +98,78 @@ class TestGameweeksPlayed:
         assert exporter.gameweeks_played(pd.DataFrame([{"event_id": 1}])) == 0
 
 
-class TestAxisSeparation:
-    def test_identical_axes_measure_zero(self):
-        bands = {"ARS": 2.4, "MCI": 2.0, "BUR": 3.8}
-        counts = exporter.axis_separation(_out(bands, bands))
-        assert counts == {str(_HORIZON): 0}
+def _frames():
+    teams = pd.DataFrame([
+        {"team_id": 1, "short_name": "ARS", "name": "Arsenal"},
+        {"team_id": 2, "short_name": "MCI", "name": "Man City"},
+    ])
+    fixtures = pd.DataFrame([
+        {"event_id": 1, "team_h": 1, "team_a": 2, "team_h_difficulty": 4, "team_a_difficulty": 2,
+         "team_h_score": 1, "team_a_score": 0, "finished": True},
+    ])
+    return teams, fixtures
 
-    def test_counts_teams_not_fixtures_and_matches_by_short_name(self):
-        attack = {"ARS": 2.4, "MCI": 2.0, "BUR": 3.8}
-        defence = {"BUR": 3.8, "ARS": 2.6, "MCI": 2.0}  # reordered; only ARS moved
-        counts = exporter.axis_separation(_out(attack, defence))
-        assert counts == {str(_HORIZON): 1}
 
-    def test_the_flag_is_measured_from_the_output_not_from_the_code_path(self):
-        # A run that CLAIMS to be the separating recipe but produced identical
-        # axes must still report axes_separated=False. Reading the flag off
-        # `source` would make it a restatement of the caller's intention.
-        bands = {"ARS": 2.4, "MCI": 2.0}
+def _cell_out(ars_band: int, mci_band: int, defence_ars_band: int | None = None) -> dict:
+    def bucket(a, m):
+        return {"horizon": 1, "teams": [
+            {"team_short": "ARS", "series": [{"gameweek": 1, "fixtures": [
+                {"opponent_short": "MCI", "is_home": True, "band": a}]}]},
+            {"team_short": "MCI", "series": [{"gameweek": 1, "fixtures": [
+                {"opponent_short": "ARS", "is_home": False, "band": m}]}]},
+        ]}
+    return {"attack": {"1": bucket(ars_band, mci_band)},
+            "defence": {"1": bucket(defence_ars_band or ars_band, mci_band)}}
+
+
+class TestFdrMismatches:
+    def test_a_bundle_equal_to_fdr_on_both_axes_has_none(self):
+        teams, fixtures = _frames()
+        assert exporter.fdr_mismatches(_cell_out(4, 2), teams, fixtures) == 0
+
+    def test_one_wrong_attack_band_is_counted(self):
+        teams, fixtures = _frames()
+        assert exporter.fdr_mismatches(_cell_out(3, 2), teams, fixtures) == 2  # attack + defence copy
+
+    def test_a_defence_band_that_is_not_fdr_is_counted(self):
+        # The old form blend: attack = FDR but defence moved. Must be caught.
+        teams, fixtures = _frames()
+        assert exporter.fdr_mismatches(_cell_out(4, 2, defence_ars_band=5), teams, fixtures) == 1
+
+    def test_both_sides_of_the_match_are_checked(self):
+        teams, fixtures = _frames()
+        assert exporter.fdr_mismatches(_cell_out(4, 5), teams, fixtures) == 2
+
+    def test_the_flag_is_measured_not_claimed(self):
+        out = _out({"ARS": 2.4}, {"ARS": 2.4})
         meta = exporter.build_generation_meta(
-            _out(bands, bands), season="2026-2027", source="recipe", played=3
+            out, season="2026-2027", source="fpl_fdr", played=3, mismatches=2
         )
-        assert meta["axes_separated"] is False
-        assert meta["source"] == "recipe"
-        assert meta["gameweeks_played"] == 3
-        assert meta["season_label"] == "2026-27"
-        assert meta["teams"] == 2
-
-    def test_a_separating_run_reports_the_per_horizon_counts(self):
-        attack = {"ARS": 2.4, "MCI": 2.0}
-        defence = {"ARS": 3.0, "MCI": 1.5}
+        assert meta["bands_equal_fdr"] is False and meta["fdr_mismatches"] == 2
         meta = exporter.build_generation_meta(
-            _out(attack, defence), season="2026-2027", source="recipe", played=3
+            out, season="2026-2027", source="fpl_fdr", played=3, mismatches=0
         )
-        assert meta["axes_separated"] is True
-        assert meta["axis_separation_by_horizon"] == {str(_HORIZON): 2}
+        assert meta["bands_equal_fdr"] is True
+        assert "axes_separated" not in meta and "axis_separation_by_horizon" not in meta
+        assert meta["season_label"] == "2026-27" and meta["gameweeks_played"] == 3
 
     def test_generated_at_is_an_instant_not_a_placeholder(self):
-        bands = {"ARS": 2.4}
         meta = exporter.build_generation_meta(
-            _out(bands, bands), season="2026-2027", source="season_start", played=0
+            _out({"ARS": 2.4}, {"ARS": 2.4}), season="2026-2027", source="fpl_fdr",
+            played=0, mismatches=0,
         )
-        assert meta["generated_at"].endswith("Z")
-        assert len(meta["generated_at"]) == 20
+        assert meta["generated_at"].endswith("Z") and len(meta["generated_at"]) == 20
 
 
-@pytest.mark.parametrize("season", ["2025-2026", "2026-2027"])
-def test_data_root_follows_the_historical_root_override(season, monkeypatch, tmp_path):
-    """A workflow syncing R2 into a scratch root must feed BOTH this script's
-    frames and compute_rolling_strength from that same root."""
-    monkeypatch.setenv("FPL_HISTORICAL_ROOT", str(tmp_path))
-    root = exporter.data_root(season)
-    assert root == os.path.join(str(tmp_path), "seasons", season, "parquet_merged")
-
-# ---------------------------------------------------------------------------
-# The output-side guard and the argument combinations, added after an
-# independent verification pass pointed out that measuring `axes_separated`
-# and then shipping the bundle regardless left the loop open.
-# ---------------------------------------------------------------------------
+def test_the_engine_bands_both_axes_from_fdr_alone():
+    """End to end through the real engine: build_fdr_bootstraps -> bands."""
+    teams, fixtures = _frames()
+    boots = exporter.build_fdr_bootstraps(teams, fixtures)
+    out = {}
+    for axis in exporter.AXES:
+        out[axis] = {"1": exporter.fixture_outlook.get_all_team_outlooks(
+            boots[0], axis=axis, horizon=1, _max_horizon=1)}
+    assert exporter.fdr_mismatches(out, teams, fixtures) == 0
 
 
 def _parse(argv, monkeypatch):
@@ -173,133 +177,57 @@ def _parse(argv, monkeypatch):
     return exporter.parse_args()
 
 
-def test_season_start_refuses_a_season_rather_than_ignoring_it(monkeypatch):
-    """--season-start reads the live API, which only serves the current season.
-
-    Accepting --season there would stamp one season's name onto another
-    season's data. Silently ignoring it is the same bug one step quieter.
-    """
+def test_only_the_live_season_is_accepted(monkeypatch):
+    # The live API serves the current season only; another key would stamp one
+    # season's name onto another season's data.
     with pytest.raises(SystemExit):
-        _parse(["--season", "2025-2026", "--season-start"], monkeypatch)
-
-
-def test_season_defaults_to_the_pin_without_hardcoding_it_at_parse_time(monkeypatch):
-    """--season parses as None so the season-start conflict is detectable.
-
-    main() resolves it to SEASON. If this ever became `default=SEASON` again,
-    the conflict check above could not tell "passed explicitly" from
-    "defaulted" and would fire on every --season-start run.
-    """
-    assert _parse([], monkeypatch).season is None
+        _parse(["--season", "2025-2026"], monkeypatch)
     assert _parse(["--season", "2026-2027"], monkeypatch).season == "2026-2027"
+    assert not hasattr(_parse([], monkeypatch), "require_separated_axes")
 
 
-def test_require_separated_axes_is_off_by_default(monkeypatch):
-    """A legitimate season-start bundle IS collapsed and must still build."""
-    assert _parse([], monkeypatch).require_separated_axes is False
-    assert _parse(["--require-separated-axes"], monkeypatch).require_separated_axes is True
-
-
-def test_the_output_guard_reads_the_same_measurement_the_bundle_carries():
-    """The flag the workflow exits on is the one stamped into the file.
-
-    Two separate notions of "separated" -- one for the gate, one for the
-    stamp -- is how a bundle ends up passing CI while telling the reader
-    something else.
-    """
-    collapsed = _out({"ARS": 2.5, "MCI": 2.0}, {"ARS": 2.5, "MCI": 2.0})
-    meta = exporter.build_generation_meta(
-        collapsed, season="2026-2027", source="season_start", played=0
-    )
-    assert meta["axes_separated"] is False
-    assert exporter.axis_separation(collapsed) == meta["axis_separation_by_horizon"]
-
-    separated = _out({"ARS": 2.5, "MCI": 2.0}, {"ARS": 3.5, "MCI": 2.0})
-    meta = exporter.build_generation_meta(
-        separated, season="2026-2027", source="recipe", played=3
-    )
-    assert meta["axes_separated"] is True
-    assert exporter.axis_separation(separated) == meta["axis_separation_by_horizon"]
-
-def _stub_export(monkeypatch, tmp_path, *, defence_bands, argv, horizon=_HORIZON):
-    """Drive main() with the engine stubbed, so the exit path is the subject.
-
-    Only the two expensive edges are replaced -- the parquet read and the
-    outlook engine. Everything between them (metadata assembly, the
-    measurement, the exit decision, the file write) is the real code.
-    """
+def _stub_export(monkeypatch, tmp_path, *, bad_band=False, argv=(), horizon=_HORIZON):
+    """Drive main() with the live read and the engine stubbed, so the exit path
+    is the subject. Metadata assembly, the FDR measurement and the exit
+    decision are the real code."""
+    teams = pd.DataFrame([{"team_id": 1, "short_name": "ARS", "name": "Arsenal"},
+                          {"team_id": 2, "short_name": "MCI", "name": "Man City"}])
     fixtures_df = pd.DataFrame(
-        [{"event_id": 1, "team_h": 1, "team_a": 2,
+        [{"event_id": 1, "team_h": 1, "team_a": 2, "team_h_difficulty": 3, "team_a_difficulty": 3,
           "team_h_score": 1, "team_a_score": 0, "finished": True}]
     )
-    monkeypatch.setattr(
-        exporter, "_load_frames", lambda season: (pd.DataFrame(), fixtures_df)
-    )
-    monkeypatch.setattr(
-        exporter, "build_recipe_bootstraps",
-        lambda teams_df, fixtures_df, season: ({"axis": "attack"}, {"axis": "defence"}),
-    )
-    monkeypatch.setattr(
-        exporter, "full_season_horizon", lambda fixtures_df: horizon
-    )
-    series = [{"gameweek": gw} for gw in range(1, horizon + 1)]
-    monkeypatch.setattr(
-        exporter.fixture_outlook, "get_all_team_outlooks",
-        lambda boot, axis, horizon, _max_horizon=None: {
-            "horizon": horizon,
-            "teams": [
-                {"team_short": "ARS",
-                 "avg_band": defence_bands if axis == "defence" else 2.0,
-                 "series": series},
-            ]
-        },
-    )
+    monkeypatch.setattr(exporter, "_load_live_frames", lambda: (teams, fixtures_df))
+    monkeypatch.setattr(exporter, "full_season_horizon", lambda f: horizon)
+
+    def outlooks(boot, axis, horizon, _max_horizon=None):
+        series = [{"gameweek": gw, "fixtures": []} for gw in range(1, horizon + 1)]
+        series[0]["fixtures"] = [{"opponent_short": "MCI", "is_home": True,
+                                  "band": 5 if (bad_band and axis == "defence") else 3}]
+        return {"horizon": horizon, "teams": [{"team_short": "ARS", "avg_band": 3.0, "series": series}]}
+
+    monkeypatch.setattr(exporter.fixture_outlook, "get_all_team_outlooks", outlooks)
     out_path = tmp_path / "bundle.json"
     monkeypatch.setattr(
-        "sys.argv",
-        ["export_real_season_fixture_outlook.py", "--out", str(out_path), *argv],
+        "sys.argv", ["export_real_season_fixture_outlook.py", "--out", str(out_path), *argv]
     )
     return out_path
 
 
-def test_require_separated_axes_exits_nonzero_on_a_collapsed_bundle(
-    monkeypatch, tmp_path
-):
-    """The output-side gate. Without this the shipped incident repeats exactly:
-    every precondition satisfied, a collapsed file written, exit 0, uploaded."""
-    out_path = _stub_export(
-        monkeypatch, tmp_path, defence_bands=2.0, argv=["--require-separated-axes"]
-    )
+def test_a_bundle_with_a_band_that_is_not_fdr_exits_nonzero(monkeypatch, tmp_path):
+    """The output-side gate, always on. Written anyway: you cannot diagnose a
+    bundle you cannot open."""
+    out_path = _stub_export(monkeypatch, tmp_path, bad_band=True)
     with pytest.raises(SystemExit) as excinfo:
         exporter.main()
     assert excinfo.value.code == 1
-    # Written anyway, on purpose: you cannot diagnose a bundle you cannot open.
-    assert out_path.exists()
-    assert json.loads(out_path.read_text(encoding="utf-8"))["generation"][
-        "axes_separated"
-    ] is False
+    assert json.loads(out_path.read_text(encoding="utf-8"))["generation"]["bands_equal_fdr"] is False
 
 
-def test_require_separated_axes_lets_a_genuinely_separated_bundle_through(
-    monkeypatch, tmp_path
-):
-    out_path = _stub_export(
-        monkeypatch, tmp_path, defence_bands=4.0, argv=["--require-separated-axes"]
-    )
+def test_a_bundle_equal_to_fdr_builds(monkeypatch, tmp_path):
+    out_path = _stub_export(monkeypatch, tmp_path)
     exporter.main()  # must not raise
-    assert json.loads(out_path.read_text(encoding="utf-8"))["generation"][
-        "axes_separated"
-    ] is True
-
-
-def test_without_the_flag_a_collapsed_bundle_still_builds(monkeypatch, tmp_path):
-    """Season start is legitimately collapsed. The gate is opt-in for that
-    reason, and the bundle still declares the mode either way."""
-    out_path = _stub_export(monkeypatch, tmp_path, defence_bands=2.0, argv=[])
-    exporter.main()  # must not raise
-    assert json.loads(out_path.read_text(encoding="utf-8"))["generation"][
-        "axes_separated"
-    ] is False
+    gen = json.loads(out_path.read_text(encoding="utf-8"))["generation"]
+    assert gen["bands_equal_fdr"] is True and gen["source"] == "fpl_fdr"
 
 # ---------------------------------------------------------------------------
 # Coverage: the bundle must span the season, not a window measured from the
@@ -338,7 +266,7 @@ class TestCoverageMetadata:
                 team["series"] = short
 
         meta = exporter.build_generation_meta(
-            out, season="2026-2027", source="recipe", played=3
+            out, season="2026-2027", source="fpl_fdr", played=3, mismatches=0
         )
         assert meta["source_horizon"] == _HORIZON      # what was asked for
         assert meta["covers_gameweeks"] == [1, 3]      # what actually shipped
@@ -350,7 +278,7 @@ class TestCoverageMetadata:
         out["attack"]["10"] = out["attack"][str(_HORIZON)]
         with pytest.raises(AssertionError, match="exactly one exported bucket"):
             exporter.build_generation_meta(
-                out, season="2026-2027", source="recipe", played=3
+                out, season="2026-2027", source="fpl_fdr", played=3, mismatches=0
             )
 
 
@@ -403,8 +331,7 @@ def test_a_bundle_too_short_for_the_largest_selector_is_refused(monkeypatch, tmp
     structurally perfect file that runs out of columns on screen.
     """
     out_path = _stub_export(
-        monkeypatch, tmp_path, defence_bands=4.0, argv=[],
-        horizon=exporter.MIN_EXPORTED_GAMEWEEKS - 1,
+        monkeypatch, tmp_path, horizon=exporter.MIN_EXPORTED_GAMEWEEKS - 1,
     )
     with pytest.raises(SystemExit) as excinfo:
         exporter.main()
@@ -415,8 +342,7 @@ def test_a_bundle_too_short_for_the_largest_selector_is_refused(monkeypatch, tmp
 
 def test_a_bundle_that_clears_the_floor_builds(monkeypatch, tmp_path):
     out_path = _stub_export(
-        monkeypatch, tmp_path, defence_bands=4.0, argv=[],
-        horizon=exporter.MIN_EXPORTED_GAMEWEEKS,
+        monkeypatch, tmp_path, horizon=exporter.MIN_EXPORTED_GAMEWEEKS,
     )
     exporter.main()  # must not raise
     meta = json.loads(out_path.read_text(encoding="utf-8"))["generation"]

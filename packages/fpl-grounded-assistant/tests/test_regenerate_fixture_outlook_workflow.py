@@ -67,3 +67,24 @@ def test_auto_merge_is_enabled_only_behind_the_diff_guard():
 def test_only_the_bundle_files_are_staged():
     text = _text()
     assert "git add -- packages/fpl-ui/lib/data/fixture-outlook-*.json" in text
+
+
+def test_the_bundle_is_built_from_fpl_alone_no_store_no_r2_no_preflight():
+    """G2: every band is FPL's FDR, so the build needs nothing the owned store
+    provides. A step that syncs R2 or checks store freshness would reintroduce a
+    prerequisite the board no longer has."""
+    text = _text()
+    for forbidden in ("owned_store_sync", "OWNED_STORE_R2", "FPL_HISTORICAL_ROOT",
+                      "preflight_fixture_outlook", "--require-separated-axes"):
+        assert forbidden not in text, forbidden
+    assert "export_real_season_fixture_outlook.py" in text
+
+
+def test_the_export_gate_is_the_fdr_policy_not_axis_separation():
+    script = os.path.join(os.path.dirname(__file__), "..", "scripts",
+                          "export_real_season_fixture_outlook.py")
+    src = open(script, encoding="utf-8").read()
+    assert "fdr_mismatches" in src and "bands_equal_fdr" in src
+    for forbidden in ("axes_separated", "axis_separation", "compute_rolling_strength",
+                      "_defence_overlay_bands", "fpl_historical", "FPL_HISTORICAL_ROOT"):
+        assert forbidden not in src, forbidden

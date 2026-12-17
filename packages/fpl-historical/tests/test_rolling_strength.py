@@ -312,3 +312,13 @@ class TestRealSeasonSanity:
         for team_id, fields in result.items():
             for f in STRENGTH_FIELDS:
                 assert fields[f] > 0
+
+
+def test_percentile_rank_ties_share_one_rank():
+    from fpl_historical.rolling_strength import _percentile_rank
+
+    # All equal (FPL publishes 0 for every club): everyone neutral, not table order.
+    assert _percentile_rank({1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0}) == {1: 0.5, 2: 0.5, 3: 0.5, 4: 0.5}
+    # Partial tie shares the mean position; distinct values are unchanged.
+    assert _percentile_rank({1: 1.0, 2: 2.0, 3: 2.0, 4: 3.0}) == {1: 0.0, 2: 0.5, 3: 0.5, 4: 1.0}
+    assert _percentile_rank({1: 5.0, 2: 1.0, 3: 3.0}) == {2: 0.0, 3: 0.5, 1: 1.0}

@@ -131,7 +131,8 @@ describe('the /fixtures board', () => {
       expect(strings.some((s) => s.includes(expected))).toBe(true);
     }
     expect(strings.some((s) => /^Best fixtures first · average FDR GW\d+–GW\d+$/.test(s))).toBe(true);
-    expect(strings.some((s) => /^⚠ /.test(s))).toBe(true); // the data warning is there, in English (checked above)
+    // No thin-sample warning any more: the bands are FPL's FDR, not a model that needs played gameweeks.
+    expect(strings.some((s) => /^⚠ /.test(s))).toBe(false);
     expect(shape(container)).toMatchSnapshot();
   });
 

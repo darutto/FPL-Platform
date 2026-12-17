@@ -1,18 +1,13 @@
 name: Regenerate /fixtures outlook bundle
 
-# Re-runs export_real_season_fixture_outlook.py's DEFAULT (recipe) path over a
-# season's owned-store parquet, producing a bundle whose two axes are actually
-# separate signals.
+# Rebuilds the stored /fixtures bundle from FPL's own fixtures endpoint: every
+# band, attack and defence, is FPL's official difficulty (FDR). Leo, 2026-12-16.
+# No owned store, no R2, no form data: nothing here reads or writes either.
 #
-# Why a workflow rather than "someone runs it locally": the 2026-27 bundle
-# shipped in a degraded season-start mode (both axes = FDR, so the
-# Ataque / Porteria a cero switcher re-rendered identical data) and stayed
-# that way for six weeks, because the only trigger for regenerating it was
-# somebody remembering. The parquet it needs lives in R2, not on any laptop
-# and not in git, so the real path is the one with the credentials on it.
-#
-# READ-ONLY against R2: it syncs down, never publishes, never touches the
-# season pointer, and never bumps current_season.
+# The stored bundle is the FALLBACK. The board and the player strip read FPL's
+# FDR live (/api/fpl-fixtures-fdr) and use this file only when that read fails,
+# so a stale bundle is a lesser problem than before, but it must still be
+# fresh enough to be a fair fallback, hence the schedule below.
 #
 # It DOES deliver the bundle to the repo: as a PR on bot/fixture-outlook, never
 # a push to main. Until 2026-10-28 it stopped at upload-artifact, so every
@@ -26,8 +21,8 @@ name: Regenerate /fixtures outlook bundle
 # from 2026-11-02 to 2026-12-15: every weekly run was green, the PR sat open,
 # and the board showed bands through GW8 while the league was at GW15. So the
 # PR now merges itself, but only when ALL of these hold:
-#   * the earlier steps passed (preflight against the live gameweek, and
-#     --require-separated-axes on the output),
+#   * the export passed (it exits non-zero unless every band of both axes
+#     equals FPL's FDR for that fixture),
 #   * the PR touches only packages/fpl-ui/lib/data/fixture-outlook-*.json
 #     (scripts/fixture_outlook_guard.py diff-guard), and
 #   * the repository's required checks are green (GitHub enforces that; see
@@ -39,9 +34,11 @@ name: Regenerate /fixtures outlook bundle
 # independent of whether this workflow ran or succeeded.
 
 on:
-  # Weekly, Mondays 07:00 UTC -- after the gameweek closes, and after the two
-  # store refreshes are scheduled for (owned 06:00, tactical 06:30) so this
-  # reads what they published rather than racing them.
+  # Weekly, Mondays 07:00 UTC -- after the gameweek closes. Until 2026-12-16
+  # this also had to follow the owned-store refresh (06:00) and the tactical
+  # refresh (06:30), because the bundle was built from that store. It no longer
+  # reads the store, so it does not wait for them; the time is kept only so the
+  # weekly rhythm does not move.
   #
   # A schedule is the whole point. The tool built to close the "somebody has to
   # remember" hole cannot itself be triggered by somebody remembering. That is
@@ -53,7 +50,7 @@ on:
   workflow_dispatch:
     inputs:
       season:
-        description: "Season key; blank = the registry's current_season"
+        description: "Unused; the export always targets the live season"
         required: false
         default: ""
 
@@ -95,86 +92,9 @@ jobs:
             boto3 \
             pyyaml
 
-      # The cron supplies no input, so resolve the season from the registry --
-      # the single source of truth this repo already keeps. Reading it rather
-      # than hardcoding a key is what stops this workflow becoming the next
-      # thing that quietly targets last season.
-      - name: Resolve season
-        id: season
-        run: |
-          KEY="${{ github.event.inputs.season }}"
-          if [ -z "$KEY" ]; then
-            KEY=$(PYTHONPATH=packages/fpl-data-core python -c \
-              "from fpl_data_core.season_registry import CURRENT_SEASON; print(CURRENT_SEASON)")
-          fi
-          echo "Regenerating season: $KEY"
-          echo "key=$KEY" >> "$GITHUB_OUTPUT"
-
-      - name: Sync owned store from R2 (download only)
-        env:
-          OWNED_STORE_R2_ENDPOINT: ${{ secrets.OWNED_STORE_R2_ENDPOINT }}
-          OWNED_STORE_R2_BUCKET: ${{ secrets.OWNED_STORE_R2_BUCKET }}
-          OWNED_STORE_R2_ACCESS_KEY_ID: ${{ secrets.OWNED_STORE_R2_ACCESS_KEY_ID }}
-          OWNED_STORE_R2_SECRET_ACCESS_KEY: ${{ secrets.OWNED_STORE_R2_SECRET_ACCESS_KEY }}
-          OWNED_STORE_R2_PREFIX: ${{ secrets.OWNED_STORE_R2_PREFIX }}
-          FPL_HISTORICAL_ROOT: ${{ github.workspace }}/_r2_scratch/owned
-        run: |
-          python packages/fpl-grounded-assistant/fpl_grounded_assistant/owned_store_sync.py \
-            sync --season "${{ steps.season.outputs.key }}"
-
-      # How far the REAL league has got. The preflight compares the parquet
-      # against this, so "the source stopped advancing" is an alarm instead of
-      # a bundle that keeps cheerfully re-exporting the same three gameweeks.
-      #
-      # This matters more than it looks: owned-store-refresh.yml's cron is
-      # PAUSED (incident 2026-09-06) and nothing else writes that store, so the
-      # parquet only moves when a human dispatches it. Without this check a
-      # weekly regen would faithfully reproduce a frozen gameweeks_played
-      # forever and the thin-sample notice would never clear.
-      - name: Read the live gameweek
-        id: live
-        run: |
-          FINISHED=$(python -c "
-          import json, urllib.request
-          with urllib.request.urlopen(
-              'https://fantasy.premierleague.com/api/bootstrap-static/', timeout=30
-          ) as r:
-              events = json.load(r).get('events', [])
-          done = [e['id'] for e in events if e.get('finished')]
-          print(max(done) if done else 0)")
-          echo "Live FPL reports $FINISHED finished gameweek(s)"
-          echo "finished_gw=$FINISHED" >> "$GITHUB_OUTPUT"
-
-      # Stop before building anything if the inputs cannot support the recipe.
-      # compute_rolling_strength needs FINAL results (both scores + finished)
-      # and FPL's captured strength ratings as the cold-start fallback.
-      #
-      # Note what this does and does not prove. Without results the recipe
-      # still SEPARATES the axes -- measured, because the rolling model falls
-      # back to captured FPL ratings that differ per team. What it loses is
-      # any dependence on form. So the preflight is not preventing a visible
-      # collapse; it is preventing a bundle that looks fine and means nothing.
-      # The output-side check lives on the build step below.
-      - name: Preflight — can this season actually feed the recipe?
-        env:
-          FPL_HISTORICAL_ROOT: ${{ github.workspace }}/_r2_scratch/owned
-        run: |
-          python scripts/preflight_fixture_outlook.py \
-            --season "${{ steps.season.outputs.key }}" \
-            --live-finished-gw "${{ steps.live.outputs.finished_gw }}"
-
-      # --require-separated-axes is the output-side half of the guard: the
-      # preflight judged the inputs, this judges the artifact. A run that
-      # satisfies every precondition and still emits a collapsed bundle fails
-      # here instead of being uploaded, which is the shape of the incident
-      # that started this.
       - name: Regenerate the bundle
-        env:
-          FPL_HISTORICAL_ROOT: ${{ github.workspace }}/_r2_scratch/owned
         run: |
-          python packages/fpl-grounded-assistant/scripts/export_real_season_fixture_outlook.py \
-            --season "${{ steps.season.outputs.key }}" \
-            --require-separated-axes
+          python packages/fpl-grounded-assistant/scripts/export_real_season_fixture_outlook.py
 
       - name: Show what changed
         run: |
@@ -189,7 +109,7 @@ jobs:
       - name: Upload the regenerated bundle
         uses: actions/upload-artifact@v4
         with:
-          name: fixture-outlook-${{ steps.season.outputs.key }}
+          name: fixture-outlook-live
           path: packages/fpl-ui/lib/data/fixture-outlook-*.json
           if-no-files-found: error
 
@@ -215,7 +135,7 @@ jobs:
           # so force-updating it is safe and keeps it to one commit.
           git checkout -B "${BUNDLE_BRANCH}"
           git add -- packages/fpl-ui/lib/data/fixture-outlook-*.json
-          git commit -m "chore(fixtures): regenerate ${{ steps.season.outputs.key }} outlook bundle (results through GW${{ steps.live.outputs.finished_gw }})"
+          git commit -m "chore(fixtures): regenerate outlook bundle from FPL FDR"
           git push --force origin "${BUNDLE_BRANCH}"
 
       - name: Open or update the bundle PR
@@ -229,8 +149,8 @@ jobs:
           else
             body="$(cat <<'BODY'
           Automated weekly regeneration of the /fixtures outlook bundle
-          (`packages/fpl-ui/lib/data/fixture-outlook-*.json`) from the owned
-          store in R2.
+          (`packages/fpl-ui/lib/data/fixture-outlook-*.json`) from FPL's own
+          fixtures and difficulty (FDR) for both axes.
 
           Merging redeploys the board; nothing else refreshes it. Auto-merge is
           enabled once the PR is confirmed to touch only the bundle files; it
@@ -313,11 +233,10 @@ jobs:
               `Failed run: ${runUrl}`,
               "",
               "Likely causes, in the order worth checking:",
-              "- **The owned store stopped advancing.** `owned-store-refresh.yml`'s cron is paused, so the parquet only moves when someone dispatches it. The preflight fails when the parquet lags the live league, and this is the expected first failure.",
-              "- The R2 sync could not authenticate, or the season key has no copy in R2.",
-              "- The bundle came out with its two axes collapsed (`--require-separated-axes`).",
+              "- The FPL fixtures endpoint was unreachable or returned too few gameweeks.",
+              "- A band in the bundle was not FPL's FDR (the export fails by design).",
               "",
-              "While this is failing the /fixtures board keeps serving the last good bundle: the schedule is what keeps its FORM fresh, not what keeps its table full. This issue auto-closes on the next successful run.",
+              "While this is failing the /fixtures board keeps serving the last good bundle: the board reads FPL live and falls back to that bundle only if the live read fails. This issue auto-closes on the next successful run.",
             ].join("\n");
             if (existing) {
               await github.rest.issues.createComment({

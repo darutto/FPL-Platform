@@ -431,7 +431,7 @@ export const en: typeof es = {
   'fx.league.title': 'League · ordered by fixtures',
   'fx.league.subtitle': 'Best fixtures first · average FDR {range}',
   'fx.footer':
-    "Real fixtures from the official FPL API, nothing invented. The attack axis uses FPL's FDR difficulty; the clean-sheet axis adjusts it by the opponent's recent attacking form. End-of-season fixtures will fill in as the API publishes them.",
+    "Real fixtures from the official FPL API, nothing invented. Difficulty is FPL's FDR. End-of-season fixtures will fill in as the API publishes them.",
   'fx.dataNote': 'Data note',
   'fx.present.aria': 'Fixtures in presentation mode',
   'fx.present.title': 'FDR fixtures',
@@ -541,23 +541,17 @@ export const en: typeof es = {
 
   // --- The data stamp under the title ---
   'fx.prov.season': 'Season {season}',
-  'fx.prov.played': 'difficulty calculated from results up to gameweek {played}',
+  'fx.prov.played': '{played} gameweeks played',
   'fx.prov.noneYet': 'no gameweeks played yet',
   'fx.prov.updated': 'updated {date}',
-  'fx.prov.liveFdr': "{axis}: FPL FDR, {when}",
-  'fx.prov.liveModel': "{axis}: model of {date}",
+  'fx.prov.liveFdr': "FPL difficulty, {when}",
   'fx.prov.bundleOnly': "Stored calendar, no live FPL read.",
   'fx.prov.unknownLabel': 'Real Premier League fixtures from the official FPL API.',
   'fx.prov.unknownWarn':
     '⚠ This data does not say when or how it was generated, so we cannot tell you which gameweek it reaches.',
-  'fx.prov.seasonStart':
-    "⚠ Start of the season: there are no results yet, so Attack and Clean sheet show the same difficulty (FPL's FDR). The two axes separate as soon as gameweeks are played.",
-  'fx.prov.collapsed':
-    '⚠ Both axes show the same data even though {played} gameweeks have been played: this calendar has not been regenerated. Switching between Attack and Clean sheet will change nothing.',
+  'fx.prov.notFdr': "⚠ This calendar does not declare itself to be FPL's difficulty.",
   'fx.prov.stale':
-    '⚠ The league is at gameweek {live} and this calendar was calculated with {played}. The latest results do not yet count towards clean-sheet difficulty.',
-  'fx.prov.thin':
-    "⚠ Small sample: {played} of 38 gameweeks. The two axes already separate, but at this stage clean-sheet difficulty still mostly reflects FPL's pre-season rating, not real form. It sharpens with every gameweek played.",
+    '⚠ The league is at gameweek {live} and this stored calendar reaches {played}.',
 
   // --- Team verdicts (English wording of the backend's Spanish templates, see es.ts) ---
   'fx.verdict.none': 'No fixtures in the window.',

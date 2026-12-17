@@ -176,7 +176,6 @@ export function FixturesBoard({
       fixtureOutlookProvenance(REAL_SEASON_GENERATION, finishedGameweek, locale),
       resolved.source,
       resolved.fetchedAt,
-      REAL_SEASON_GENERATION?.generated_at,
       locale,
     ),
     [finishedGameweek, locale, resolved],

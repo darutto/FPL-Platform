@@ -7,21 +7,17 @@
  * — it loads fixture_outlook.py directly, no reimplementation). Real
  * opponents, real venues, real gameweek order.
  *
- * Difficulty signal — the asymmetric recipe: the attack axis bands from FPL's
- * own FDR, the defence axis from FDR refined by the opponent's walk-forward
- * attacking form. That refinement needs played gameweeks, so a bundle exported
- * on launch day (`--season-start`) has both axes on FDR and the axis switcher
- * does nothing. That is a real state the bundle now DECLARES rather than
- * hides: `generation.axes_separated`, measured from the output itself.
+ * Difficulty signal — FPL's own FDR on BOTH axes, for every team and
+ * gameweek (decided 2026-12-16). The bundle DECLARES that rather than hides it:
+ * `generation.bands_equal_fdr`, measured from the output itself.
  *
  * Coverage: the bundle spans EVERY scheduled gameweek, not a window sized off
  * the day it was built. `generation.covers_gameweeks` states the span, read
  * back off the emitted series rather than copied from the requested horizon.
  *
  * Refresh cadence: the `Regenerate /fixtures outlook bundle` workflow runs
- * weekly after the gameweek closes (the parquet lives in R2, not on anyone's
- * laptop). Regeneration now buys fresher FORM and a truthful
- * `gameweeks_played`; it is no longer what keeps the table from emptying.
+ * weekly and reads FPL's public fixtures endpoint (no store). The board reads
+ * FPL live and uses this file only when that read fails.
  * Same FixtureOutlookMeta shape throughout, so nothing else changes.
  */
 import type {

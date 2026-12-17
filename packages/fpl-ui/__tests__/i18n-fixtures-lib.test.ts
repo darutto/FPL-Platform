@@ -98,35 +98,30 @@ describe('the questions a tapped team or cell hands to the chat', () => {
 
 describe('the data stamp', () => {
   const generation = (over: Partial<FixtureOutlookGeneration>): FixtureOutlookGeneration => ({
-    generated_at: '2026-09-10T02:14:02Z', season: '2026-2027', season_label: '2026-27', source: 'recipe',
-    gameweeks_played: 3, axes_separated: true, axis_separation_by_horizon: { '38': 16 }, teams: 20,
+    generated_at: '2026-09-10T02:14:02Z', season: '2026-2027', season_label: '2026-27', source: 'fpl_fdr',
+    gameweeks_played: 3, bands_equal_fdr: true, fdr_mismatches: 0, teams: 20,
     source_horizon: 38, covers_gameweeks: [1, 38], gameweek_columns: 38, ...over,
   });
 
-  test('Spanish is byte-identical to the old text, status by status', () => {
+  test('Spanish, status by status', () => {
     expect(fixtureOutlookProvenance(null, null)).toEqual({
       status: 'unknown',
       label: 'Calendario real de la Premier League desde la API oficial de FPL.',
       warning: '⚠ Estos datos no declaran cuándo ni cómo se generaron, así que no podemos decirte a qué jornada llegan.',
     });
     expect(fixtureOutlookProvenance(generation({}), null)).toEqual({
-      status: 'thin',
-      label: 'Temporada 2026-27 · dificultad calculada con los resultados hasta la jornada 3 · actualizado el 10 sep 2026.',
-      warning:
-        '⚠ Muestra corta: 3 de 38 jornadas. Los dos ejes ya se separan, pero a estas alturas la dificultad de portería a cero todavía refleja sobre todo la valoración de pretemporada de FPL, no la forma real. Se afina con cada jornada que se juega.',
+      status: 'current',
+      label: 'Temporada 2026-27 · 3 jornadas jugadas · actualizado el 10 sep 2026.',
+      warning: null,
     });
-    expect(fixtureOutlookProvenance(generation({ gameweeks_played: 0, axes_separated: false }), null).warning).toBe(
-      '⚠ Arranque de temporada: aún no hay resultados, así que Ataque y Portería a cero muestran la misma dificultad (el FDR de FPL). Los dos ejes se separan en cuanto se juegan jornadas.',
-    );
-    expect(fixtureOutlookProvenance(generation({ axes_separated: false }), null).warning).toBe(
-      '⚠ Ambos ejes muestran los mismos datos pese a haber 3 jornadas jugadas: este calendario está sin regenerar. Cambiar entre Ataque y Portería a cero no cambiará nada.',
+    expect(fixtureOutlookProvenance(generation({ bands_equal_fdr: false }), null).warning).toBe(
+      '⚠ Este calendario no declara ser la dificultad de FPL.',
     );
     expect(fixtureOutlookProvenance(generation({}), 5).warning).toBe(
-      '⚠ La liga va por la jornada 5 y este calendario se calculó con 3. Los últimos resultados aún no pesan en la dificultad de portería a cero.',
+      '⚠ La liga va por la jornada 5 y este calendario guardado llega a la 3.',
     );
     const none = fixtureOutlookProvenance(generation({ gameweeks_played: 0, generated_at: '' }), null);
     expect(none.label).toBe('Temporada 2026-27 · sin jornadas jugadas todavía.');
-    expect(fixtureOutlookProvenance(generation({ gameweeks_played: 8 }), null)).toMatchObject({ status: 'current', warning: null });
   });
 
   test('English says the same things', () => {
@@ -135,17 +130,14 @@ describe('the data stamp', () => {
       label: 'Real Premier League fixtures from the official FPL API.',
       warning: '⚠ This data does not say when or how it was generated, so we cannot tell you which gameweek it reaches.',
     });
-    const thin = fixtureOutlookProvenance(generation({}), null, 'en');
-    expect(thin.label).toBe('Season 2026-27 · difficulty calculated from results up to gameweek 3 · updated 10 Sep 2026.');
-    expect(thin.warning).toContain('Small sample: 3 of 38 gameweeks.');
-    expect(fixtureOutlookProvenance(generation({ gameweeks_played: 0, axes_separated: false }), null, 'en').warning).toContain(
-      'Start of the season',
+    expect(fixtureOutlookProvenance(generation({}), null, 'en').label).toBe(
+      'Season 2026-27 · 3 gameweeks played · updated 10 Sep 2026.',
     );
-    expect(fixtureOutlookProvenance(generation({ axes_separated: false }), null, 'en').warning).toContain(
-      'Switching between Attack and Clean sheet will change nothing.',
+    expect(fixtureOutlookProvenance(generation({ bands_equal_fdr: false }), null, 'en').warning).toBe(
+      "⚠ This calendar does not declare itself to be FPL's difficulty.",
     );
     expect(fixtureOutlookProvenance(generation({}), 5, 'en').warning).toBe(
-      '⚠ The league is at gameweek 5 and this calendar was calculated with 3. The latest results do not yet count towards clean-sheet difficulty.',
+      '⚠ The league is at gameweek 5 and this stored calendar reaches 3.',
     );
     expect(fixtureOutlookProvenance(generation({ gameweeks_played: 0, generated_at: '' }), null, 'en').label).toBe(
       'Season 2026-27 · no gameweeks played yet.',

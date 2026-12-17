@@ -80,7 +80,20 @@ def _percentile_rank(values: dict[int, float]) -> dict[int, float]:
     n = len(ordered)
     if n == 1:
         return {ordered[0][0]: 0.5}
-    return {team_id: i / (n - 1) for i, (team_id, _) in enumerate(ordered)}
+    # Equal values share one rank (the mean of the positions they occupy), so a
+    # tie never injects the table's team order. All-equal -> 0.5 for everyone;
+    # strictly distinct values give i / (n - 1) exactly as before.
+    out: dict[int, float] = {}
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and ordered[j + 1][1] == ordered[i][1]:
+            j += 1
+        rank = ((i + j) / 2) / (n - 1)
+        for k in range(i, j + 1):
+            out[ordered[k][0]] = rank
+        i = j + 1
+    return out
 
 
 def _decayed_avg_and_weight(

@@ -794,10 +794,9 @@ export interface TeamOutlook {
  * How a shipped /fixtures bundle was produced. Written by
  * export_real_season_fixture_outlook.py; the board stamps itself from it.
  *
- * `axes_separated` and `axis_separation_by_horizon` are MEASURED from the
- * rendered buckets, not asserted from whichever code path ran — the whole
- * reason this block exists is that a bundle with both axes collapsed onto one
- * signal is otherwise indistinguishable from a healthy one.
+ * `bands_equal_fdr` is MEASURED from the rendered buckets (every band of both
+ * axes against FPL's FDR for that fixture), not asserted from whichever code
+ * path ran.
  */
 export interface FixtureOutlookGeneration {
   /** ISO-8601 UTC, e.g. '2026-09-08T22:14:03Z'. */
@@ -806,14 +805,14 @@ export interface FixtureOutlookGeneration {
   season: string;
   /** Display form, e.g. '2026-27'. */
   season_label: string;
-  /** 'recipe' | 'season_start' | 'rolling' */
+  /** 'fpl_fdr' */
   source: string;
   /** Gameweeks with final results behind the bands. 0 at season start. */
   gameweeks_played: number;
-  /** False means the axis switcher is re-rendering identical data. */
-  axes_separated: boolean;
-  /** Keyed by the exported bucket's horizon: teams whose avg_band differs. */
-  axis_separation_by_horizon: Record<string, number>;
+  /** True when every band of both axes equals FPL's FDR for that fixture. */
+  bands_equal_fdr: boolean;
+  /** Cells whose band is not FPL's FDR (0 when `bands_equal_fdr`). */
+  fdr_mismatches: number;
   teams: number;
   /** Horizon of the single exported bucket — the whole scheduled season. */
   source_horizon: number;
