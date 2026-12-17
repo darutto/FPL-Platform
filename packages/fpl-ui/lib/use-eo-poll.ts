@@ -65,14 +65,16 @@ export function useEoPoll({ teamId, locale, onReady }: Options) {
         return;
       }
       const team = teamRef.current;
-      if (team == null) {
+      // only a league poll that names its league works without a team
+      if (team == null && !(marker.tool === 'get_league_eo' && marker.league_id != null)) {
         fail(); // no team to poll for: say so («Reintentar»), never go quiet
         return;
       }
       try {
         const reply = await eoPoll({
           tool: marker.tool,
-          team_id: team,
+          ...(team != null ? { team_id: team } : {}),
+          ...(marker.gw != null ? { gw: marker.gw } : {}),
           ...(marker.league_id != null ? { league_id: marker.league_id } : {}),
           ...(marker.league_name ? { league_name: marker.league_name } : {}),
           locale: localeRef.current,

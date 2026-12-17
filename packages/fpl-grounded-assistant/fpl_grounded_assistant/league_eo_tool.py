@@ -13,7 +13,12 @@ does) and the user's stored main league (``bootstrap["_my_league_id"]``, which t
 sends as ``main_league_id``). A ``league_name`` argument (the user's own words) wins
 over the stored id and is matched against the user's own leagues only.
 
-Which league, in order: ``league_name``; else the stored id; else, if the user has
+Without membership: a league the user's own words point at by link or id, or a configured public
+league named in them (``league_eo_ref``; the id never comes from a model argument), needs no team.
+Which ids may be read that way is ``league_eo_ref.allowed_without_membership``. The gameweek is the
+one the user names, once its deadline has passed; otherwise the latest one.
+
+Which league otherwise, in order: ``league_name``; else the stored id; else, if the user has
 exactly one private league, that one; else ``status="needs_league"`` with the names
 and sizes so the assistant asks. A stored id the user no longer belongs to falls back
 to the same picker. The result echoes ``league_id`` so the UI can store it.
@@ -30,6 +35,9 @@ from fpl_tool_runner import TOOL_REGISTRY
 from fpl_tool_runner.specs import ToolSpec
 
 from . import league_eo as _core
+from . import league_eo_ref as _ref
+from .catalogue import t
+from .rank_condition_guard import RAW_QUESTION_KEY
 from .tool_schema_registry import LEAGUE_EO_SCHEMA
 from .get_my_squad import load_linked_squad
 from .near_rank_eo_tool import (  # noqa: F401  (the comparison and its thresholds live there, shared with near-rank)
@@ -39,6 +47,7 @@ from .near_rank_eo_tool import (  # noqa: F401  (the comparison and its threshol
     RISK_MIN_OWNED_PCT,
     TOP_N,
     _name_index,
+    _parse,
     _row,
     _season,
     gw_and_valid_until,
@@ -136,20 +145,123 @@ def shape_result(data: dict[str, Any], bootstrap: dict[str, Any], player_names: 
     }
 
 
+#: Session keys POST /eo/poll sets: the league and gameweek its marker named.
+POLL_LEAGUE_KEY = "_poll_league_id"
+POLL_GW_KEY = "_poll_gw"
+_QUESTION_KEY = "_question"  # orchestrator.QUESTION_CONTEXT_KEY (the orchestrator imports this module)
+
+
+def _user_text(boot: dict[str, Any]) -> str:
+    return str(boot.get(RAW_QUESTION_KEY) or boot.get(_QUESTION_KEY) or "")
+
+
+def _public_league_id(boot: dict[str, Any], text: str, league_name: str | None) -> int | None:
+    """The league to read without membership: one pointed at by link, id or poll marker, or a configured
+    public league named in the user's words. None when there is none, or it is not allowed."""
+    named = boot.get(POLL_LEAGUE_KEY) or _ref.parse_league_id(text)
+    if named:
+        return int(named) if _ref.allowed_without_membership(int(named)) else None
+    found = _ref.configured_league(league_name, text)
+    team_id = boot.get("_my_team_id")
+    if found is not None and team_id and league_name:
+        cached_of = getattr(get_service(), "cached_leagues", None)
+        own = cached_of(int(team_id)) if callable(cached_of) else None
+        if own and _core.resolve_league(own, None, league_name)[0]:
+            return None  # the user's own league of that name comes first
+    return found
+
+
+def _ask_for_link() -> dict[str, Any]:
+    return {"status": "ok", "stage": "need_league_link",
+            "message": ("Reply with ONE line asking only for the league's link or id: on the FPL site, "
+                        "Leagues, open the league and copy the address (the number in it is the id). "
+                        "Do not ask the user to connect a team.")}
+
+
+def _gw_not_open(gw: int, deadline: datetime) -> dict[str, Any]:
+    stamp = deadline.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return {"status": "ok", "stage": "gw_not_open", "gw": gw, "opens_at": stamp,
+            "message": (f"The league's picks for gameweek {gw} are not public yet: say they open after its "
+                        f"deadline, {stamp}. Give no numbers.")}
+
+
+def stage_line(raw_output: dict[str, Any], locale: str) -> str | None:
+    """The fixed one-line answer of the two stages that need no model wording, or None."""
+    if raw_output.get("stage") == "need_league_link":
+        return t("league_eo.need_link", locale)
+    if raw_output.get("stage") == "gw_not_open":
+        return t("league_eo.gw_not_open", locale, gw=raw_output.get("gw"), when=raw_output.get("opens_at"))
+    return None
+
+
+def _answer(result: dict[str, Any], boot: dict[str, Any], gw: int, player_names: list[str],
+            league_id: int | None, others: Any = None) -> dict[str, Any] | None:
+    """The answer for a ready or computing service result, or None for anything else.
+
+    ``others`` is a callable giving the user's other leagues (asked only for a ready answer)."""
+    if result["status"] == "ready":
+        squad = None
+        if boot.get("_my_team_id"):
+            try:
+                squad = load_linked_squad(boot, gw)  # one small FPL call (the user's own picks); None if it fails
+            except Exception:  # noqa: BLE001
+                squad = None
+        out = shape_result(result["data"], boot, player_names, squad,
+                           others(result["data"]) if others else None)
+        if not boot.get("_my_team_id"):
+            out["no_team"] = True
+        return out
+    if result["status"] == "computing":
+        return {
+            "status": "computing", "tier": "league", "eta_s": result["eta_s"], "gw": gw,
+            # echoed: the UI polls for exactly this league. While only the leagues LIST is loading it may be unknown
+            # (None): then the name the user gave, if any, is echoed instead and the poll resolves it itself.
+            "league_id": league_id,
+            "message": ("Being calculated in the background (up to about 30 seconds). Tell the user it is "
+                        "not ready yet and that they can ask again shortly; do not guess numbers."),
+        }
+    return None
+
+
 def get_league_eo(bootstrap: dict[str, Any] | None, *, league_name: str | None = None,
                   player_names: list[str] | None = None, now: datetime | None = None) -> dict[str, Any]:
     if not is_league_eo_enabled():
         return {"status": "disabled", "code": "league_eo_disabled"}
     boot = bootstrap or {}
     team_id = boot.get("_my_team_id")
-    if not team_id:
+    text = _user_text(boot)
+    public_id = _public_league_id(boot, text, league_name)
+    if not team_id and public_id is None:
+        if _ref.open_link_lookup():
+            return _ask_for_link()
         return {"status": "no_team_connected", "code": "no_team_connected"}
     now = now or datetime.now(timezone.utc)
-    gw, valid_until = gw_and_valid_until(boot.get("events") or [], now)
+    events = boot.get("events") or []
+    gw, valid_until = gw_and_valid_until(events, now)
     season = _season(boot)
+    wanted_gw = boot.get(POLL_GW_KEY) or _ref.parse_gameweek(text)
+    if wanted_gw is not None:
+        deadline = next((_parse(e.get("deadline_time")) for e in events if e.get("id") == wanted_gw), None)
+        if deadline is not None and deadline > now:
+            return _gw_not_open(int(wanted_gw), deadline)
+        if deadline is not None:
+            gw = int(wanted_gw)
     if gw is None or season is None:
         return {"status": "unavailable", "reason": "no_gameweek"}
-    stored = boot.get("_my_league_id")
+    names = list(player_names or [])
+    if public_id is not None:
+        try:
+            result = get_service().public_status(season, gw, public_id, valid_until=valid_until)
+            out = _answer(result, boot, gw, names, public_id)
+        except Exception:  # noqa: BLE001  (a tool never raises into the turn)
+            return {"status": "unavailable", "reason": "error"}
+        return out or {"status": "unavailable", "reason": result.get("reason", "error")}
+    # A link or id in the user's words that is not readable without membership can only be one of their own
+    # leagues. It wins over the stored league and any name, and it never falls back to a different league.
+    pasted = _ref.parse_league_id(text)
+    if pasted:
+        league_name = None
+    stored = pasted or boot.get("_my_league_id")
     service = get_service()
     # The league this call is about, when it is known: the stored one (a name, if given, wins over it), the user's
     # only league, but never a stored id the user no longer belongs to. Echoed on ``computing`` so the UI can poll.
@@ -160,7 +272,7 @@ def get_league_eo(bootstrap: dict[str, Any] | None, *, league_name: str | None =
 
     try:
         result = ask(int(stored) if stored else None, league_name)
-        if result.get("reason") == "not_a_member" and not league_name:
+        if result.get("reason") == "not_a_member" and not league_name and not pasted:
             result = ask(None, None)  # a stale stored league: fall back to the picker
             resolved = None  # and never echo the stale id
         if result["status"] == "ready" and "leagues" in result["data"]:
@@ -179,24 +291,22 @@ def get_league_eo(bootstrap: dict[str, Any] | None, *, league_name: str | None =
     except Exception:  # noqa: BLE001  (a tool never raises into the turn)
         return {"status": "unavailable", "reason": "error"}
     if result["status"] == "ready":
-        try:
-            squad = load_linked_squad(boot, gw)  # one small FPL call (the user's own picks); None if it fails
-        except Exception:  # noqa: BLE001
-            squad = None
-        return shape_result(result["data"], boot, list(player_names or []), squad,
-                            other_eligible_leagues(service, int(team_id), result["data"].get("league_id")))
+        return _answer(result, boot, gw, names, resolved,
+                       lambda data: other_eligible_leagues(service, int(team_id), data.get("league_id")))
     if result["status"] == "computing":
-        out: dict[str, Any] = {
-            "status": "computing", "tier": "league", "eta_s": result["eta_s"],
-            # echoed: the UI polls for exactly this league. While only the leagues LIST is loading it may be unknown
-            # (None): then the name the user gave, if any, is echoed instead and the poll resolves it itself.
-            "league_id": resolved,
-            "message": ("Being calculated in the background (up to about 30 seconds). Tell the user it is "
-                        "not ready yet and that they can ask again shortly; do not guess numbers."),
-        }
+        out = _answer(result, boot, gw, names, resolved)
         if resolved is None and league_name:
             out["league_name"] = league_name
+        if pasted:
+            cached_of = getattr(service, "cached_leagues", None)
+            own = cached_of(int(team_id)) if callable(cached_of) else None
+            if not any(lg["id"] == pasted for lg in own or []):
+                # Membership is not known yet, and a poll for a stranger's id would fall back to another
+                # league: no automatic poll, the user asks again.
+                out["no_poll"] = True
         return out
+    if result.get("reason") == "league_not_found" and _ref.open_link_lookup():
+        return _ask_for_link()
     return {"status": "unavailable", "reason": result.get("reason", "error")}
 
 
