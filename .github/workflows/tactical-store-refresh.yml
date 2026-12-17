@@ -16,6 +16,14 @@ name: Tactical-Store Refresh
 #   5. Railway: TACTICAL_SHOTS_SOURCE=strikerapi
 # From step 4 on, a missing working store on R2 is a real failure (issue).
 #
+# After a publish the job restarts the backend (it reads R2 only at boot) and
+# then waits for /healthz to report the published file: ok, source_serving
+# strikerapi, this season and the same ingested_at. If the redeploy or that
+# check fails, the issue says the data is on R2 but production is not serving it
+# (or that the redeploy call failed although it is). Nothing published (dry run,
+# nothing due, failed run) means no restart. A season override other than the
+# registry's current season publishes only: production does not load it.
+#
 # Never pay twice: every paid response is kept on R2 (private `strikerapi/raw/`)
 # before it is read, and a kept match is never fetched again.
 #
@@ -104,7 +112,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r packages/fpl-tactical/requirements.txt boto3
+          pip install -r packages/fpl-tactical/requirements.txt boto3 requests
 
       # Single source of truth for "which season is current" is
       # packages/fpl-data-core/season_registry.yaml, as in owned-store-refresh.yml.
@@ -113,7 +121,14 @@ jobs:
           INPUT_SEASON: ${{ github.event.inputs.season }}
         run: |
           REGISTRY_SEASON="$(python -c "import sys; sys.path.insert(0, 'packages/fpl-data-core'); from fpl_data_core.season_registry import CURRENT_SEASON; print(CURRENT_SEASON)")"
-          echo "SEASON=${INPUT_SEASON:-$REGISTRY_SEASON}" >> "$GITHUB_ENV"
+          SEASON="${INPUT_SEASON:-$REGISTRY_SEASON}"
+          echo "SEASON=$SEASON" >> "$GITHUB_ENV"
+          if [ "$SEASON" = "$REGISTRY_SEASON" ]; then
+            echo "IS_CURRENT_SEASON=true" >> "$GITHUB_ENV"
+          else
+            echo "IS_CURRENT_SEASON=false" >> "$GITHUB_ENV"
+            echo "::notice::$SEASON is not the current season: publishing to R2 only, no redeploy and no /healthz check."
+          fi
 
       # The first load (202 credits) only ever runs by hand. Its reference is
       # the other source's rows for this season, restored from their untouched
@@ -167,13 +182,47 @@ jobs:
           python packages/fpl-tactical/scripts/verify_strikerapi_store.py --season "$SEASON"
 
       - name: Publish to R2
+        id: publish
         if: steps.sync.outputs.synced == 'true' || steps.load.outputs.synced == 'true'
         run: |
           python -m fpl_tactical.publish publish --season "$SEASON" --source strikerapi
+
+      # The backend reads R2 only at boot, so a publish reaches users only after
+      # a restart. Same condition as the publish: a failed publish skips it.
+      - name: Redeploy Railway service
+        id: redeploy
+        if: (steps.sync.outputs.synced == 'true' || steps.load.outputs.synced == 'true') && env.IS_CURRENT_SEASON == 'true'
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ secrets.RAILWAY_ENVIRONMENT_ID }}
+        run: |
+          python packages/fpl-grounded-assistant/fpl_grounded_assistant/railway_redeploy.py
+
+      # always(): the redeploy call can fail (timeout, 502) while the deployment
+      # goes ahead; /healthz is what says whether production serves the file.
+      - name: Verify production serves the new shots
+        id: served
+        if: always() && steps.publish.outcome == 'success' && env.IS_CURRENT_SEASON == 'true'
+        run: |
+          python packages/fpl-tactical/scripts/verify_served_shots.py --url "${{ secrets.RAILWAY_HEALTHZ_URL }}" --season "$SEASON" --timeout 900 --interval 30
 
       - name: Open or refresh the issue
         if: failure() || steps.sync.outputs.code == '4'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          REDEPLOY_OUTCOME: ${{ steps.redeploy.outcome }}
+          SERVED_OUTCOME: ${{ steps.served.outcome }}
+          SYNC_CODE: ${{ steps.sync.outputs.code }}
         run: |
-          python packages/fpl-tactical/scripts/open_source_issue.py --detail "The daily shot refresh failed, or a finished match is missing from the source."
+          DETAIL="The daily shot refresh failed, or a finished match is missing from the source."
+          if [ "$PUBLISH_OUTCOME" = "success" ] && [ "$SERVED_OUTCOME" = "failure" ]; then
+            DETAIL="The new shots ARE published to R2, but production does not serve them (redeploy call: $REDEPLOY_OUTCOME). Restart the backend and check /healthz; nothing needs to be bought again."
+          elif [ "$REDEPLOY_OUTCOME" = "failure" ]; then
+            DETAIL="The new shots are published and production serves them, but the redeploy call reported a failure. Check the Railway secrets and the run."
+          fi
+          if [ "$SYNC_CODE" = "4" ] && [ "$PUBLISH_OUTCOME" = "success" ]; then
+            DETAIL="$DETAIL A finished match is also missing from the source."
+          fi
+          python packages/fpl-tactical/scripts/open_source_issue.py --detail "$DETAIL"
