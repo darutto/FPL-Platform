@@ -65,15 +65,16 @@ def _stamp(when: datetime) -> str:
 
 def build_manifest(df: pd.DataFrame | None, sched: Mapping[str, Mapping], game_ids: Iterable[str],
                    fixtures: Iterable, fetched_at: Mapping[str, datetime],
-                   prior: Iterable[Mapping] = ()) -> list[dict]:
+                   prior: Iterable[Mapping] = (), counts: Mapping[str, tuple[int, int]] | None = None) -> list[dict]:
     """The manifest after storing *game_ids*: their entries (counts from the stored rows, ``final`` from the
-    source's game record, the fixture join), merged over *prior* by ``match_id``."""
+    source's game record, the fixture join), merged over *prior* by ``match_id``. *counts* are the shots per
+    side counted on the raw responses; without them the stored rows are counted."""
     game_ids = [str(g) for g in game_ids]
     joined = join_fixtures({g: sched[g] for g in game_ids}, fixtures)
     out = {int(e["match_id"]): dict(e) for e in prior}
     for gid in game_ids:
         g = sched[gid]
-        home, away = _counts(df, int(gid))
+        home, away = (counts or {}).get(gid) or _counts(df, int(gid))
         out[int(gid)] = {
             "match_id": int(gid), "fixture_id": joined[gid], "home": g["home"], "away": g["away"],
             "date": g["date"], "ingested_at": _stamp(fetched_at[gid]), "final": bool(g["final"]),

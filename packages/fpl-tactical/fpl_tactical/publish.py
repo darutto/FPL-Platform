@@ -213,13 +213,22 @@ def _check_strikerapi_pair(pointer_path: Path, parquet_path: Path) -> None:
         raise RuntimeError(f"pointer source is {pointer.get('source')!r}, expected {SOURCE_STRIKERAPI!r}")
     if (pointer.get("validation") or {}).get("status") != "ok":
         raise RuntimeError("pointer carries no passed validation")
-    rows = len(pd.read_parquet(parquet_path))
+    shots = pd.read_parquet(parquet_path)
+    rows = len(shots)
     if rows != pointer.get("n_shots"):
         raise RuntimeError(f"parquet has {rows} rows, pointer says {pointer.get('n_shots')}")
     if "matches" in pointer:                          # the match manifest (strikerapi_manifest), when present
         from fpl_tactical.strikerapi_manifest import manifest_problems  # noqa: PLC0415
 
         problems = manifest_problems(pointer["matches"], rows)
+        # Per match and side: a match stored twice or a shot lost shows here even when the totals still add up.
+        home = shots[shots["is_home_shot"].astype(bool)].groupby("match_id").size()
+        away = shots[~shots["is_home_shot"].astype(bool)].groupby("match_id").size()
+        for e in pointer["matches"]:
+            mid = int(e["match_id"])
+            if (int(home.get(mid, 0)), int(away.get(mid, 0))) != (int(e["shots_home"]), int(e["shots_away"])):
+                problems.append(f"match {mid} holds {int(home.get(mid, 0))}-{int(away.get(mid, 0))} shots, "
+                                f"the manifest says {e['shots_home']}-{e['shots_away']}")
         if problems:
             raise RuntimeError("; ".join(problems))
 

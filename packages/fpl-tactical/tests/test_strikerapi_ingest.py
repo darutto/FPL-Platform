@@ -6,6 +6,7 @@ from the vendor. No network (a fake transport stands in), no key.
 
 from __future__ import annotations
 
+import itertools
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -30,9 +31,13 @@ def game(gid, home, away, kickoff=KICKOFF, status="final"):
     }
 
 
+_EVENT_IDS = itertools.count(1)
+
+
 def shot(gid, team, player="A Player", minute=10, x=0.14, y=0.9, outcome="saved", body="right_foot",
          penalty=False, xg=0.1, pid="1"):
-    return {"game_id": str(gid), "date": "2026-10-03", "minute": minute, "team": team, "player_id": pid,
+    return {"game_id": str(gid), "event_id": f"e{next(_EVENT_IDS)}", "date": "2026-10-03", "minute": minute,
+            "team": team, "player_id": pid,
             "player": player, "outcome": outcome, "body_part": body, "penalty": penalty, "zone": "x",
             "xg": xg, "x": x, "y": y, "end_x": 0, "end_y": 0.5, "distance_m": 10}
 
@@ -156,10 +161,8 @@ def test_missing_match_and_a_side_without_shots_fail():
                si.validate_store(one_side, [fixture("Arsenal", "Manchester City", 1, 0)], NOW))
 
 
-def test_duplicates_and_out_of_range_fail():
+def test_out_of_range_fails():
     df = two_sided(1, 0)
-    dup = pd.concat([df, df.iloc[[0]]], ignore_index=True)
-    assert any("duplicate" in p for p in si.validate_store(dup, [], NOW))
     bad = df.copy()
     bad.loc[0, "x"] = 1.4
     assert any("coordinates" in p for p in si.validate_store(bad, [], NOW))

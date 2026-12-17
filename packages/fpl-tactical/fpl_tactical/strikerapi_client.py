@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -28,6 +29,16 @@ ENV_KEY = "STRIKERAPI_KEY"
 
 COST_LIST_GAMES = 2
 COST_SHOT_MAP = 10
+
+#: The source's documented limits: 60 requests a minute, but 10 a minute while the balance is under 100 credits.
+#: Under the threshold the calls are spaced PACE_SECONDS apart (a margin over 6 s). On HTTP 429 the call waits
+#: and is retried at most RETRY_429_MAX times (the docs do not say whether a 429 is billed, so no hard retry),
+#: then stops as any other error.
+LOW_BALANCE = 100
+PACE_SECONDS = 7.0
+RETRY_429_MAX = 3
+RETRY_429_WAIT = 61.0
+RETRY_429_WAIT_CAP = 120.0
 
 Transport = Callable[[str, dict, bytes], "tuple[int, dict, str]"]
 
@@ -56,32 +67,58 @@ class StrikerApiClient:
     #: ``callable(tool, request_body, response_text)``, run for every HTTP 200
     #: BEFORE the text is parsed: the paid response is kept first.
     on_response: Callable[[str, dict, str], None] | None = None
+    #: injected so that tests never wait
+    sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.monotonic
     _calls: list = field(default_factory=list)
+    _last_call_at: float | None = None
 
     def __post_init__(self) -> None:
         if self.api_key is None:
             self.api_key = os.environ.get(ENV_KEY, "").strip() or None
 
-    def call(self, tool: str, body: dict) -> dict:
-        if not self.api_key:
-            raise StrikerApiError(f"{ENV_KEY} is not set")
+    def _pace(self) -> None:
+        """Space the calls while the reported balance is under LOW_BALANCE (10 requests a minute there)."""
+        if self.credits_remaining is None or self.credits_remaining >= LOW_BALANCE or self._last_call_at is None:
+            return
+        wait = self._last_call_at + PACE_SECONDS - self.clock()
+        if wait > 0:
+            self.sleep(wait)
+
+    def _send(self, tool: str, body: dict) -> tuple[int, dict, str]:
         headers = {
             "Content-Type": "application/json",
             "x-api-key": self.api_key,
             "User-Agent": "python-client",
         }
-        status, resp_headers, text = self.transport(
-            BASE_URL + tool, headers, json.dumps(body).encode("utf-8")
-        )
-        low = {k.lower(): v for k, v in resp_headers.items()}
+        self._pace()
         try:
-            if "x-credits-remaining" in low:
-                self.credits_remaining = int(float(low["x-credits-remaining"]))
-            if "x-credits-used" in low:
-                self.credits_spent += int(float(low["x-credits-used"]))
-        except ValueError:
-            pass
-        self._calls.append(tool)
+            return self.transport(BASE_URL + tool, headers, json.dumps(body).encode("utf-8"))
+        finally:
+            self._last_call_at = self.clock()
+
+    def call(self, tool: str, body: dict) -> dict:
+        if not self.api_key:
+            raise StrikerApiError(f"{ENV_KEY} is not set")
+        for attempt in range(RETRY_429_MAX + 1):
+            status, resp_headers, text = self._send(tool, body)
+            low = {k.lower(): v for k, v in resp_headers.items()}
+            try:
+                if "x-credits-remaining" in low:
+                    self.credits_remaining = int(float(low["x-credits-remaining"]))
+                if "x-credits-used" in low:
+                    self.credits_spent += int(float(low["x-credits-used"]))
+            except ValueError:
+                pass
+            self._calls.append(tool)
+            if status == 429 and attempt < RETRY_429_MAX:
+                self.sleep(_retry_wait(low))
+                continue
+            break
+        if status == 429:
+            raise StrikerApiError(f"{tool} answered HTTP 429 (rate limit) after {RETRY_429_MAX} waits")
+        if status == 402:
+            raise StrikerApiError(f"{tool} answered HTTP 402: the source's credits are exhausted")
         if status != 200:
             raise StrikerApiError(f"{tool} answered HTTP {status}")
         if self.on_response is not None:
@@ -118,6 +155,14 @@ class StrikerApiClient:
     def shot_map_for_team(self, team_code: str, season: int) -> list[dict]:
         data = self.call("get_shot_map", {"team": team_code, "season": season})
         return shots_of(data)
+
+
+def _retry_wait(low_headers: dict) -> float:
+    try:
+        asked = float(low_headers.get("retry-after", ""))
+    except ValueError:
+        return RETRY_429_WAIT
+    return min(max(asked, 1.0), RETRY_429_WAIT_CAP)
 
 
 def parse_data(tool: str, text: str) -> dict:
