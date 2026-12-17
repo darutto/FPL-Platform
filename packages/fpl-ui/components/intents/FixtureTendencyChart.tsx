@@ -117,7 +117,7 @@ export function FixtureTendencyChart({
           team={team}
           rank={rank}
           badge={swing ? <FixtureSwingPill swing={swing} /> : undefined}
-          onAskTeam={onAsk ? () => onAsk(teamOutlookQuestion(team.team_name, team.axis, locale)) : undefined}
+          onAskTeam={onAsk ? () => onAsk(teamOutlookQuestion(team.team_name, locale)) : undefined}
         />
       )}
 

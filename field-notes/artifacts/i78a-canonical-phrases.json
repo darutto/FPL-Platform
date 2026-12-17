@@ -16,18 +16,6 @@
       "question": "¿Cómo pinta el calendario ofensivo del Newcastle en las próximas jornadas?"
     },
     {
-      "id": "fc-new-def-team",
-      "kind": "teamOutlookQuestion",
-      "team_name": "Newcastle",
-      "team_short": "NEW",
-      "axis": "defence",
-      "gameweek": null,
-      "is_dgw": false,
-      "dgw_synthetic": false,
-      "cell_position": null,
-      "question": "¿Qué tan bueno es el calendario del Newcastle para portería a cero próximamente?"
-    },
-    {
       "id": "fc-new-cell",
       "kind": "fixtureCellQuestion",
       "team_name": "Newcastle",
@@ -110,18 +98,6 @@
       "dgw_synthetic": false,
       "cell_position": null,
       "question": "¿Cómo pinta el calendario ofensivo del Man City en las próximas jornadas?"
-    },
-    {
-      "id": "fc-mci-def-team",
-      "kind": "teamOutlookQuestion",
-      "team_name": "Man City",
-      "team_short": "MCI",
-      "axis": "defence",
-      "gameweek": null,
-      "is_dgw": false,
-      "dgw_synthetic": false,
-      "cell_position": null,
-      "question": "¿Qué tan bueno es el calendario del Man City para portería a cero próximamente?"
     },
     {
       "id": "fc-mci-cell",
@@ -208,18 +184,6 @@
       "question": "¿Cómo pinta el calendario ofensivo del Liverpool en las próximas jornadas?"
     },
     {
-      "id": "fc-liv-def-team",
-      "kind": "teamOutlookQuestion",
-      "team_name": "Liverpool",
-      "team_short": "LIV",
-      "axis": "defence",
-      "gameweek": null,
-      "is_dgw": false,
-      "dgw_synthetic": false,
-      "cell_position": null,
-      "question": "¿Qué tan bueno es el calendario del Liverpool para portería a cero próximamente?"
-    },
-    {
       "id": "fc-liv-cell",
       "kind": "fixtureCellQuestion",
       "team_name": "Liverpool",
@@ -302,18 +266,6 @@
       "dgw_synthetic": false,
       "cell_position": null,
       "question": "¿Cómo pinta el calendario ofensivo del Spurs en las próximas jornadas?"
-    },
-    {
-      "id": "fc-tot-def-team",
-      "kind": "teamOutlookQuestion",
-      "team_name": "Spurs",
-      "team_short": "TOT",
-      "axis": "defence",
-      "gameweek": null,
-      "is_dgw": false,
-      "dgw_synthetic": false,
-      "cell_position": null,
-      "question": "¿Qué tan bueno es el calendario del Spurs para portería a cero próximamente?"
     },
     {
       "id": "fc-tot-cell",

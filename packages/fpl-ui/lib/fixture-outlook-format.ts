@@ -100,6 +100,10 @@ const VERDICT_KEYS: DictKey[] = [
   'fx.verdict.defenceGoodStrong',
   'fx.verdict.defenceBad',
   'fx.verdict.defenceBadStrong',
+  'fx.verdict.good',
+  'fx.verdict.goodStrong',
+  'fx.verdict.bad',
+  'fx.verdict.badStrong',
 ];
 
 /** The Spanish template as a regular expression: {n} is a number, {span} is 'J17–J19'. */

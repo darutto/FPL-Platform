@@ -20,9 +20,10 @@
  * the reference and the new run, so nothing is called on thin evidence (the last
  * gameweeks of the data, or a window that is mostly blanks).
  *
- * One threshold for the whole board (SWING_THRESHOLD): every band is FPL's own FDR on
- * both axes, so there is one scale. 0.8 is the former attack value; measured on the
- * 2026-27 bundle it flags roughly five teams a week.
+ * One threshold for the whole board (SWING_THRESHOLD): every band is FPL's own FDR, so
+ * there is one scale. 0.8 is the former attack value. How many teams it flags varies with
+ * the week: on the 2026-27 bundle of 2026-12-16 it flagged 6 of 20 from GW15, 12 of 20
+ * from GW16 and 9 of 20 from GW17.
  *
  * Doubles and blanks are NOT swings: they are volume, not difficulty, and keep
  * their own markers. They only enter here through the fixture counts above.

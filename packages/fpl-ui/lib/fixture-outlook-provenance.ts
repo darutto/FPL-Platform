@@ -28,6 +28,8 @@ export interface FixtureOutlookProvenance {
   status: FixtureOutlookProvenanceStatus;
   /** Always-present factual caption: which season, how much of it, when built. */
   label: string;
+  /** Just the season, for the caption of a live board (absent when the bundle does not say). */
+  season?: string;
   /** Gold notice, or null when the data needs no caveat. */
   warning: string | null;
 }
@@ -72,23 +74,25 @@ export function fixtureOutlookProvenance(
   );
   if (builtOn) parts.push(translate(locale, 'fx.prov.updated', { date: builtOn }));
   const label = `${parts.join(' · ')}.`;
+  const seasonPart = parts[0];
 
   // Policy: every band is FPL's FDR. The bundle measures that itself
   // (`bands_equal_fdr`, computed from its own output); a bundle that does not
   // say so must not be presented as FPL's difficulty.
   if (!generation.bands_equal_fdr) {
-    return { status: 'not_fdr', label, warning: translate(locale, 'fx.prov.notFdr') };
+    return { status: 'not_fdr', label, season: seasonPart, warning: translate(locale, 'fx.prov.notFdr') };
   }
 
   if (liveFinishedGameweek !== null && liveFinishedGameweek > played) {
     return {
       status: 'stale_gameweeks',
       label,
+      season: seasonPart,
       warning: translate(locale, 'fx.prov.stale', { live: liveFinishedGameweek, played }),
     };
   }
 
-  return { status: 'current', label, warning: null };
+  return { status: 'current', label, season: seasonPart, warning: null };
 }
 
 /** The reader's local time of day; with the date too when the read was not today (their clock, not UTC). */
@@ -102,7 +106,8 @@ export function localReadTime(iso: string, now: Date, locale: Locale = DEFAULT_L
 
 /**
  * The board's caption says where the bands came from: FPL's FDR read at a stated
- * time, or the stored bundle alone when there was no usable live read.
+ * time (season + read time only), or the stored bundle alone, with its warnings, when there
+ * was no usable live read.
  */
 export function withLiveSource(
   provenance: FixtureOutlookProvenance,
@@ -115,5 +120,11 @@ export function withLiveSource(
     return { ...provenance, label: `${provenance.label} ${translate(locale, 'fx.prov.bundleOnly')}` };
   }
   const live = translate(locale, 'fx.prov.liveFdr', { when: localReadTime(fetchedAt, now, locale) });
-  return { ...provenance, label: `${provenance.label} ${live}.` };
+  // The stored file is not what is on screen: neither its warnings nor its figures apply.
+  return {
+    status: 'current',
+    warning: null,
+    season: provenance.season,
+    label: provenance.season ? `${provenance.season} · ${live}.` : `${live}.`,
+  };
 }

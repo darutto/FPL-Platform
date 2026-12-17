@@ -501,7 +501,6 @@ export const en: typeof es = {
   'tc.gw': 'GW{gw}',
   'tc.through': 'data through {gw}',
   'tc.noMatch': 'No match: {gws}',
-  'tc.axis': 'Difficulty for',
   'tc.table': 'Table',
   'tc.stats': 'Goals and xG',
   'tc.fixtures': 'Next fixtures',
@@ -510,8 +509,7 @@ export const en: typeof es = {
   'tc.chip': 'View team: {team}',
   'tc.chipFailed': 'Could not open it. Tap again.',
   'pc.strip.lock': 'Europe and cups',
-  'pc.strip.own': 'Our difficulty · {axis}',
-  'pc.strip.fdr': 'FPL FDR where missing',
+  'pc.strip.fdr': 'FPL difficulty',
   'pc.strip.rest': '{d}d · {comp}',
   'pc.strip.restTitle': "{d} days' rest after {comp}",
   'pc.strip.restLegend': '3d = short rest after Europe or a cup',
@@ -531,7 +529,6 @@ export const en: typeof es = {
 
   // --- Questions the board hands to the chat (a tapped team or cell) ---
   'fx.q.teamAttack': "How does {team}'s attacking fixture run look over the next gameweeks?",
-  'fx.q.teamDefence': "How good is {team}'s fixture run for clean sheets coming up?",
   'fx.q.cellBlank': 'What does {team} have in GW{gw}?',
   'fx.q.venueHome': 'at home',
   'fx.q.venueAway': 'away',
@@ -556,6 +553,10 @@ export const en: typeof es = {
   // --- Team verdicts (English wording of the backend's Spanish templates, see es.ts) ---
   'fx.verdict.none': 'No fixtures in the window.',
   'fx.verdict.noRuns': 'No clear runs in the fixtures ahead.',
+  'fx.verdict.good': 'Good stretch: {n} favourable gameweeks ({span}).',
+  'fx.verdict.goodStrong': 'Good stretch: {n} very favourable gameweeks ({span}).',
+  'fx.verdict.bad': 'Demanding stretch: {n} hard gameweeks ({span}).',
+  'fx.verdict.badStrong': 'Very demanding stretch: {n} hard gameweeks ({span}).',
   'fx.verdict.attackGood': 'Good attacking stretch: {n} gameweeks of favourable fixtures ({span}).',
   'fx.verdict.attackGoodStrong': 'Good attacking stretch: {n} gameweeks of very favourable fixtures ({span}).',
   'fx.verdict.attackBad': 'Demanding attacking stretch: {n} tough gameweeks ({span}).',

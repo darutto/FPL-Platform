@@ -59,7 +59,7 @@ function bundleMeta(axis: FixtureAxis, matches: Match[]): FixtureOutlookMeta {
     const runs = detectRuns(series);
     return {
       team_id: ID(short), team_short: short, team_name: short, axis, avg_band: avgBand(series),
-      verdict: buildVerdict(runs, axis, series), series, runs,
+      verdict: buildVerdict(runs, series), series, runs,
     } as TeamOutlook & { team_id: number };
   });
   return { status: 'ok', axis, horizon: 38, current_gameweek: null, teams } as unknown as FixtureOutlookMeta;
@@ -120,7 +120,7 @@ describe('an FDR change', () => {
     const ahead = t.series.filter((g) => g.gameweek >= STARTED_UP_TO + 1);
     expect(t.avg_band).toBe(avgBand(ahead));
     expect(t.runs).toEqual(detectRuns(ahead));
-    expect(t.verdict).toBe(buildVerdict(detectRuns(ahead), 'attack', ahead));
+    expect(t.verdict).toBe(buildVerdict(detectRuns(ahead), ahead));
   });
 
   test('defence is FPL\'s FDR too: the same band as attack, not the bundle\'s defence band', () => {
@@ -164,7 +164,11 @@ describe('an FDR change', () => {
 describe('fallback', () => {
   test('no schedule, a malformed answer or a bad FDR keeps the bundle and says so', () => {
     const b = bundle();
-    expect(resolveOutlook('attack', b, null)).toMatchObject({ source: 'bundle', fetchedAt: null, meta: b.attack });
+    const fallback = resolveOutlook('attack', b, null);
+    expect(fallback).toMatchObject({ source: 'bundle', fetchedAt: null });
+    // Same series and runs; only the verdict is re-worded (one difficulty, no axis).
+    expect(fallback.meta.teams.map((t) => [t.series, t.runs])).toEqual(b.attack.teams.map((t) => [t.series, t.runs]));
+    for (const t of fallback.meta.teams) expect(t.verdict).not.toMatch(/ofensiv|portería/);
     expect(parseLiveSchedule({ fixtures: null })).toBeNull();
     expect(parseLiveSchedule({ fetched_at: 'nope', fixtures: [{}] })).toBeNull();
     const bad = schedule({ fdr: () => [0, 9] });

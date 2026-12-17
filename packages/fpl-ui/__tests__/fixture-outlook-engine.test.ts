@@ -65,21 +65,18 @@ describe('detectRuns / avgBand parity with the Python engine', () => {
 describe('buildVerdict uses the fx.verdict.* templates', () => {
   const s = series([2, 2, 1, 3, 4, 5, 4, 4, null, 2, 2, 2, 2, 2]);
   const runs = detectRuns(s);
-  test('earliest run wins, per axis (Spanish, as the bundle writes it)', () => {
-    expect(buildVerdict(runs, 'attack', s)).toBe('Buen tramo ofensivo: 3 jornadas de calendario asequible (J1–J3).');
-    expect(buildVerdict(runs, 'defence', s)).toBe('Buen tramo para portería a cero: calendario favorable (J1–J3).');
+  test('earliest run wins, one difficulty (Spanish, as the engine writes it)', () => {
+    expect(buildVerdict(runs, s)).toBe('Buen tramo: 3 jornadas asequibles (J1–J3).');
   });
   test('the English reader gets the same sentence through fixtureVerdict', () => {
-    expect(fixtureVerdict(buildVerdict(runs, 'attack', s), 'en')).toBe(
-      'Good attacking stretch: 3 gameweeks of favourable fixtures (GW1–GW3).',
-    );
+    expect(fixtureVerdict(buildVerdict(runs, s), 'en')).toBe('Good stretch: 3 favourable gameweeks (GW1–GW3).');
   });
   test('no runs / no series', () => {
-    expect(buildVerdict([], 'attack', series([3]))).toBe('Calendario sin rachas claras en el horizonte.');
-    expect(buildVerdict([], 'attack', [])).toBe('Sin fixtures en el horizonte.');
+    expect(buildVerdict([], series([3]))).toBe('Calendario sin rachas claras en el horizonte.');
+    expect(buildVerdict([], [])).toBe('Sin fixtures en el horizonte.');
   });
   test('strong and bad variants', () => {
     const bad = series([4, 4, 4, 4, 4]);
-    expect(buildVerdict(detectRuns(bad), 'attack', bad)).toBe('Tramo ofensivo muy exigente: 5 jornadas duras (J1–J5).');
+    expect(buildVerdict(detectRuns(bad), bad)).toBe('Tramo muy exigente: 5 jornadas duras (J1–J5).');
   });
 });

@@ -178,8 +178,6 @@ export default function PlayerCard({ data }: Props) {
         <PlayerFixtureStrip
           fixtures={fixtures}
           teamShort={team_short}
-          position={position}
-          observedAxis={data.strip_axis ?? null}
         />
 
         {/* Bloque 10: zonal profile vs the pending matches of the next 3

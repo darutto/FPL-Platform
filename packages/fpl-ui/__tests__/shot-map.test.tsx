@@ -16,7 +16,7 @@ import { ZONE_X, ZONE_WIDTH } from '../components/intents/PitchGeometry';
 import { selectIntentView } from '../lib/intent-renderer';
 import { SharedImageProvider } from '../lib/chat-ask';
 import { ACCENT_HEX } from '../lib/theme';
-import { TeamAxisProvider } from '../lib/card-view';
+import { CardViewProvider } from '../lib/card-view';
 import type { AskResponse, TeamShotMapBody } from '../lib/types';
 import teamMap from './fixtures/shot-map/team.json';
 import favourable from './fixtures/player-zonal/favourable.json';
@@ -227,14 +227,14 @@ describe('team shot-map card', () => {
 
   test('the share copy draws the types the viewer kept, with no switches', () => {
     render(
-      <TeamAxisProvider>
+      <CardViewProvider>
         <IntentRenderer response={res} />
         <div data-testid="copy">
           <SharedImageProvider value>
             <IntentRenderer response={res} />
           </SharedImageProvider>
         </div>
-      </TeamAxisProvider>,
+      </CardViewProvider>,
     );
     const live = screen.getAllByTestId('team-shot-map-card')[0];
     fireEvent.click(within(live).getByRole('button', { name: 'Bloqueado' }));
@@ -317,7 +317,7 @@ describe('player zonal card: the shots view', () => {
 
   test('the share copy draws the chosen view without the control', () => {
     const copy = (shared: boolean) => (
-      <TeamAxisProvider>
+      <CardViewProvider>
         <IntentRenderer response={res} />
         {shared && (
           <div data-testid="copy">
@@ -326,7 +326,7 @@ describe('player zonal card: the shots view', () => {
             </SharedImageProvider>
           </div>
         )}
-      </TeamAxisProvider>
+      </CardViewProvider>
     );
     const { rerender } = render(copy(false));
     fireEvent.click(screen.getByRole('button', { name: 'Tiros' }));

@@ -4,20 +4,16 @@
  *
  * The /fixtures surface never gives advice itself (schedule reads only); it
  * hands the user a ready-made question so the owning engines answer in chat.
- * The team-row tap stays axis-aware (an attack-view tap asks about goals, a
- * defence-view tap about clean sheets: a multi-GW calendar read is one axis
- * at a time). The single-cell tap asks about BOTH sides of that one match
- * whatever view it came from (i93-b, 2026-09-15): one match is one profile,
- * and the chat answer composes the calendar read on both axes with that
- * team's real players (i93).
+ * The team-row tap asks the board's one calendar question. The wording is the former attack
+ * one, kept because the question goes to the model and its text decides which tool answers.
  */
-import type { FixtureAxis, FixtureOutlookGW } from './types';
+import type { FixtureOutlookGW } from './types';
 import { translate } from './i18n/dictionary';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locale';
 
 /** Whole-team outlook question (team code / row tap). */
-export function teamOutlookQuestion(teamName: string, axis: FixtureAxis, locale: Locale = DEFAULT_LOCALE): string {
-  return translate(locale, axis === 'attack' ? 'fx.q.teamAttack' : 'fx.q.teamDefence', { team: teamName });
+export function teamOutlookQuestion(teamName: string, locale: Locale = DEFAULT_LOCALE): string {
+  return translate(locale, 'fx.q.teamAttack', { team: teamName });
 }
 
 /**

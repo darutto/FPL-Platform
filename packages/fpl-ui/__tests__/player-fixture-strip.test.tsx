@@ -8,7 +8,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import type { FixtureEntry, FixtureOutlookGW } from '@/lib/types';
-import { buildStrip, stripAxis, bandFor } from '@/lib/player-fixture-strip';
+import { buildStrip, bandFor } from '@/lib/player-fixture-strip';
 import { parseCompetitions } from '@/lib/fixture-competitions';
 import { PlayerFixtureStrip } from '@/components/intents/PlayerFixtureStrip';
 
@@ -66,17 +66,6 @@ afterEach(() => {
 });
 
 describe('player-fixture-strip lib', () => {
-  test('axis goes by FPL position: DEF/GKP defence, the rest attack', () => {
-    expect(['FWD', 'MID', 'DEF', 'GKP'].map((p) => stripAxis(p))).toEqual(['attack', 'attack', 'defence', 'defence']);
-  });
-
-  test("the backend's observed axis wins over the FPL position; null keeps the fallback", () => {
-    expect(stripAxis('MID', 'defence')).toBe('defence');
-    expect(stripAxis('DEF', 'attack')).toBe('attack');
-    expect(stripAxis('MID', null)).toBe('attack');
-    expect(stripAxis('DEF', undefined)).toBe('defence');
-  });
-
   test('band comes from the matching fixture; a mismatch or blank gives none', () => {
     expect(bandFor(FIXTURES[0], SERIES.attack)).toBe(2);
     expect(bandFor(FIXTURES[1], SERIES.attack)).toBeNull();
@@ -128,7 +117,7 @@ async function expectBandCells() {
 describe('PlayerFixtureStrip by tier (calendar rules: band for all, Europe/cups Premium)', () => {
   test('no answer (unavailable): band cells, no lock line, no cup cells', async () => {
     answer({ available: false });
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="FWD" />);
+    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" />);
     expect(screen.getByText('J12')).toBeInTheDocument();
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/fpl-fixture-competitions?team=TST'));
     await expectBandCells();
@@ -139,14 +128,14 @@ describe('PlayerFixtureStrip by tier (calendar rules: band for all, Europe/cups 
 
   test('free: the same band cells, plus the calendar lock without any axis word', async () => {
     answer({ available: true, tier: 'free' });
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="DEF" />);
+    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" />);
     const line = await screen.findByTestId('player-strip-locked');
     expect(line).toHaveTextContent(/^🔒 Europa y copas · Ver con Premium$/);
     expect(line).not.toHaveTextContent(/Ataque|Portería/);
     expect(within(line).getByRole('link')).toHaveAttribute('href', '/subscribe');
     await expectBandCells();
-    expect(screen.getAllByTestId('player-strip-pl')[0].querySelector('[title]')).toHaveAttribute('title', 'Difícil');
-    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent('Dificultad propia · Portería a cero');
+    expect(screen.getAllByTestId('player-strip-pl')[0].querySelector('[title]')).toHaveAttribute('title', 'Favorable');
+    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent(/^Dificultad de FPL$/);
     expect(screen.queryByTestId('player-strip-extra')).not.toBeInTheDocument();
     expect(screen.queryByTestId('player-strip-rest')).not.toBeInTheDocument();
     expect(screen.queryByTestId('player-strip-gap')).not.toBeInTheDocument();
@@ -154,7 +143,7 @@ describe('PlayerFixtureStrip by tier (calendar rules: band for all, Europe/cups 
 
   test('premium: band tile, FDR fallback, cup tile, rest days, legend and footnote', async () => {
     answer(PREMIUM);
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="FWD" />);
+    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" />);
     await waitFor(() => expect(screen.getAllByTestId('player-strip-pl')[0]).toHaveAttribute('data-source', 'band'));
     const pl = screen.getAllByTestId('player-strip-pl');
     expect(pl[0]).toHaveTextContent(/^J12AAAL$/);
@@ -168,35 +157,7 @@ describe('PlayerFixtureStrip by tier (calendar rules: band for all, Europe/cups 
     // Tiles keep their size; the row scrolls sideways on a narrow screen, as /fixtures does.
     expect(screen.getByTestId('player-strip-row')).toHaveClass('overflow-x-auto');
     expect(screen.getByTestId('player-strip-legend')).toHaveTextContent('FácilMuy difícil');
-    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent('Dificultad propia · Ataque · FDR de FPL donde falta');
+    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent(/^Dificultad de FPL$/);
     expect(screen.queryByTestId('player-strip-locked')).not.toBeInTheDocument();
-  });
-
-  test('premium defender reads the defence band', async () => {
-    answer(PREMIUM);
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="DEF" />);
-    await waitFor(() => expect(screen.getAllByTestId('player-strip-pl')[0]).toHaveAttribute('data-source', 'band'));
-    const first = screen.getAllByTestId('player-strip-pl')[0];
-    // Colour only in the cell; the band word lives in the tooltip.
-    expect(first).not.toHaveTextContent('Difícil');
-    expect(first.querySelector('[title]')).toHaveAttribute('title', 'Difícil');
-    expect(first).toHaveTextContent(/^J12AAAL$/);
-    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent('Portería a cero');
-  });
-
-  test('a MID with an observed defence axis reads the defence band (payload axis wins)', async () => {
-    answer(PREMIUM);
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="MID" observedAxis="defence" />);
-    await waitFor(() => expect(screen.getAllByTestId('player-strip-pl')[0]).toHaveAttribute('data-source', 'band'));
-    expect(screen.getAllByTestId('player-strip-pl')[0].querySelector('[title]')).toHaveAttribute('title', 'Difícil');
-    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent('Portería a cero');
-  });
-
-  test('a DEF with an observed attack axis reads the attack band', async () => {
-    answer(PREMIUM);
-    render(<PlayerFixtureStrip fixtures={FIXTURES} teamShort="TST" position="DEF" observedAxis="attack" />);
-    await waitFor(() => expect(screen.getAllByTestId('player-strip-pl')[0]).toHaveAttribute('data-source', 'band'));
-    expect(screen.getByTestId('player-strip-footnote')).toHaveTextContent('Ataque');
-    expect(screen.getByTestId('player-strip-footnote')).not.toHaveTextContent('Portería a cero');
   });
 });

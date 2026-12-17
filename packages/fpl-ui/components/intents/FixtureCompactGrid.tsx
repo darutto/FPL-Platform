@@ -211,7 +211,7 @@ function CompactTeamButton({
   return (
     <button
       type="button"
-      onClick={() => onAsk(teamOutlookQuestion(teamName, axis, locale))}
+      onClick={() => onAsk(teamOutlookQuestion(teamName, locale))}
       title={t('fx.cell.askTeam', { team: teamName })}
       className={className}
     >

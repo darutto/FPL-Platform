@@ -61,7 +61,7 @@ export interface Message {
 }
 
 import TeamChip from './TeamChip';
-import { TeamAxisProvider } from '@/lib/card-view';
+import { CardViewProvider } from '@/lib/card-view';
 import type { TeamChipMeta } from '@/lib/types';
 
 interface Props {
@@ -133,7 +133,7 @@ export default function MessageList({
     <div ref={listRef} data-testid="conversation-scroll" className="flex-1 min-w-0 overflow-y-auto px-4 py-4 space-y-3">
       {messages.map((msg) => (
         <Fragment key={msg.id}>
-          <TeamAxisProvider>
+          <CardViewProvider>
           <MessageBubble
             message={msg}
             shareQuestion={shareQuestionByAssistantId[msg.id] ?? null}
@@ -146,7 +146,7 @@ export default function MessageList({
             onPlayerPick={onPlayerPick}
             onOpenTeam={onOpenTeam}
           />
-          </TeamAxisProvider>
+          </CardViewProvider>
           {pendingEo != null && pendingEo.messageId === msg.id && (
             <div className="flex justify-start" data-testid="eo-pending">
               {pendingEo.timedOut ? (

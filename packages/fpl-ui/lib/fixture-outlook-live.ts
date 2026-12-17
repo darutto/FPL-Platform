@@ -9,8 +9,7 @@
  * rebuilds what changes.
  *
  * What is live and what is not:
- *  - SCHEDULE (which opponent, which gameweek, double / blank gameweeks) is live
- *    on BOTH axes, so switching axis never shows different opponents.
+ *  - SCHEDULE (which opponent, which gameweek, double / blank gameweeks) is live.
  *  - EVERY band, on both axes, played fixtures included, is FPL's own FDR for
  *    that side of the match (decided 2026-12-16). No bundle band is used, so
  *    the board never mixes sources: it is all live FDR, or (when the live read
@@ -173,7 +172,7 @@ export function applyLiveSchedule(bundle: OutlookByAxis, schedule: LiveSchedule)
       const ahead = series.filter((g) => g.gameweek >= firstOpen);
       const looked = ahead.length > 0 ? ahead : series;
       const runs = detectRuns(looked);
-      return { ...team, series, runs, avg_band: avgBand(looked), verdict: buildVerdict(runs, axis, looked) };
+      return { ...team, series, runs, avg_band: avgBand(looked), verdict: buildVerdict(runs, looked) };
     });
     out[axis] = { ...bundle[axis], teams };
   }
@@ -199,5 +198,8 @@ export function resolveOutlook(
 ): ResolvedOutlook {
   const merged = schedule ? applyLiveSchedule(bundle, schedule) : null;
   if (merged && schedule) return { meta: merged[axis], source: 'live', fetchedAt: schedule.fetched_at };
-  return { meta: bundle[axis], source: 'bundle', fetchedAt: null };
+  // The stored verdicts are worded per axis; the board speaks of one difficulty.
+  const stored = bundle[axis];
+  const teams = stored.teams.map((t) => ({ ...t, verdict: buildVerdict(t.runs, t.series) }));
+  return { meta: { ...stored, teams }, source: 'bundle', fetchedAt: null };
 }

@@ -17,7 +17,7 @@ const PINNED = /jest\.mock\(\s*['"]@\/lib\/data\/fixture-outlook-2026-27\.json['
 const LIVE_READERS = new Set([
   'fixture-chat-links-canonical.test.ts',
   'fixture-outlook-real.test.ts',
-  'fixtures-board-axis-switch.test.tsx',
+  'fixtures-board-one-difficulty.test.tsx',
   'i18n-fixtures-lib.test.ts',
 ]);
 

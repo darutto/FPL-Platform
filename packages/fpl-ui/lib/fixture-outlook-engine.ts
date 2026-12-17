@@ -13,7 +13,7 @@
  * round() → pyRound (half to even: round(2.5) = 2, round(3.5) = 4),
  * _avg_band → avgBand, build_verdict → buildVerdict.
  */
-import type { FixtureAxis, FixtureOutlookGW, FixtureOutlookRun, OutlookClass } from './types';
+import type { FixtureOutlookGW, FixtureOutlookRun, OutlookClass } from './types';
 import { translate, type DictKey } from './i18n/dictionary';
 
 /** fixture_outlook.py: _MIN_RUN_LEN / _STRONG_RUN_LEN / _N_BANDS. */
@@ -98,7 +98,6 @@ export function detectRuns(series: FixtureOutlookGW[]): FixtureOutlookRun[] {
  */
 export function buildVerdict(
   runs: FixtureOutlookRun[],
-  axis: FixtureAxis,
   series: FixtureOutlookGW[],
 ): string {
   if (series.length === 0) return translate('es', 'fx.verdict.none');
@@ -107,6 +106,6 @@ export function buildVerdict(
   const span = `J${primary.start_gw}–J${primary.end_gw}`;
   const side = primary.type === 'good' ? 'Good' : 'Bad';
   const strong = primary.intensity === 'strong' ? 'Strong' : '';
-  const key = `fx.verdict.${axis === 'attack' ? 'attack' : 'defence'}${side}${strong}` as DictKey;
+  const key = `fx.verdict.${side.toLowerCase()}${strong}` as DictKey;
   return translate('es', key, { n: primary.length, span });
 }

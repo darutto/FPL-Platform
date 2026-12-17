@@ -19,11 +19,8 @@ import StatGrid from '@/components/blocks/StatGrid';
 import type { FixtureAxis, TeamCardBody, TeamCardMetric, TeamCardStats } from '@/lib/types';
 import { ACCENT_HEX, CARD_ACCENT, CARD_BASE, GENERIC_TONE_CLASSES, PILL_BASE } from '@/lib/theme';
 import { useLocale, useT } from '@/lib/i18n/LocaleProvider';
-import { axisLabel } from '@/lib/fixture-outlook-format';
-import { useTeamAxis } from '@/lib/card-view';
 import { useSharedImage } from '@/lib/chat-ask';
 import type { DictKey } from '@/lib/i18n/dictionary';
-import PillSwitcher from '@/components/chat/PillSwitcher';
 import { PlayerFixtureStrip } from './PlayerFixtureStrip';
 import { FingerprintWaves } from './CardOrnaments';
 import ProvenanceStamp from '@/components/blocks/ProvenanceStamp';
@@ -52,7 +49,6 @@ const banded = (i: number) => (i % 2 === 0 ? 'bg-white/[0.035]' : '');
 export default function TeamCard({ data }: { data: TeamCardBody }) {
   const t = useT();
   const { locale } = useLocale();
-  const [axis, setAxis] = useTeamAxis();
   const shared = useSharedImage();
   const { team, table, stats, fixtures, players, last_finished_gameweek: lastGw, data_provenance: provenance } =
     data.card;
@@ -142,28 +138,11 @@ export default function TeamCard({ data }: { data: TeamCardBody }) {
 
         {fixtures ? (
           <div className="space-y-2 border-t border-white/10 pt-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className={HEADING}>{t('tc.fixtures')}</h3>
-              {/* In the share image: which side was chosen, as text instead of a control. */}
-              {fixtures.next.length > 0 && shared && (
-                <span className="text-[10px] text-bf-gray" data-testid="team-card-axis">
-                  {t('tc.axis')}: {axisLabel(axis, locale)}
-                </span>
-              )}
-              {fixtures.next.length > 0 && !shared && (
-                <PillSwitcher<FixtureAxis>
-                  items={(['attack', 'defence'] as const).map((key) => ({ key, label: axisLabel(key, locale) }))}
-                  value={axis}
-                  onChange={setAxis}
-                  label={t('tc.axis')}
-                  className="w-fit"
-                />
-              )}
-            </div>
+            <h3 className={HEADING}>{t('tc.fixtures')}</h3>
             {fixtures.next.length > 0 && (
               // The strip draws its own top rule for the player card; this section already has one.
               <div className="[&>div]:border-t-0 [&>div]:pt-0">
-                <PlayerFixtureStrip fixtures={fixtures.next} teamShort={team.short_name} position="" observedAxis={axis} />
+                <PlayerFixtureStrip fixtures={fixtures.next} teamShort={team.short_name} />
               </div>
             )}
             {fixtures.blank_gameweeks.length > 0 && (

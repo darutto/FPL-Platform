@@ -7,7 +7,7 @@
  * its small outlined Europe/cup tile (UECL · UNI · L) at its real date, and the rest days between
  * tiles («4d» grey over a dashed line; gold over a solid line = short rest after Europe or a cup).
  *
- * - Every plan sees our outlook band on Premier League tiles, on the player's axis, with
+ * - Every plan sees FPL's difficulty on Premier League tiles, with
  *   FPL's FDR where there is no band (same colour scale; the footnote says so, the tooltip
  *   names it). The band never depends on the tier.
  * - Premium adds the Europe/cup tiles and the rest days.
@@ -19,18 +19,18 @@
  * settles, the strip is the plain FDR chips.
  *
  * Tiles never shrink: on a narrow screen the row scrolls sideways, as /fixtures does. Legend:
- * only the strip's own small one (difficulty ramp, the short-rest note, the axis footnote).
+ * only the strip's own small one (difficulty ramp, the short-rest note, the footnote).
  */
 import { resolveOutlook } from '@/lib/fixture-outlook-live';
 import { useLiveSchedule } from '@/lib/use-live-schedule';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import type { FixtureAxis, FixtureEntry, FixtureOutlookGW } from '@/lib/types';
+import type { FixtureEntry, FixtureOutlookGW } from '@/lib/types';
 import { FixtureChip, fixtureKey } from './FixtureRunTable';
 import { DETAILED_METRICS, ExtraTile, Gap, PlTile } from './FixtureTimeline';
 import { parseCompetitions, lockedLink, type CompetitionsView } from '@/lib/fixture-competitions';
-import { axisLabel, bandColor, bandLabel, type Band } from '@/lib/fixture-outlook-format';
-import { buildStrip, stripAxis, type StripCell } from '@/lib/player-fixture-strip';
+import { bandColor, bandLabel, type Band } from '@/lib/fixture-outlook-format';
+import { buildStrip, type StripCell } from '@/lib/player-fixture-strip';
 import { useLocale, useT } from '@/lib/i18n/LocaleProvider';
 
 const BANDS = [1, 2, 3, 4, 5] as const;
@@ -38,18 +38,12 @@ const BANDS = [1, 2, 3, 4, 5] as const;
 export function PlayerFixtureStrip({
   fixtures,
   teamShort,
-  position,
-  observedAxis = null,
 }: {
   fixtures: FixtureEntry[];
   teamShort: string;
-  position: string;
-  /** The backend's axis from his observed role; null/absent = FPL position decides. */
-  observedAxis?: FixtureAxis | null;
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const axis = stripAxis(position, observedAxis);
   const [view, setView] = useState<CompetitionsView | null>(null);
   /** undefined = still loading; null = no bundle or no row for this team (FDR everywhere). */
   const [series, setSeries] = useState<FixtureOutlookGW[] | null | undefined>(undefined);
@@ -82,7 +76,7 @@ export function PlayerFixtureStrip({
       try {
         const { buildRealSeasonOutlook } = await import('@/lib/fixture-outlook-real');
         const resolved = resolveOutlook(
-          axis,
+          'attack',
           { attack: buildRealSeasonOutlook('attack'), defence: buildRealSeasonOutlook('defence') },
           live.schedule,
         );
@@ -95,7 +89,7 @@ export function PlayerFixtureStrip({
     return () => {
       active = false;
     };
-  }, [axis, teamShort, fixtures.length, live.status, live.schedule]);
+  }, [teamShort, fixtures.length, live.status, live.schedule]);
 
   const premium = view?.tier === 'premium';
   const cells = useMemo(
@@ -173,9 +167,7 @@ export function PlayerFixtureStrip({
         {anyRest && <span className="text-bf-gold">{t('pc.strip.restLegend')}</span>}
       </div>
       <p className="text-[10px] text-bf-gray/80" data-testid="player-strip-footnote">
-        {anyBand && t('pc.strip.own', { axis: axisLabel(axis, locale) })}
-        {anyBand && anyFallback && ' · '}
-        {anyFallback && t('pc.strip.fdr')}
+        {(anyBand || anyFallback) && t('pc.strip.fdr')}
       </p>
       {lock}
     </div>

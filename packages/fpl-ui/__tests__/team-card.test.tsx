@@ -112,14 +112,12 @@ describe('TeamCard', () => {
     expect(screen.getByTestId('team-card-players')).toHaveTextContent('Testman');
   });
 
-  test('fixtures use the player strip, name the blank gameweek, and the axis starts on attack', () => {
+  test('fixtures use the player strip and name the blank gameweek, with no difficulty switch', () => {
     render(<TeamCard data={BODY} />);
     expect(screen.getByTestId('player-fixture-strip')).toBeInTheDocument();
     expect(screen.getByTestId('team-card-blanks')).toHaveTextContent('Sin partido: J6');
-    const buttons = within(screen.getByRole('group', { name: 'Dificultad por' })).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-    fireEvent.click(buttons[1]);
-    expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('group', { name: 'Dificultad por' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ataque|Portería a cero/)).not.toBeInTheDocument();
   });
 });
 
@@ -163,13 +161,9 @@ describe('the team card in the chat', () => {
     expect(screen.getByText('Pregunta')).toBeInTheDocument();
   });
 
-  test('the share copy shows the side chosen on the card, and is not counted as a card on screen', () => {
+  test('the share copy has no side label, and is not counted as a card on screen', () => {
     const { container } = render(<MessageList messages={[asked, message(response)]} loading={false} />);
-    const onScreen = within(visibleTeamCards(container)[0] as HTMLElement);
-    const chosen = () => screen.getByTestId('team-card-axis').textContent;
-    const attack = chosen();
-    fireEvent.click(within(onScreen.getByRole('group', { name: 'Dificultad por' })).getAllByRole('button')[1]);
-    expect(chosen()).not.toBe(attack);
+    expect(screen.queryByTestId('team-card-axis')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('team-card')).toHaveLength(2);
     expect(visibleTeamCards(container)).toHaveLength(1);
   });

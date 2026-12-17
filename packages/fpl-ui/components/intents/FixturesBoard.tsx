@@ -4,7 +4,7 @@
  * FixturesBoard — the reusable fixture-ticker board (Track D / FI7).
  *
  * Shared by the standalone public /fixtures page and the in-app Calendario
- * pager tab. Owns the four controls (attack⇄defence axis, 5/8/10 horizon,
+ * pager tab. Owns the controls (5/8/10 horizon,
  * detailed⇄compact⇄tendency view) and renders the league outlook from the
  * data seam — real 2026–27 fixtures + FDR run through the same band/run engine
  * the live tool uses (buildRealSeasonOutlook; see lib/fixture-outlook-real.ts).
@@ -33,7 +33,7 @@ import {
 } from '@/lib/fixture-outlook-provenance';
 import { resolveOutlook } from '@/lib/fixture-outlook-live';
 import { useLiveSchedule } from '@/lib/use-live-schedule';
-import { axisLabel, gwLabel, gwRange } from '@/lib/fixture-outlook-format';
+import { gwLabel, gwRange } from '@/lib/fixture-outlook-format';
 import { useLocale, useT } from '@/lib/i18n/LocaleProvider';
 import type { DictKey } from '@/lib/i18n/dictionary';
 import { fitCompactWindow, fitFixtureWindow, rowColumns } from '@/lib/fixture-board-fit';
@@ -67,7 +67,6 @@ import { FixtureTendencyChart } from './FixtureTendencyChart';
 import { orderBySwing, type SwingGroup } from '@/lib/fixture-swing';
 import { FingerprintWaves } from './CardOrnaments';
 import { CARD_BASE, CARD_ACCENT, ACCENT_HEX } from '@/lib/theme';
-import type { FixtureAxis } from '@/lib/types';
 
 const HORIZONS = REAL_SEASON_HORIZONS;
 /** Wide workspace only: a wider center can hold a longer window (cells never stretch). */
@@ -101,7 +100,6 @@ export function FixturesBoard({
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const [axis, setAxis] = useState<FixtureAxis>('attack');
   // Inside the wide workspace the window follows the room available (largest
   // option that fits) until the user picks a width; elsewhere it stays at 8.
   const [view, setView] = useState<ViewMode>(initialView);
@@ -132,11 +130,11 @@ export function FixturesBoard({
   const live = useLiveSchedule();
   const resolved = useMemo(
     () => resolveOutlook(
-      axis,
+      'attack',
       { attack: buildRealSeasonOutlook('attack'), defence: buildRealSeasonOutlook('defence') },
       live.schedule,
     ),
-    [axis, live.schedule],
+    [live.schedule],
   );
   const sourceData = resolved.meta;
   // While the first live read is pending the rows are hidden, not drawn from the
@@ -321,24 +319,6 @@ export function FixturesBoard({
     <div className="space-y-4">
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Axis toggle */}
-        <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5">
-          {(['attack', 'defence'] as FixtureAxis[]).map((a) => (
-            <button
-              key={a}
-              onClick={() => setAxis(a)}
-              aria-pressed={axis === a}
-              className={`px-3 py-1 text-xs font-bold rounded-full transition-colors ${
-                axis === a
-                  ? 'bg-bf-turquoise/15 text-bf-turquoise'
-                  : 'text-bf-gray hover:text-white'
-              }`}
-            >
-              {axisLabel(a, locale)}
-            </button>
-          ))}
-        </div>
-
         {/* Horizon selector */}
         <div className="inline-flex items-center gap-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-bf-gray/60">
@@ -453,7 +433,7 @@ export function FixturesBoard({
         <FingerprintWaves color={ACCENT_HEX.turquoise} corner="br" />
         <div className="relative z-10 p-5 md:p-6 space-y-4">
           {condensed ? (
-            <CompactHeader axis={axis} start={startGameweek} end={visibleEndGameweek} provenance={provenance} />
+            <CompactHeader start={startGameweek} end={visibleEndGameweek} provenance={provenance} />
           ) : (
             <>
               <div>
@@ -461,16 +441,6 @@ export function FixturesBoard({
                   <h2 className="text-2xl font-black tracking-tight text-white">
                     {t('fx.league.title')}
                   </h2>
-                  <span
-                    className="text-[13px] font-extrabold uppercase tracking-wider rounded-md px-3 py-1 border"
-                    style={{
-                      backgroundColor: `${ACCENT_HEX.turquoise}26`,
-                      color: ACCENT_HEX.turquoise,
-                      borderColor: `${ACCENT_HEX.turquoise}66`,
-                    }}
-                  >
-                    {axisLabel(axis, locale)}
-                  </span>
                 </div>
                 <p className="mt-1.5 text-sm text-bf-gray">
                   {t('fx.league.subtitle', { range: gwRange(startGameweek, visibleEndGameweek, locale) })}
@@ -498,7 +468,7 @@ export function FixturesBoard({
                   <FixtureTickerRow
                     rank={index + 1}
                     team={team}
-                    onAskTeam={() => onAsk(teamOutlookQuestion(team.team_name, axis, locale))}
+                    onAskTeam={() => onAsk(teamOutlookQuestion(team.team_name, locale))}
                     onAskCell={(gw) => onAsk(fixtureCellQuestion(team.team_name, gw, locale))}
                     extras={extrasFor(team.team_short)}
                   />
@@ -568,7 +538,8 @@ export function FixturesBoard({
           <div className="mb-[clamp(6px,1vh,14px)] flex items-center gap-[clamp(10px,1.4vw,28px)] whitespace-nowrap">
             <span className="text-[clamp(16px,1.7vw,30px)] font-black tracking-tight">{t('fx.present.title')}</span>
             <span className="text-[clamp(11px,1vw,18px)] font-extrabold uppercase tracking-wider text-bf-turquoise">
-              {axisLabel(axis, locale)} · {gwRange(presentationStart, presentationEnd, locale)}
+              {/* Only while presenting: the hidden copy must not repeat the window label. */}
+              {presentationMode && gwRange(presentationStart, presentationEnd, locale)}
             </span>
             <div className="hidden min-w-0 flex-1 overflow-hidden lg:block">
               {layer ? (
@@ -663,8 +634,8 @@ function FooterNote() {
  * the panel is too narrow). The note is not dropped: an icon opens it inline, with the same provenance stamp,
  * warning and footer the full block shows, and its tooltip carries the warning (or the stamp) too.
  */
-function CompactHeader({ axis, start, end, provenance }: {
-  axis: FixtureAxis; start: number; end: number; provenance: FixtureOutlookProvenance;
+function CompactHeader({ start, end, provenance }: {
+  start: number; end: number; provenance: FixtureOutlookProvenance;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -675,16 +646,6 @@ function CompactHeader({ axis, start, end, provenance }: {
       <div className="flex items-center gap-x-4 gap-y-2 flex-wrap">
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
           <h2 className="text-lg font-black tracking-tight text-white">{t('fx.league.title')}</h2>
-          <span
-            className="text-[11px] font-extrabold uppercase tracking-wider rounded-md px-2.5 py-0.5 border"
-            style={{
-              backgroundColor: `${ACCENT_HEX.turquoise}26`,
-              color: ACCENT_HEX.turquoise,
-              borderColor: `${ACCENT_HEX.turquoise}66`,
-            }}
-          >
-            {axisLabel(axis, locale)}
-          </span>
           <span className="text-[13px] text-bf-gray whitespace-nowrap">
             {t('fx.league.subtitle', { range: gwRange(start, end, locale) })}
           </span>

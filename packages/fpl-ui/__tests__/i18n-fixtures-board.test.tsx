@@ -123,7 +123,7 @@ describe('the /fixtures board', () => {
     const strings = onScreen(container);
     expect(strings.filter((s) => SPANISH_UI.test(s))).toEqual([]);
     for (const expected of [
-      'Attack', 'Clean sheet', 'Gameweeks', 'Detailed', 'Compact', 'Trend', 'Present', 'League · ordered by fixtures',
+      'Gameweeks', 'Detailed', 'Compact', 'Trend', 'Present', 'League · ordered by fixtures',
       '[aria-label] Browse gameweeks', '[aria-label] Previous gameweek', '[aria-label] Next gameweek',
       '1 · Easy', '5 · Very hard', 'Home', 'Away', 'Favourable run', 'Hard run (3+)',
       '[aria-label] Fixtures in presentation mode', 'FDR fixtures', 'Gameweeks to show', '6 gameweeks', '8 gameweeks', 'Exit',
@@ -149,10 +149,6 @@ describe('the /fixtures board', () => {
     expect(onAsk).toHaveBeenLastCalledWith(
       expect.stringMatching(/^.+ vs [A-Z]{3} \((at home|away)\)(?: and .+ vs [A-Z]{3} \((at home|away)\))?, GW\d+(?: \(double gameweek\))?: how do they look attacking and defensively for .+\?$/),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clean sheet' }));
-    fireEvent.click(container.querySelector('[data-testid="team-header"] button') as HTMLElement);
-    expect(onAsk).toHaveBeenLastCalledWith(expect.stringMatching(/^How good is .+'s fixture run for clean sheets coming up\?$/));
   });
 
   test('English: the compact grid and the tendency chart', async () => {

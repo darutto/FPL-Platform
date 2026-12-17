@@ -2,7 +2,7 @@
  * The player card's fixture strip. Pure, no I/O. Same rules as the /fixtures calendar
  * (Leo, 2026-11-09: the calendar leads).
  *
- * - Every plan: our fixture-outlook band on each Premier League cell, on the player's axis
+ * - Every plan: FPL's difficulty on each Premier League cell
  *   (his observed role when the backend has it, else FWD/MID attack, DEF/GKP defence).
  *   With no band, the cell keeps FPL's FDR.
  * - Premium only: Europe and cup matches as their own cells, before the gameweek they
@@ -12,22 +12,10 @@
  * The BACKEND decides the tier (via /fixtures/competitions). This file never gates: the
  * caller passes the team's extras only when the answer was premium.
  */
-import type { FixtureAxis, FixtureEntry, FixtureOutlookGW } from './types';
+import type { FixtureEntry, FixtureOutlookGW } from './types';
 import type { Band } from './fixture-outlook-format';
 import { extraSentence, gapFor, type ExtraMatch, type GapInfo, type PlMatch, type TeamExtras } from './fixture-competitions';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locale';
-
-/**
- * Which outlook axis a player reads. The backend decides it from the role he was listed to
- * start in (`strip_axis` on the snapshot: a defensive MID reads defence, a pushed-up wing-back
- * attack; Leo, 2026-11-08). Without that answer (too few starts, no lineup data) it goes by FPL
- * position: DEF/GKP read the clean-sheet axis, everyone else attack.
- */
-export function stripAxis(position: string, observed?: FixtureAxis | null): FixtureAxis {
-  if (observed === 'attack' || observed === 'defence') return observed;
-  const code = position.trim().toUpperCase();
-  return code === 'DEF' || code === 'GKP' || code === 'GK' ? 'defence' : 'attack';
-}
 
 export interface StripRest {
   /** Whole days since the previous match. */

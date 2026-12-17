@@ -42,11 +42,12 @@ def test_contract_file_exists_and_is_generated_not_typed():
 def test_fixture_click_corpus_shape_and_labels():
     # 28 while the cell phrase was per axis; 20 since i93-b made the cell
     # tap one phrase asking both sides (4 teams x {2 team-row axes, cell,
-    # DGW cell, future cell}).
+    # DGW cell, future cell}); 16 since the calendar has one difficulty and
+    # therefore one team-row phrase.
     entries = corpus.i78a_fixture_click_corpus()
-    assert len(entries) == 20
-    assert len({e["id"] for e in entries}) == 20
-    assert len({e["question"] for e in entries}) == 20
+    assert len(entries) == 16
+    assert len({e["id"] for e in entries}) == 16
+    assert len({e["question"] for e in entries}) == 16
     kinds = {e["i78a"]["kind"] for e in entries}
     assert kinds == {"teamOutlookQuestion", "fixtureCellQuestion"}
     for e in entries:

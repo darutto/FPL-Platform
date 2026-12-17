@@ -41,16 +41,12 @@ const WORDS: Record<Locale, { attack: RegExp; clean: RegExp; bothSides: RegExp; 
 describe.each(['es', 'en'] as Locale[])('tap questions (%s)', (locale) => {
   const w = WORDS[locale];
 
-  test('a team row names the team and the axis, and nothing else', () => {
-    const attack = teamOutlookQuestion('Arsenal', 'attack', locale);
-    const defence = teamOutlookQuestion('Arsenal', 'defence', locale);
-    expect(attack).toContain('Arsenal');
-    expect(attack).toMatch(w.attack);
-    expect(attack).not.toMatch(w.clean);
-    expect(defence).toContain('Arsenal');
-    expect(defence).toMatch(w.clean);
-    expect(defence).not.toMatch(w.attack);
-    for (const q of [attack, defence]) expect(q).not.toMatch(/\bGW\d|\bJ\d/);
+  test('a team row names the team, and no gameweek', () => {
+    const q = teamOutlookQuestion('Arsenal', locale);
+    expect(q).toContain('Arsenal');
+    // The former attack wording, kept: the question goes to the model and its text picks the tool.
+    expect(q).toMatch(w.attack);
+    expect(q).not.toMatch(/\bGW\d|\bJ\d/);
   });
 
   test('a cell with a match names team, opponent, venue and gameweek, and asks both sides', () => {

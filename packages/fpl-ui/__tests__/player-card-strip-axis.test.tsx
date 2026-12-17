@@ -1,8 +1,8 @@
 /**
  * @jest-environment jsdom
  *
- * The card hands the snapshot's `strip_axis` (the backend's axis from the observed role) to the
- * fixture strip; an older payload without it leaves the strip on the FPL fallback. Synthetic data.
+ * The calendar has one difficulty (FPL's), so the card hands the fixture strip no axis choice,
+ * whatever `strip_axis` or position the snapshot carries. Synthetic data.
  */
 import { render } from '@testing-library/react';
 
@@ -17,19 +17,8 @@ jest.mock('../components/intents/PlayerFixtureStrip', () => ({
   },
 }));
 
-beforeEach(() => {
-  received.length = 0;
-});
-
-const base = playerSnapshotOkResponse.player_snapshot!;
-
-test('payload axis goes to the strip', () => {
-  render(<PlayerCard data={{ ...base, position: 'MID', strip_axis: 'defence' }} />);
-  expect(received.at(-1)).toMatchObject({ position: 'MID', observedAxis: 'defence' });
-});
-
-test('no strip_axis in the payload: the strip gets null and goes by FPL position', () => {
-  const { strip_axis: _drop, ...older } = { ...base, strip_axis: undefined };
-  render(<PlayerCard data={{ ...older, position: 'DEF' }} />);
-  expect(received.at(-1)).toMatchObject({ position: 'DEF', observedAxis: null });
+test('the strip gets fixtures and team only', () => {
+  const base = playerSnapshotOkResponse.player_snapshot!;
+  render(<PlayerCard data={{ ...base, position: 'DEF', strip_axis: 'defence' }} />);
+  expect(Object.keys(received.at(-1)!).sort()).toEqual(['fixtures', 'teamShort']);
 });

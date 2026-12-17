@@ -501,7 +501,6 @@ export const es = {
   'tc.gw': 'J{gw}',
   'tc.through': 'datos hasta {gw}',
   'tc.noMatch': 'Sin partido: {gws}',
-  'tc.axis': 'Dificultad por',
   'tc.table': 'Tabla',
   'tc.stats': 'Goles y xG',
   'tc.fixtures': 'Próximos partidos',
@@ -510,8 +509,7 @@ export const es = {
   'tc.chip': 'Ver equipo: {team}',
   'tc.chipFailed': 'No se pudo abrir. Toca de nuevo.',
   'pc.strip.lock': 'Europa y copas',
-  'pc.strip.own': 'Dificultad propia · {axis}',
-  'pc.strip.fdr': 'FDR de FPL donde falta',
+  'pc.strip.fdr': 'Dificultad de FPL',
   'pc.strip.rest': '{d}d · {comp}',
   'pc.strip.restTitle': '{d} días de descanso tras {comp}',
   'pc.strip.restLegend': '3d = descanso corto tras Europa o copa',
@@ -531,7 +529,6 @@ export const es = {
 
   // --- Questions the board hands to the chat (a tapped team or cell) ---
   'fx.q.teamAttack': '¿Cómo pinta el calendario ofensivo del {team} en las próximas jornadas?',
-  'fx.q.teamDefence': '¿Qué tan bueno es el calendario del {team} para portería a cero próximamente?',
   'fx.q.cellBlank': '¿Qué tiene el {team} en la J{gw}?',
   'fx.q.venueHome': 'en casa',
   'fx.q.venueAway': 'a domicilio',
@@ -557,6 +554,10 @@ export const es = {
   //     client recognises (fixtureVerdict) to show the English one; any other text passes through. ---
   'fx.verdict.none': 'Sin fixtures en el horizonte.',
   'fx.verdict.noRuns': 'Calendario sin rachas claras en el horizonte.',
+  'fx.verdict.good': 'Buen tramo: {n} jornadas asequibles ({span}).',
+  'fx.verdict.goodStrong': 'Buen tramo: {n} jornadas muy asequibles ({span}).',
+  'fx.verdict.bad': 'Tramo exigente: {n} jornadas duras ({span}).',
+  'fx.verdict.badStrong': 'Tramo muy exigente: {n} jornadas duras ({span}).',
   'fx.verdict.attackGood': 'Buen tramo ofensivo: {n} jornadas de calendario asequible ({span}).',
   'fx.verdict.attackGoodStrong': 'Buen tramo ofensivo: {n} jornadas de calendario muy asequible ({span}).',
   'fx.verdict.attackBad': 'Tramo ofensivo exigente: {n} jornadas duras ({span}).',

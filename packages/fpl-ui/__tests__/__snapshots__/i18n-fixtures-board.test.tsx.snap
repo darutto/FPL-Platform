@@ -3,13 +3,10 @@
 exports[`the /fixtures board English: nothing Spanish is left, and the controls speak English 1`] = `
 [
   "A",
-  "Attack",
-  "Attack · GWN–GWN",
   "Avg N",
   "Best fixtures first · average FDR GWN–GWN",
-  "Clean sheet",
   "Compact",
-  "Demanding attacking stretch: N tough gameweeks (GWN–GWN).",
+  "Demanding stretch: N hard gameweeks (GWN–GWN).",
   "Detailed",
   "Easy → hard · ◯ favourable run · ◯ hard run",
   "Esc",
@@ -20,7 +17,7 @@ exports[`the /fixtures board English: nothing Spanish is left, and the controls 
   "GWN",
   "GWN–GWN",
   "Gameweeks",
-  "Good attacking stretch: N gameweeks of favourable fixtures (GWN–GWN).",
+  "Good stretch: N favourable gameweeks (GWN–GWN).",
   "H",
   "Home · Away",
   "League · ordered by fixtures",
@@ -53,9 +50,7 @@ exports[`the /fixtures board English: nothing Spanish is left, and the controls 
 
 exports[`the /fixtures board Spanish: the premium competitions layer is what it was 1`] = `
 [
-  "Ataque",
-  "Ataque · JN–JN",
-  "Buen tramo ofensivo: N jornadas de calendario asequible (JN–JN).",
+  "Buen tramo: N jornadas asequibles (JN–JN).",
   "Calendario FDR",
   "Calendario real desde la XXX oficial de XXX, sin datos inventados. La dificultad es el FDR de XXX. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
   "Calendario sin rachas claras en el horizonte.",
@@ -88,7 +83,6 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
   "Nd dorado = descanso corto",
   "Nd dorado = descanso corto tras Europa o copa",
   "Otras competiciones",
-  "Portería a cero",
   "Presentar",
   "Prom N",
   "Racha favorable · Racha dura (N+)",
@@ -96,7 +90,7 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
   "Su equipo jugó XXX hace N días. Todavía no hay evidencia suficiente para cuantificar el riesgo de rotación.",
   "Temporada N-N · N jornadas jugadas · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
   "Tendencia",
-  "Tramo ofensivo exigente: N jornadas duras (JN–JN).",
+  "Tramo exigente: N jornadas duras (JN–JN).",
   "V",
   "XXX",
   "[aria-label] Calendario en modo presentación",
@@ -117,9 +111,7 @@ exports[`the /fixtures board Spanish: the premium competitions layer is what it 
 
 exports[`the /fixtures board Spanish: the screen is what it was before the dictionary 1`] = `
 [
-  "Ataque",
-  "Ataque · JN–JN",
-  "Buen tramo ofensivo: N jornadas de calendario asequible (JN–JN).",
+  "Buen tramo: N jornadas asequibles (JN–JN).",
   "Calendario FDR",
   "Calendario real desde la XXX oficial de XXX, sin datos inventados. La dificultad es el FDR de XXX. El calendario del final de temporada se completará según la XXX lo vaya publicando.",
   "Calendario sin rachas claras en el horizonte.",
@@ -143,14 +135,13 @@ exports[`the /fixtures board Spanish: the screen is what it was before the dicti
   "N · Fácil",
   "N · Medio",
   "N · Muy difícil",
-  "Portería a cero",
   "Presentar",
   "Prom N",
   "Racha favorable · Racha dura (N+)",
   "Salir",
   "Temporada N-N · N jornadas jugadas · actualizado el N sep N. Calendario guardado, sin lectura de XXX.",
   "Tendencia",
-  "Tramo ofensivo exigente: N jornadas duras (JN–JN).",
+  "Tramo exigente: N jornadas duras (JN–JN).",
   "V",
   "XXX",
   "[aria-label] Calendario en modo presentación",

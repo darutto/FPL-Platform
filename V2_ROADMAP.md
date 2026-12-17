@@ -15,7 +15,7 @@ out of that review, ordered by urgency.
 **Done 2026-07-23:** `/fixtures` ticker regenerated from the live 2026-27
 schedule + FDR (`export_real_season_fixture_outlook.py --season-start` →
 `fixture-outlook-2026-27.json`; seam + disclaimer updated). Both axes = FDR at
-launch; defence axis re-separates once results exist (see next item).
+launch; defence axis re-separates once results exist (see next item). **Superseded 2026-12-16:** the whole calendar is FPL's official FDR; there is no `--season-start` flag and no defence form upgrade. The export is `export_real_season_fixture_outlook.py` with no arguments.
 
 **Also done 2026-07-23 (compare-card + season-launch data bugs):** three
 season-launch data bugs found while eyeballing `/comparar` — all the same
@@ -36,8 +36,8 @@ sprawl (≥9 current-GW impls) deferred to a dedicated cleanup track.
 |---|---|---|---|
 | 1 | **Zero-minutes / fresh-season safety** — verify per-90 & ratio consumers don't divide-by-zero or rank on empty stats before GW1 is played | High | All cumulative stats/xG are 0 until GW1 completes; audit `PER_90_COLS` consumers + any form/value ranking |
 | 2 | **Chip logic → two-window aware** — API exposes 8 chip entries: 2× each chip, split GW1–19 / GW20–38; **wildcard & free hit are NOT available in GW1** (`start_event=2`) | Medium | `chip_advisor.py` reasons over 4 chip names statically; make it window-aware (chips remaining, GW1 WC/FH unavailability). Honors `feedback_chip_advice_meta_7b` |
-| 3 | **Defence-axis form upgrade** — re-run the default (non-`--season-start`) fixture export once enough GWs are played, to re-separate defence from attack via the validated FDR+form recipe | Medium | Blocked on real results accumulating (`compute_rolling_strength` needs played GWs) |
-| 4 | **Partial-schedule refresh** — launch schedule is partial (320 fixtures, events 1–33 of 38); re-run `--season-start` export to pick up newly-scheduled tail GWs | Low | Idempotent; safe to re-run anytime |
+| 3 | ~~**Defence-axis form upgrade** — re-run the default (non-`--season-start`) fixture export once enough GWs are played, to re-separate defence from attack via the validated FDR+form recipe~~ **Superseded 2026-12-16** (calendar is FPL's FDR; the export reads FPL live, no flags) | Medium | Blocked on real results accumulating (`compute_rolling_strength` needs played GWs) |
+| 4 | ~~**Partial-schedule refresh** — launch schedule is partial (320 fixtures, events 1–33 of 38); re-run `--season-start` export to pick up newly-scheduled tail GWs~~ **Superseded 2026-12-16** (calendar is FPL's FDR; the export reads FPL live, no flags) | Low | Idempotent; safe to re-run anytime |
 | 5 | **New elements signals** — `scout_risks` + `scout_news_link` are new 2026-27 fields (official injury/rotation scout flags); `opta_code` is a clean cross-source join key | Low | Additive — nothing breaks; evaluate for availability grounding + historical join |
 
 ---

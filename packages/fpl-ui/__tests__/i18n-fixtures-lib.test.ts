@@ -72,8 +72,7 @@ describe('labels', () => {
 
 describe('the questions a tapped team or cell hands to the chat', () => {
   test('Spanish is byte-identical to the old literals', () => {
-    expect(teamOutlookQuestion('Arsenal', 'attack')).toBe('¿Cómo pinta el calendario ofensivo del Arsenal en las próximas jornadas?');
-    expect(teamOutlookQuestion('Arsenal', 'defence')).toBe('¿Qué tan bueno es el calendario del Arsenal para portería a cero próximamente?');
+    expect(teamOutlookQuestion('Arsenal')).toBe('¿Cómo pinta el calendario ofensivo del Arsenal en las próximas jornadas?');
     expect(fixtureCellQuestion('Arsenal', gw({}))).toBe(
       'Arsenal vs EVE (en casa), J7: ¿qué tal pinta ofensivamente y defensivamente para el Arsenal?',
     );
@@ -84,8 +83,7 @@ describe('the questions a tapped team or cell hands to the chat', () => {
   });
 
   test('English reads as a question an English user would type', () => {
-    expect(teamOutlookQuestion('Arsenal', 'attack', 'en')).toBe("How does Arsenal's attacking fixture run look over the next gameweeks?");
-    expect(teamOutlookQuestion('Arsenal', 'defence', 'en')).toBe("How good is Arsenal's fixture run for clean sheets coming up?");
+    expect(teamOutlookQuestion('Arsenal', 'en')).toBe("How does Arsenal's attacking fixture run look over the next gameweeks?");
     expect(fixtureCellQuestion('Arsenal', gw({}), 'en')).toBe(
       'Arsenal vs EVE (at home), GW7: how do they look attacking and defensively for Arsenal?',
     );
@@ -111,6 +109,7 @@ describe('the data stamp', () => {
     });
     expect(fixtureOutlookProvenance(generation({}), null)).toEqual({
       status: 'current',
+      season: 'Temporada 2026-27',
       label: 'Temporada 2026-27 · 3 jornadas jugadas · actualizado el 10 sep 2026.',
       warning: null,
     });

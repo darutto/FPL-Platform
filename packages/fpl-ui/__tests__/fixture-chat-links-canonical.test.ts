@@ -15,7 +15,7 @@
  *
  *     I78A_WRITE_CANONICAL_PHRASES=1 npx jest __tests__/fixture-chat-links-canonical.test.ts
  *
- * Inputs: four teams x two axes for the team-row phrase; one phrase per cell
+ * Inputs: four teams, one team-row phrase each; one phrase per cell
  * (the cell tap is axis-independent since i93-b: it asks for BOTH sides of
  * the match, so a cell is one phrase, not two). The non-DGW cells mirror the real 2026-27
  * bundle (`lib/data/fixture-outlook-2026-27.json`) as of 2026-09-13 — GW1
@@ -36,7 +36,8 @@ export const CANONICAL_PHRASES_PATH = path.resolve(
   '../../../field-notes/artifacts/i78a-canonical-phrases.json',
 );
 
-const AXES: readonly FixtureAxis[] = ['attack', 'defence'];
+// One team-row phrase since the calendar has one difficulty (it is the former attack wording).
+const AXES: readonly FixtureAxis[] = ['attack'];
 
 interface TeamInputs {
   /** Bundle `team_name` — exactly what the UI passes to the functions. */
@@ -150,7 +151,7 @@ export function buildCanonicalPhrases(): CanonicalPhrase[] {
         kind: 'teamOutlookQuestion',
         team_name: t.team_name, team_short: t.team_short, axis,
         gameweek: null, is_dgw: false, dgw_synthetic: false, cell_position: null,
-        question: teamOutlookQuestion(t.team_name, axis),
+        question: teamOutlookQuestion(t.team_name),
       });
     }
     // Cell phrases (i93-b): one per cell, both axes in the same question.
@@ -216,10 +217,10 @@ export function buildCanonicalPhrasesFile(): CanonicalPhrasesFile {
 describe('i78-A canonical fixture-click phrases', () => {
   const built = buildCanonicalPhrasesFile();
 
-  test('4 teams x (2 team-row axes + cell + dgw cell + future cell + 3 i101 cells) = 32 unique phrases', () => {
-    expect(built.phrases).toHaveLength(32);
-    expect(new Set(built.phrases.map((p) => p.id)).size).toBe(32);
-    expect(new Set(built.phrases.map((p) => p.question)).size).toBe(32);
+  test('4 teams x (1 team row + cell + dgw cell + future cell + 3 i101 cells) = 28 unique phrases', () => {
+    expect(built.phrases).toHaveLength(28);
+    expect(new Set(built.phrases.map((p) => p.id)).size).toBe(28);
+    expect(new Set(built.phrases.map((p) => p.question)).size).toBe(28);
   });
 
   test('every phrase names its team and its axis in the words the UI uses', () => {

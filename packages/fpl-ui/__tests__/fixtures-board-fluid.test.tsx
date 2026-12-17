@@ -134,7 +134,7 @@ describe('Compact header is one line in the workspace, and nothing is dropped', 
     view('Compacto');
     const header = screen.getByTestId('compact-header');
     expect(within(header).getByRole('heading', { name: 'Liga · orden por calendario' })).toBeInTheDocument();
-    expect(within(header).getByText('Ataque')).toBeInTheDocument();
+    expect(within(header).queryByText('Ataque')).not.toBeInTheDocument();
     expect(within(header).getByText(/Mejor calendario primero · FDR promedio J8–J19/)).toBeInTheDocument();
     expect(within(header).getByTestId('band-legend-inline')).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Nota sobre los datos' })).toBeInTheDocument();
