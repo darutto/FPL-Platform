@@ -108,3 +108,6 @@ One season is one source; the Understat objects on R2 stay untouched as a backup
   pointer): under 40 known-flank shots it says `not_checked`, and those matches publish unverified.
 - A failed check (goals vs FPL, coverage, duplicates, ranges, flank canaries) publishes nothing; the daily
   workflow then opens or refreshes one issue, "shot source down or changed".
+- After a publish the daily workflow restarts the backend and runs `scripts/verify_served_shots.py`, which
+  waits until `/healthz` reports the published `ingested_at`. If that fails, the same issue says the data is
+  published but not served.
