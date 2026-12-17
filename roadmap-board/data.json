@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "cards": [
     {
       "id": "s1",
@@ -3066,6 +3066,17 @@
       "tags": [
         "Chat",
         "Web"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s119",
+      "col": "shipped",
+      "title": "Tiros distinguidos por event_id y control de ritmo en StrikerAPI (S1b)",
+      "desc": "Fusionada (PR #808, 17/12). normalize_shots exige el event_id de la fuente en los tiros crudos (vacío o repetido dentro de un partido falla cerrado) para distinguir dos tiros reales con mismo jugador, minuto, x/y y xG (un rebote); validate_store reemplaza el chequeo por campos y compara filas por partido y lado contra los conteos de las respuestas crudas de esta corrida o el manifest de lo ya guardado, y las llamadas se espacian 7s mientras el saldo está bajo 100 créditos, con hasta 3 reintentos de 61s ante un 429.",
+      "tags": [
+        "Backend",
+        "Datos"
       ],
       "progress": 100
     }
