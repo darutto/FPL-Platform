@@ -15,6 +15,10 @@ export interface MatchBarPoint {
   size: number | null;
   /** Drawn instead of `text` when the column is too narrow for it. */
   shortText?: string;
+  /** A second, gray line under the label. */
+  sublabel?: string;
+  /** The match's coverage state; one with nothing to count yet is drawn faded. */
+  status?: string;
 }
 
 interface Props {
@@ -33,7 +37,10 @@ export default function MatchBars({ label, points, scaleMax, tone }: Props) {
         <li
           key={i}
           title={point.shortText != null ? `${point.label}: ${point.text}` : undefined}
-          className="flex flex-col items-center gap-1"
+          data-status={point.status}
+          className={`flex flex-col items-center gap-1${
+            point.status === 'missing' || point.status === 'pending' ? ' opacity-50' : ''
+          }`}
         >
           <span className="whitespace-nowrap font-display text-[12px] leading-none tracking-tighter text-white">
             {point.shortText ?? point.text}
@@ -45,6 +52,9 @@ export default function MatchBars({ label, points, scaleMax, tone }: Props) {
             />
           </span>
           <span className="text-[12px] font-bold uppercase leading-none text-bf-gray">{point.label}</span>
+          {point.sublabel != null && (
+            <span className="text-[11px] leading-none text-bf-gray/70">{point.sublabel}</span>
+          )}
         </li>
       ))}
     </ul>

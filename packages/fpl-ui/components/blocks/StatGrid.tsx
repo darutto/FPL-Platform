@@ -12,7 +12,7 @@ export interface GridStat {
   muted?: boolean;
 }
 
-const GRID = { 3: 'grid grid-cols-3 gap-2.5', 5: 'grid grid-cols-5 gap-2' } as const;
+const GRID = { 1: 'grid grid-cols-1 gap-2.5', 3: 'grid grid-cols-3 gap-2.5', 5: 'grid grid-cols-5 gap-2' } as const;
 
 export default function StatGrid({ columns, stats }: { columns: keyof typeof GRID; stats: GridStat[] }) {
   return (

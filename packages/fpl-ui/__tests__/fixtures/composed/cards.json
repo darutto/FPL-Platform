@@ -1,0 +1,1947 @@
+{
+ "map": {
+  "v": 1,
+  "kind": "compose",
+  "template": "map",
+  "fallback_level": 1,
+  "reason": null,
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "window": {
+      "kind": "season"
+     },
+     "last_matches": {
+      "n": 5,
+      "of": "all"
+     }
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none",
+    "template_hint": "map"
+   }
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "last.all",
+     "text": "Últimos 5 (J2–J6)",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "pending",
+     "text": "J7 pendiente",
+     "alternatives": []
+    },
+    {
+     "key": "open_gw",
+     "text": "J7 en curso, aún fuera",
+     "alternatives": []
+    }
+   ],
+   "text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "last.all",
+       "text": "Últimos 5 (J2–J6)"
+      },
+      {
+       "key": "pending",
+       "text": "J7 pendiente"
+      },
+      {
+       "key": "open_gw",
+       "text": "J7 en curso, aún fuera"
+      }
+     ]
+    },
+    "fallback_text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
+   },
+   {
+    "id": "StatGrid",
+    "props": {
+     "columns": {
+      "value": 3,
+      "display": "3"
+     },
+     "stats": [
+      {
+       "label": "Tiros",
+       "value": {
+        "value": 18,
+        "display": "18"
+       }
+      },
+      {
+       "label": "Goles",
+       "value": {
+        "value": 7,
+        "display": "7"
+       }
+      },
+      {
+       "label": "xG",
+       "value": {
+        "value": 3.9,
+        "display": "3.90"
+       }
+      }
+     ]
+    },
+    "fallback_text": "Tiros 18 · Goles 7 · xG 3.90"
+   },
+   {
+    "id": "ShotMap",
+    "props": {
+     "shots": [
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "goal",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "goal",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "goal",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "goal",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "Gol"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "A puerta"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "Gol"
+      }
+     ],
+     "frame": "attack",
+     "label": "Mapa de tiros: 18 tiros"
+    },
+    "fallback_text": "Mapa de tiros: 18 tiros"
+   },
+   {
+    "id": "MatchBars",
+    "props": {
+     "label": "Tiros · por partido",
+     "points": [
+      {
+       "label": "CED",
+       "gameweek": "J2",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "DUN",
+       "gameweek": "J3",
+       "status": "covered",
+       "size": {
+        "value": 3,
+        "display": "3"
+       },
+       "text": "3"
+      },
+      {
+       "label": "ELM",
+       "gameweek": "J4",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "FIR",
+       "gameweek": "J5",
+       "status": "covered",
+       "size": {
+        "value": 3,
+        "display": "3"
+       },
+       "text": "3"
+      },
+      {
+       "label": "BIR",
+       "gameweek": "J6",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "GOR",
+       "gameweek": "J7",
+       "status": "pending",
+       "size": {
+        "value": 0,
+        "display": "0"
+       },
+       "text": "—"
+      }
+     ]
+    },
+    "fallback_text": "J2 CED 4 · J3 DUN 3 · J4 ELM 4 · J5 FIR 3 · J6 BIR 4 · J7 GOR —"
+   },
+   {
+    "id": "CoverageLine",
+    "props": {
+     "covered": "J2–J6",
+     "missing": "",
+     "pending": "J7"
+    },
+    "fallback_text": "Con datos: J2–J6 · J7 por jugar"
+   },
+   {
+    "id": "ProvenanceStamp",
+    "props": {
+     "provenance": {
+      "label": "2026-27 · J1–J6"
+     }
+    },
+    "fallback_text": "Datos de tiros: 2026-27 · J1–J6"
+   }
+  ],
+  "coverage": {
+   "covered": [
+    102,
+    103,
+    104,
+    105,
+    106
+   ],
+   "confirmed_zero": [],
+   "missing": [],
+   "pending": [
+    107
+   ]
+  },
+  "chips": [],
+  "extras_unused": []
+ },
+ "map_en": {
+  "v": 1,
+  "kind": "compose",
+  "template": "map",
+  "fallback_level": 1,
+  "reason": null,
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "window": {
+      "kind": "season"
+     },
+     "last_matches": {
+      "n": 5,
+      "of": "all"
+     }
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none"
+   }
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "last.all",
+     "text": "Last 5 (GW2–6)",
+     "alternatives": [
+      {
+       "label": "Last 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Season",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "pending",
+     "text": "GW7 pending",
+     "alternatives": []
+    },
+    {
+     "key": "open_gw",
+     "text": "GW7 in progress, not counted yet",
+     "alternatives": []
+    }
+   ],
+   "text": "Last 5 (GW2–6) · GW7 pending · GW7 in progress, not counted yet"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "last.all",
+       "text": "Last 5 (GW2–6)"
+      },
+      {
+       "key": "pending",
+       "text": "GW7 pending"
+      },
+      {
+       "key": "open_gw",
+       "text": "GW7 in progress, not counted yet"
+      }
+     ]
+    },
+    "fallback_text": "Last 5 (GW2–6) · GW7 pending · GW7 in progress, not counted yet"
+   },
+   {
+    "id": "StatGrid",
+    "props": {
+     "columns": {
+      "value": 3,
+      "display": "3"
+     },
+     "stats": [
+      {
+       "label": "Shots",
+       "value": {
+        "value": 18,
+        "display": "18"
+       }
+      },
+      {
+       "label": "Goals",
+       "value": {
+        "value": 7,
+        "display": "7"
+       }
+      },
+      {
+       "label": "xG",
+       "value": {
+        "value": 3.9,
+        "display": "3.90"
+       }
+      }
+     ]
+    },
+    "fallback_text": "Shots 18 · Goals 7 · xG 3.90"
+   },
+   {
+    "id": "ShotMap",
+    "props": {
+     "shots": [
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "CED",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "goal",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "goal",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "DUN",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "ELM",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "goal",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "goal",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "Goal"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "FIR",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8,
+        "display": "0.800"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.1,
+        "display": "0.10"
+       },
+       "outcome": "on_target",
+       "player": "P10",
+       "minute": {
+        "value": 10,
+        "display": "10"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8200000000000001,
+        "display": "0.820"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.2,
+        "display": "0.20"
+       },
+       "outcome": "on_target",
+       "player": "P11",
+       "minute": {
+        "value": 30,
+        "display": "30"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.8400000000000001,
+        "display": "0.840"
+       },
+       "y": {
+        "value": 0.5,
+        "display": "0.500"
+       },
+       "xg": {
+        "value": 0.30000000000000004,
+        "display": "0.30"
+       },
+       "outcome": "on_target",
+       "player": "P12",
+       "minute": {
+        "value": 50,
+        "display": "50"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "On target"
+      },
+      {
+       "x": {
+        "value": 0.9,
+        "display": "0.900"
+       },
+       "y": {
+        "value": 0.4,
+        "display": "0.400"
+       },
+       "xg": {
+        "value": 0.3,
+        "display": "0.30"
+       },
+       "outcome": "goal",
+       "player": "P1g",
+       "minute": {
+        "value": 80,
+        "display": "80"
+       },
+       "opponent_short": "BIR",
+       "outcome_label": "Goal"
+      }
+     ],
+     "frame": "attack",
+     "label": "Shot map: 18 shots"
+    },
+    "fallback_text": "Shot map: 18 shots"
+   },
+   {
+    "id": "MatchBars",
+    "props": {
+     "label": "Shots · per match",
+     "points": [
+      {
+       "label": "CED",
+       "gameweek": "GW2",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "DUN",
+       "gameweek": "GW3",
+       "status": "covered",
+       "size": {
+        "value": 3,
+        "display": "3"
+       },
+       "text": "3"
+      },
+      {
+       "label": "ELM",
+       "gameweek": "GW4",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "FIR",
+       "gameweek": "GW5",
+       "status": "covered",
+       "size": {
+        "value": 3,
+        "display": "3"
+       },
+       "text": "3"
+      },
+      {
+       "label": "BIR",
+       "gameweek": "GW6",
+       "status": "covered",
+       "size": {
+        "value": 4,
+        "display": "4"
+       },
+       "text": "4"
+      },
+      {
+       "label": "GOR",
+       "gameweek": "GW7",
+       "status": "pending",
+       "size": {
+        "value": 0,
+        "display": "0"
+       },
+       "text": "—"
+      }
+     ]
+    },
+    "fallback_text": "GW2 CED 4 · GW3 DUN 3 · GW4 ELM 4 · GW5 FIR 3 · GW6 BIR 4 · GW7 GOR —"
+   },
+   {
+    "id": "CoverageLine",
+    "props": {
+     "covered": "GW2–6",
+     "missing": "",
+     "pending": "GW7"
+    },
+    "fallback_text": "With data: GW2–6 · GW7 to be played"
+   },
+   {
+    "id": "ProvenanceStamp",
+    "props": {
+     "provenance": {
+      "label": "2026-27 · J1–J6"
+     }
+    },
+    "fallback_text": "Shot data: 2026-27 · J1–J6"
+   }
+  ],
+  "coverage": {
+   "covered": [
+    102,
+    103,
+    104,
+    105,
+    106
+   ],
+   "confirmed_zero": [],
+   "missing": [],
+   "pending": [
+    107
+   ]
+  },
+  "chips": [],
+  "extras_unused": []
+ },
+ "series": {
+  "v": 1,
+  "kind": "compose",
+  "template": "series",
+  "fallback_level": 2,
+  "reason": null,
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "group": {
+      "name": "top_half",
+      "on": "opponent"
+     }
+    }
+   },
+   "computation": {
+    "metric": "team_goals",
+    "operator": "sum",
+    "shape": "list",
+    "order": "desc",
+    "top_n": 10
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none",
+    "template_hint": "series"
+   },
+   "defaults_applied": [
+    "group_basis_table_today",
+    "window_season"
+   ]
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "window.season",
+     "text": "Temporada",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "group.opponent",
+     "text": "vs mitad de arriba (tabla de hoy)",
+     "alternatives": [
+      {
+       "label": "Todos los rivales",
+       "tap": {
+        "path": "selection.match_set.group",
+        "value": null
+       }
+      }
+     ]
+    }
+   ],
+   "text": "Temporada · vs mitad de arriba (tabla de hoy)"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "window.season",
+       "text": "Temporada"
+      },
+      {
+       "key": "group.opponent",
+       "text": "vs mitad de arriba (tabla de hoy)"
+      }
+     ]
+    },
+    "fallback_text": "Temporada · vs mitad de arriba (tabla de hoy)"
+   },
+   {
+    "id": "StatGrid",
+    "props": {
+     "columns": {
+      "value": 1,
+      "display": "1"
+     },
+     "stats": [
+      {
+       "label": "Goles",
+       "value": {
+        "value": 2,
+        "display": "2"
+       }
+      }
+     ]
+    },
+    "fallback_text": "Goles 2"
+   },
+   {
+    "id": "MatchBars",
+    "props": {
+     "label": "Goles · por partido",
+     "points": [
+      {
+       "label": "CED",
+       "gameweek": "J2",
+       "status": "covered",
+       "size": {
+        "value": 1,
+        "display": "1"
+       },
+       "text": "1"
+      },
+      {
+       "label": "ELM",
+       "gameweek": "J4",
+       "status": "covered",
+       "size": {
+        "value": 1,
+        "display": "1"
+       },
+       "text": "1"
+      }
+     ]
+    },
+    "fallback_text": "J2 CED 1 · J4 ELM 1"
+   },
+   {
+    "id": "CoverageLine",
+    "props": {
+     "covered": "J2, J4",
+     "missing": "",
+     "pending": ""
+    },
+    "fallback_text": "Con datos: J2, J4"
+   }
+  ],
+  "coverage": {
+   "covered": [
+    102,
+    104
+   ],
+   "confirmed_zero": [],
+   "missing": [],
+   "pending": []
+  },
+  "chips": [],
+  "extras_unused": []
+ },
+ "empty": {
+  "v": 1,
+  "kind": "compose",
+  "template": "map",
+  "fallback_level": 3,
+  "reason": "not_covered",
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "window": {
+      "kind": "season"
+     },
+     "last_matches": {
+      "n": 5,
+      "of": "all"
+     }
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none"
+   }
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "last.all",
+     "text": "Últimos 5 (J2–J6)",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "pending",
+     "text": "J7 pendiente",
+     "alternatives": []
+    },
+    {
+     "key": "open_gw",
+     "text": "J7 en curso, aún fuera",
+     "alternatives": []
+    }
+   ],
+   "text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "last.all",
+       "text": "Últimos 5 (J2–J6)"
+      },
+      {
+       "key": "pending",
+       "text": "J7 pendiente"
+      },
+      {
+       "key": "open_gw",
+       "text": "J7 en curso, aún fuera"
+      }
+     ]
+    },
+    "fallback_text": "Últimos 5 (J2–J6) · J7 pendiente · J7 en curso, aún fuera"
+   },
+   {
+    "id": "CoverageLine",
+    "props": {
+     "covered": "",
+     "missing": "J2–J6",
+     "pending": "J7"
+    },
+    "fallback_text": "J2–J6 sin datos aún · J7 por jugar"
+   }
+  ],
+  "coverage": {
+   "covered": [],
+   "confirmed_zero": [],
+   "missing": [
+    102,
+    103,
+    104,
+    105,
+    106
+   ],
+   "pending": [
+    107
+   ]
+  },
+  "chips": [
+   {
+    "label": "Toda la temporada",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
+      },
+      "match_set": {
+       "window": {
+        "kind": "season"
+       }
+      }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
+     }
+    }
+   }
+  ],
+  "extras_unused": []
+ },
+ "unsupported": {
+  "v": 1,
+  "kind": "compose",
+  "template": "refusal",
+  "fallback_level": 4,
+  "reason": "group_basis_last_season_final",
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "group": {
+      "name": "top6",
+      "basis": "last_season_final",
+      "on": "opponent"
+     }
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none"
+   },
+   "defaults_applied": [
+    "window_season"
+   ]
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "window.season",
+     "text": "Temporada",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "group.opponent",
+     "text": "vs Top 6 (tabla final de la temporada pasada)",
+     "alternatives": [
+      {
+       "label": "Todos los rivales",
+       "tap": {
+        "path": "selection.match_set.group",
+        "value": null
+       }
+      }
+     ]
+    },
+    {
+     "key": "not_executable",
+     "text": "(aún no disponible: group_basis_last_season_final)",
+     "alternatives": []
+    }
+   ],
+   "text": "Temporada · vs Top 6 (tabla final de la temporada pasada) · (aún no disponible: group_basis_last_season_final)"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "window.season",
+       "text": "Temporada"
+      },
+      {
+       "key": "group.opponent",
+       "text": "vs Top 6 (tabla final de la temporada pasada)"
+      },
+      {
+       "key": "not_executable",
+       "text": "(aún no disponible: group_basis_last_season_final)"
+      }
+     ]
+    },
+    "fallback_text": "Temporada · vs Top 6 (tabla final de la temporada pasada) · (aún no disponible: group_basis_last_season_final)"
+   },
+   {
+    "id": "SummaryLine",
+    "props": {
+     "text": "Aún no disponible: group_basis_last_season_final"
+    },
+    "fallback_text": "Aún no disponible: group_basis_last_season_final"
+   }
+  ],
+  "coverage": {},
+  "chips": [
+   {
+    "label": "Sin el grupo",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
+      },
+      "match_set": {
+       "window": {
+        "kind": "season"
+       }
+      }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
+     }
+    }
+   }
+  ],
+  "extras_unused": []
+ },
+ "unresolved": {
+  "v": 1,
+  "kind": "compose",
+  "template": "refusal",
+  "fallback_level": 4,
+  "reason": "club_not_found",
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "opponent": [
+      "Nowhere Wanderers"
+     ]
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none"
+   },
+   "defaults_applied": [
+    "opponent_last_meeting"
+   ]
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "last.meeting",
+     "text": "Último partido vs Nowhere Wanderers",
+     "alternatives": [
+      {
+       "label": "Últimos 5",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 5,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "text": "Último partido vs Nowhere Wanderers"
+  },
+  "blocks": [
+   {
+    "id": "ReadingLine",
+    "props": {
+     "parts": [
+      {
+       "key": "last.meeting",
+       "text": "Último partido vs Nowhere Wanderers"
+      }
+     ]
+    },
+    "fallback_text": "Último partido vs Nowhere Wanderers"
+   },
+   {
+    "id": "SummaryLine",
+    "props": {
+     "text": "No encuentro: Nowhere Wanderers"
+    },
+    "fallback_text": "No encuentro: Nowhere Wanderers"
+   }
+  ],
+  "coverage": {},
+  "chips": [
+   {
+    "label": "Sin los nombres no encontrados",
+    "spec": {
+     "v": 2,
+     "selection": {
+      "subject": {
+       "kind": "team",
+       "clubs": [
+        "Alder Town"
+       ],
+       "players": [],
+       "positions": [],
+       "my_squad": false
+      },
+      "match_set": {
+       "window": {
+        "kind": "season"
+       },
+       "last_matches": {
+        "n": 1,
+        "of": "filtered"
+       }
+      }
+     },
+     "presentation": {
+      "extras": [],
+      "reading": "none"
+     }
+    }
+   }
+  ],
+  "extras_unused": []
+ },
+ "error": {
+  "v": 1,
+  "kind": "compose",
+  "template": "error",
+  "fallback_level": 5,
+  "reason": "composer_error",
+  "spec": {
+   "v": 2,
+   "selection": {
+    "subject": {
+     "kind": "team",
+     "clubs": [
+      "Alder Town"
+     ],
+     "players": [],
+     "positions": [],
+     "my_squad": false
+    },
+    "match_set": {
+     "window": {
+      "kind": "season"
+     },
+     "last_matches": {
+      "n": 5,
+      "of": "all"
+     }
+    }
+   },
+   "presentation": {
+    "extras": [],
+    "reading": "none"
+   }
+  },
+  "reading": {
+   "parts": [
+    {
+     "key": "last.all",
+     "text": "Últimos 5",
+     "alternatives": [
+      {
+       "label": "Últimos 10",
+       "tap": {
+        "path": "selection.match_set.last_matches",
+        "value": {
+         "n": 10,
+         "of": "all"
+        }
+       }
+      },
+      {
+       "label": "Temporada",
+       "tap": {
+        "path": "selection.match_set.window",
+        "value": {
+         "kind": "season"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "text": "Últimos 5"
+  },
+  "blocks": [
+   {
+    "id": "SummaryLine",
+    "props": {
+     "text": "Últimos 5 · No pude armar la tarjeta."
+    },
+    "fallback_text": "Últimos 5 · No pude armar la tarjeta."
+   }
+  ],
+  "coverage": {},
+  "chips": [],
+  "extras_unused": []
+ }
+}
