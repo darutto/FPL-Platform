@@ -31,7 +31,9 @@ from fpl_grounded_assistant.composer import (LEVEL_EMPTY, LEVEL_ERROR, LEVEL_UNS
                                              server_data)
 from fpl_grounded_assistant.query_door_v2_text import MAX_PARTS, QUERY_V2_PARAMETERS, UNCLEAR_FIELDS
 from fpl_grounded_assistant.query_spec import QuerySpecError
-from fpl_grounded_assistant.query_spec_v2 import SPEC_VERSION, QuerySpecV2, not_executable, parse_spec_v2
+from fpl_grounded_assistant.query_spec_v2 import (
+    MAX_EXTRA_METRICS, SPEC_VERSION, QuerySpecV2, not_executable, parse_spec_v2,
+)
 from fpl_grounded_assistant.query_taps_v2 import PILL_PATHS, apply_tap_v2, followup
 from fpl_grounded_assistant.rank_condition_guard import RAW_QUESTION_KEY
 from fpl_grounded_assistant.short_reading import reading_enabled
@@ -116,6 +118,7 @@ class _Part:
     chips: list[dict[str, Any]] = field(default_factory=list)
     card: dict[str, Any] | None = None
     error_path: str = "other"
+    defaults: list[dict[str, str]] = field(default_factory=list)
     normalized_keys: list[dict[str, str]] = field(default_factory=list)
 
     def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None,
@@ -303,6 +306,47 @@ def _normalize_part(raw: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[s
     return part, log, None
 
 
+def compile_measures(raw: Any) -> tuple[Any, list[dict[str, str]]]:
+    """Complete a fresh ask without changing the input. Follow-ups inherit axes from the card."""
+    if not isinstance(raw, dict):
+        return raw, []
+    selection, comp = raw.get("selection", {}), raw.get("computation")
+    if not isinstance(selection, dict) or not isinstance(comp, dict):
+        return raw, []
+    subject = selection.get("subject", {})
+    if not isinstance(subject, dict) or comp.get("shape", "comparison") != "comparison":
+        return raw, []
+
+    # A list of subjects alone can be an ordinary ranking. Never turn it into a comparison.
+    # With compare_to, subjects filter both periods (see query_spec_v2.comparison_axes).
+    players, clubs = subject.get("players", []), subject.get("clubs", [])
+    if not isinstance(players, list) or not isinstance(clubs, list):
+        return raw, []
+    axes = sum(("compare_to" in selection, "metrics" in comp, "split_by" in comp,
+                "compare_to" not in selection and len(players or clubs) > 1))
+    if axes != 1 or "versus" in selection:
+        return raw, []
+
+    changes = []
+    updated = dict(comp)
+    if "metrics" in comp:
+        extras, primary = comp["metrics"], comp.get("metric")
+        if not isinstance(extras, list) or not extras or len(extras) > MAX_EXTRA_METRICS:
+            return raw, []
+        if any(not isinstance(m, str) or m not in cat.METRICS for m in [primary, *extras]):
+            return raw, []
+        unique = list(dict.fromkeys([primary, *extras]))[1:]
+        if not unique:
+            return raw, []  # no distinct measure left to compare
+        if unique != extras:
+            updated["metrics"] = unique
+            changes.append({"code": "dedup_metrics", "path": "computation.metrics"})
+    if "shape" not in comp and ("metrics" in comp or "split_by" in comp or "compare_to" in selection):
+        updated["shape"] = "comparison"
+        changes.append({"code": "infer_comparison", "path": "computation.shape"})
+    return ({**raw, "computation": updated}, changes) if changes else (raw, [])
+
+
 def _parse(raw: Any, context: Any) -> QuerySpecV2:
     """A part's spec. *context* (the card on screen) makes it a follow-up: only what changes is applied."""
     if not isinstance(raw, dict):
@@ -428,6 +472,10 @@ def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstra
            context: Any, today: dt.date, count: int, lang: str) -> None:
     """Everything before the card: parse the part and end it if it must not run."""
     w = WORDS[lang]
+    if context is None:
+        compiled, part.defaults = compile_measures(part.raw.get("spec"))
+        if part.defaults:
+            part.raw = {**part.raw, "spec": compiled}
     if _unclear(part, part.raw.get("unclear"), context, raw_text, bootstrap, lang):
         return
     try:
@@ -681,7 +729,8 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
         facts = {"candidates": len(candidates(str(bootstrap.get(RAW_QUESTION_KEY) or bootstrap.get("_question") or ""))),
                  "plan": "disabled", "fallback": False, "spans": []}
     terminals = [{"outcome": ANSWERED if p.state == ANSWERED else p.reason, "state": p.state,
-                  "kind": p.reason_kind or "none", "path": p.error_path, "emitted": True} for p in parts]
+                  "kind": p.reason_kind or "none", "path": p.error_path, "emitted": True,
+                  "defaults": p.defaults} for p in parts]
     if detail:
         terminals = [{"outcome": "invalid_spec:" + detail, "path": error_path, "emitted": True}
                      for _ in range(emitted)]
