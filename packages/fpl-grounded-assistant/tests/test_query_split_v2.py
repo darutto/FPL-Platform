@@ -93,7 +93,7 @@ V2_CUT = ("The message is cut right before `after`. Is `after` a new ask? It is 
           "same analysis, such as 'with and without him'.")
 
 
-@pytest.mark.parametrize("value, wording", [(None, CURRENT_CUT), ("", CURRENT_CUT), ("v3", CURRENT_CUT),
+@pytest.mark.parametrize("value, wording", [(None, V2_CUT), ("v1", CURRENT_CUT), ("", CURRENT_CUT), ("v3", CURRENT_CUT),
                                             ("true", CURRENT_CUT), ("v2", V2_CUT)])
 def test_the_flag_changes_only_the_cut_question(monkeypatch, value, wording):
     pieces = split.candidates(THREE)
@@ -134,6 +134,7 @@ def test_with_the_flag_off_the_jev_request_is_byte_identical(monkeypatch):
 # -------------------------------------------------------------------------------------------- one call per ask
 
 def test_two_asks_are_two_calls_and_two_ordered_parts(monkeypatch):
+    monkeypatch.delenv(split.CUT_WORDING_ENV, raising=False)
     jev = Jev(new=(1,))
     script = Recording(ask("Alder Town", "Alder Town shots against Birch City", **VS_BIRCH),
                        ask("Cedar Rovers", "Cedar Rovers shots"))
@@ -148,7 +149,7 @@ def test_two_asks_are_two_calls_and_two_ordered_parts(monkeypatch):
     budget = logged[-1]["budget"]
     assert budget["interpretation_calls"] == 2
     assert budget["split"] == {"source": "jev_boundaries", "spans": 2, "background": 0, "dependent": 0,
-                               "cut_wording": "current", "outcomes": ["answered", "answered"]}
+                               "cut_wording": "v2", "outcomes": ["answered", "answered"]}
     assert budget["preroute"]["decision"] == "split"
 
 
