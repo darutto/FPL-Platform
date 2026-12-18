@@ -144,7 +144,8 @@ def _noul(answers: Mapping[str, Any], key: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) and 0 <= value <= 1 else None
 
 
-def plan(pieces: Sequence[str], answers: Mapping[str, Any] | None) -> tuple[Plan | None, str]:
+def plan(pieces: Sequence[str], answers: Mapping[str, Any] | None,
+         dispositions: list[str] | None = None) -> tuple[Plan | None, str]:
     """(plan, reason). None means today's path; reason says why, for the audit."""
     if not 2 <= len(pieces) <= MAX_PIECES:
         return None, "pieces_out_of_range"
@@ -163,10 +164,16 @@ def plan(pieces: Sequence[str], answers: Mapping[str, Any] | None) -> tuple[Plan
     for span in spans:
         text = "".join(pieces[i] for i in span)
         if max(_noul(answers, f"r{i}") or 0.0 for i in span) >= THRESHOLD:
+            disposition = "request"
             asks.append(text)
             dependent.append(span[0] > 0 and (_noul(answers, f"d{span[0]}") or 0.0) >= THRESHOLD)
         else:
+            disposition = "background"
             background.append(text.strip())
+        if dispositions is not None:
+            if disposition == "request" and len(asks) > 1 and dependent[-1]:
+                disposition = "dependent"
+            dispositions.append(disposition)
     if len(asks) < 2:
         return None, "one_ask"
     built = []
@@ -181,7 +188,8 @@ def plan(pieces: Sequence[str], answers: Mapping[str, Any] | None) -> tuple[Plan
 # --------------------------------------------------------------------------------------------------- the merge
 
 def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang: str,
-          plan_audit: Mapping[str, Any], preroute: Mapping[str, Any] | None) -> dict[str, Any]:
+          plan_audit: Mapping[str, Any], preroute: Mapping[str, Any] | None,
+          facts: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One tool output ``{status, query, query_audit}`` from one per ask, parts in the order asked. An ask with no
     query block (the call failed, the model answered in prose, a crash) is one pending part: it sinks no other."""
     from fpl_grounded_assistant import query_contract as contract  # noqa: PLC0415
@@ -197,7 +205,18 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
     messages: list[str] = []
     outcomes: list[str] = []
     reading = {"reading_calls": 0, **{k: 0 for k in READING_TOKENS}}
+    trace = dict(facts or {})
+    terminals = []
+    reads = []
+    emitted = 0
+    truncated = False
+    spans = list(trace.get("spans", ["request"] * len(asks)))
+    requests = (i for i, role in enumerate(spans) if role != "background")
     for ask, output in zip(asks, outputs):
+        span = next(requests)
+        reads.append({"span": span, "emitted": 0})
+        if len(parts) >= MAX_PARTS:
+            spans[span] = "dropped"
         carried = output.get(CARRIED) if isinstance(output, Mapping) else None
         if isinstance(carried, Mapping):         # answered by another tool: its text, in the order asked
             parts.append({"state": ANSWERED, "reason": None, "reason_kind": None, "message": None,
@@ -205,6 +224,7 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
                           "carried": {"kind": "tool", "tool": carried.get("tool"), "text": carried.get("text")}})
             audit_parts.append({"state": ANSWERED, "reason": CARRIED_REASON, "reason_kind": None,
                                 "fallback_level": None, "normalized_keys": [], "tool": carried.get("tool")})
+            terminals.append({"span": span, "outcome": "answered", "emitted": False})
             outcomes.append("carried")
             continue
         block = output.get("query") if isinstance(output, Mapping) else None
@@ -214,6 +234,7 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
                           "card": None})
             audit_parts.append({"state": PENDING, "reason": SPAN_FAILED, "reason_kind": None,
                                 "fallback_level": None, "normalized_keys": []})
+            terminals.append({"span": span, "outcome": SPAN_FAILED, "emitted": False})
             outcomes.append("failed")
             continue
         offset = len(parts)
@@ -229,6 +250,14 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
         outcomes.append(str(own[0]["state"]) if len(own) == 1 else
                         ("answered" if any(p.get("state") == ANSWERED for p in own) else str(block.get("state"))))
         budget = (output.get("query_audit") or {}).get("budget") or {}
+        child = budget.get("trace", {})
+        reads[-1].update({key: child[key] for key in ("emitted", "empty", "path", "truncated") if key in child})
+        emitted += child.get("emitted", len(own))
+        truncated |= bool(block.get("parts_dropped"))
+        for i, terminal in enumerate(child.get("parts", [])):
+            if offset + i >= MAX_PARTS:
+                terminal = {**terminal, "outcome": "dropped"}
+            terminals.append({**terminal, "span": span})
         for key in reading:
             reading[key] += int(budget.get(key) or 0)
     dropped = len(parts) > MAX_PARTS
@@ -247,6 +276,8 @@ def merge(asks: Sequence[Ask], outputs: Sequence[Mapping[str, Any] | None], lang
              "parts_dropped": dropped}
     budget_out: dict[str, Any] = {"interpretation_calls": len(asks), **reading,
                                   "split": {**plan_audit, "outcomes": outcomes}}
+    budget_out["trace"] = {**trace, "spans": spans, "emitted": emitted,
+                           "truncated": truncated or dropped, "parts": terminals, "reads": reads}
     if preroute:
         budget_out["preroute"] = dict(preroute)
     audit = {"state": state, "reason": reason, "brake": None, "door": BLOCK_VERSION, "followup": False,

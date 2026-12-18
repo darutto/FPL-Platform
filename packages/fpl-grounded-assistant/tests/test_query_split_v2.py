@@ -191,6 +191,7 @@ def test_a_dependent_ask_gets_the_ask_before_it_quoted(monkeypatch):
         "And for Cedar Rovers?"
     assert script.sent[0] == "Alder Town shots against Birch City."
     assert logged[-1]["budget"]["split"]["dependent"] == 1
+    assert "dependent" in logged[-1]["budget"]["trace"]["spans"]
 
 
 # ------------------------------------------------------------------------------------------- today's path
@@ -203,6 +204,9 @@ def test_a_joiner_inside_one_ask_stays_one_ask(monkeypatch):
         assert len(split.candidates(text)) >= 2 and "b1" in jev.requests[0]["questions"]
         assert script.sent == [SPLIT_NOTE + text] and len(jev.requests) == 1
         assert "split" not in logged[-1]["budget"]
+        trace = logged[-1]["budget"]["trace"]
+        assert trace["fallback"] and trace["plan"] == "one_ask"
+        assert trace["candidates"] == len(split.candidates(text))
 
 
 def test_a_piece_that_is_no_ask_is_quoted_as_context_never_lost(monkeypatch):
@@ -213,6 +217,10 @@ def test_a_piece_that_is_no_ask_is_quoted_as_context_never_lost(monkeypatch):
     note = split.CONTEXT_NOTE.format(text="I have three Alder Town players.")
     assert script.sent == [note + "Birch City shots.", note + "Cedar Rovers shots"]
     assert logged[-1]["budget"]["split"]["background"] == 1
+    trace = logged[-1]["budget"]["trace"]
+    assert trace["spans"] == ["background", "request", "request"]
+    assert [p["span"] for p in trace["parts"]] == [1, 2]
+    assert trace["emitted"] == 2 and not trace["fallback"]
 
 
 @pytest.mark.parametrize("jev", [Jev(status=500, new=(1,)), Jev(choice="single", new=(1,))])
@@ -314,3 +322,21 @@ def test_the_merged_budget_sums_the_readings():
     budget = split.merge(asks, [out(10), out(5)], "en", {}, None)["query_audit"]["budget"]
     assert (budget["reading_calls"], budget["reading_input_tokens"], budget["reading_output_tokens"],
             budget["reading_cache_read_tokens"]) == (2, 15, 30, 45)
+
+
+def test_trace_no_cut_and_empty_read(monkeypatch):
+    script = Recording(calls(("query", {"parts": []})))
+    _, logged = turn(monkeypatch, "Alder Town shots", script, Jev())
+    trace = logged[-1]["budget"]["trace"]
+    assert trace["candidates"] == 1 and trace["plan"] == "no_cut"
+    assert trace["empty"] == "empty_parts" and trace["emitted"] == 0 and trace["parts"] == []
+
+
+def test_trace_merge_cap(monkeypatch):
+    first = calls(("query", {"parts": [part(club("Alder Town"), "Alder Town")] * 5}))
+    script = Recording(first, ask("Cedar Rovers", "Cedar Rovers"))
+    _, logged = turn(monkeypatch, TWO, script, Jev(new=(1,)))
+    trace = logged[-1]["budget"]["trace"]
+    assert trace["emitted"] == 6 and trace["truncated"]
+    assert trace["spans"] == ["request", "dropped"]
+    assert trace["parts"][-1]["outcome"] == "dropped"

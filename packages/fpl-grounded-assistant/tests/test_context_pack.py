@@ -250,7 +250,9 @@ def test_short_puts_the_reading_under_the_reading_line(monkeypatch):
     assert [b["id"] for b in blocks[:2]] == ["ReadingLine", "ReadingSlot"] and len(reader.calls) == 1
     assert blocks[1]["props"]["text"] == blocks[1]["fallback_text"]
     assert blocks[1]["fallback_text"] in query_tool.contract.final_text(out["query"])
-    assert out["query_audit"]["budget"] == {
+    budget = out["query_audit"]["budget"]
+    assert budget["trace"]["emitted"] == 1
+    assert {k: v for k, v in budget.items() if k != "trace"} == {
         "interpretation_calls": 1, "reading_calls": 1, "reading_outcome": "ok", "reading_input_tokens": 120,
         "reading_output_tokens": 30, "reading_cache_read_tokens": 0}
 
@@ -260,7 +262,9 @@ def test_none_or_the_flag_off_never_calls_the_model(monkeypatch, reading, flags)
     reader = Reader()
     out, _ = run(monkeypatch, [part(reading)], reader, flags=flags)
     assert reader.calls == [] and slots(out) == [[]]
-    assert out["query_audit"]["budget"] == {"interpretation_calls": 1, "reading_calls": 0}
+    budget = out["query_audit"]["budget"]
+    assert budget["trace"]["emitted"] == 1
+    assert {k: v for k, v in budget.items() if k != "trace"} == {"interpretation_calls": 1, "reading_calls": 0}
 
 
 @pytest.mark.parametrize("reader, outcome", [
