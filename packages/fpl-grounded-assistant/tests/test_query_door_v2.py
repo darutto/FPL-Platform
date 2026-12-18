@@ -123,7 +123,9 @@ def test_a_paragraph_is_one_call_with_a_card_per_part(monkeypatch):
     assert project(out["query"])["outcome"] == "ok"
     text = final_text(out["query"])
     assert all(p["card"]["reading"]["text"] in text for p in out["query"]["parts"])
-    assert out["query_audit"]["budget"] == {"interpretation_calls": 1, "reading_calls": 0}
+    budget = out["query_audit"]["budget"]
+    assert [p["outcome"] for p in budget["trace"]["parts"]] == ["answered", "answered"]
+    assert {k: v for k, v in budget.items() if k != "trace"} == {"interpretation_calls": 1, "reading_calls": 0}
 
 
 @pytest.mark.parametrize("spec, reason", [
@@ -432,3 +434,38 @@ def test_over_http_one_model_call_answers_a_follow_up_and_audits_the_budgets(mon
     assert audit[-1].query_preroute == logged[0]["budget"]["preroute"]
     assert logged[0]["budget"]["preroute"] == {"decision": "single", "reason": "no_api_key", "called": False,
                                                "confidence": None, "latency_ms": None, "input_tokens": None}
+
+
+@pytest.mark.parametrize("comp,code,path", [
+    ({"metric": "goals_scored", "shape": "list", "metrics": ["assists"]}, "conflict", "computation.metrics"),
+    ({"metric": "goals_scored", "shape": "secret"}, "bad_value", "computation.shape"),
+    ({"secret": True}, "unknown_key", "computation"),
+    ({"metric": "goals_scored", "metrics": []}, "bad_type", "computation.metrics"),
+    ({}, "missing", "metric"),
+])
+def test_trace_rejection(monkeypatch, comp, code, path):
+    out = run(monkeypatch, "secret", [part({"selection": {}, "computation": comp}, "secret")])
+    trace = out["query_audit"]["budget"]["trace"]
+    assert trace["emitted"] == 1 and "secret" not in json.dumps(trace)
+    assert trace["parts"][0]["outcome"] == "invalid_spec:" + code
+    assert trace["parts"][0]["path"] == path
+    assert door._safe_path("selection.secret") == "other"
+
+
+def test_trace_clarification_refusal_and_cap(monkeypatch):
+    parts = [part({}, "secret", unclear={"field": "subject"}),
+             part({"selection": {"subject": {"my_squad": True}}}, "secret")]
+    out = run(monkeypatch, "secret", parts * 3)
+    trace = out["query_audit"]["budget"]["trace"]
+    assert trace["emitted"] == 6 and trace["truncated"]
+    assert [p["outcome"] for p in trace["parts"]] == [
+        "unclear_subject", "subject_my_squad", "unclear_subject", "subject_my_squad", "unclear_subject", "dropped"]
+    assert "secret" not in json.dumps(trace)
+
+
+def test_bad_envelope_records_only_codes(monkeypatch):
+    out = run(monkeypatch, "secret", [part({}, "secret")], secret="secret")
+    trace = out["query_audit"]["budget"]["trace"]
+    assert trace["emitted"] == 1 and trace["path"] == "call"
+    assert trace["parts"][0]["outcome"] == "invalid_spec:unknown_key"
+    assert "secret" not in json.dumps(trace)

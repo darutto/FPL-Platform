@@ -43,7 +43,7 @@ def prepare_turn(question: str, bootstrap: dict[str, Any]) -> str:
     return notes + question
 
 
-def split_turn(text: str) -> tuple[Any, Any, Any]:
+def split_turn(text: str, facts: dict[str, Any]) -> tuple[Any, Any, Any]:
     """C12c (``FPL_QUERY_SPLIT_BY_CODE``): ask the pre-route once, with the cut questions in the same Jev request
     when code found two pieces or more. Returns (the decision, the plan or None, the decision each ask's own turn
     is given so it asks Jev nothing)."""
@@ -53,5 +53,13 @@ def split_turn(text: str) -> tuple[Any, Any, Any]:
     pieces = candidates(text)
     extra = boundary_questions(pieces)
     decision = preroute(text, extra=extra or None)
-    found = plan(pieces, decision.extra_answers)[0] if decision.decision == SPLIT and extra else None
+    facts.update(candidates=len(pieces), spans=[], fallback=False)
+    found = None
+    if decision.decision == SPLIT:
+        found, status = plan(pieces, decision.extra_answers, facts["spans"])
+        facts.update(plan=status, fallback=found is None)
+    else:
+        facts["plan"] = "not_requested"
+    if len(pieces) < 2:
+        facts["plan"] = "no_cut"
     return decision, found, PrerouteDecision("single", "split_span")

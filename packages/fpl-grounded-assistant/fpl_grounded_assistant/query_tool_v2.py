@@ -115,6 +115,7 @@ class _Part:
     message: str | None = None
     chips: list[dict[str, Any]] = field(default_factory=list)
     card: dict[str, Any] | None = None
+    error_path: str = "other"
     normalized_keys: list[dict[str, str]] = field(default_factory=list)
 
     def end(self, state: str, reason: str, message: str | None = None, chips: list | None = None,
@@ -432,6 +433,7 @@ def _check(part: _Part, index: int, reports: list[dict], raw_text: str, bootstra
     try:
         part.spec = _parse(part.raw.get("spec"), context)
     except QuerySpecError as error:
+        part.error_path = _safe_path(error.path)
         if error.code == "missing" and error.path == "filters.zone":
             raw = part.raw.get("spec") if isinstance(part.raw.get("spec"), dict) else {}
             part.end(CLARIFICATION, "unclear_zone", w["ask"]["zone"], _area_chips(
@@ -519,7 +521,9 @@ def answer_call_v2(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str,
     try:
         return _answer(args, bootstrap, lang)
     except QuerySpecError as error:
-        return _output(lang, [], [], [], [], False, bootstrap, detail=error.code)
+        raw = args.get("parts") if isinstance(args, dict) else None
+        return _output(lang, [], [], [], [], False, bootstrap, detail=error.code,
+                       emitted=len(raw) if isinstance(raw, list) else 0, error_path=_safe_path(error.path))
     except Exception:  # noqa: BLE001 -- an honest "no data" beats any other tool answering in its place
         _LOG.exception("query v2 call failed")
         return _output(lang, [], [], [], [], False, bootstrap, detail="internal_error")
@@ -584,7 +588,7 @@ def _answer(args: Any, bootstrap: dict[str, Any], lang: str) -> dict[str, Any]:
             part.end(PENDING, "internal_error", WORDS[lang]["pending"])
     _read(parts, data, lang, bootstrap)
     return _output(lang, parts, ignored, reports, list(dict.fromkeys(unread)), is_followup, bootstrap,
-                   dropped=dropped, envelope=envelope)
+                   dropped=dropped, emitted=len(raw_parts), envelope=envelope)
 
 
 def _read(parts: list[_Part], data: ComposeData | None, lang: str, bootstrap: Mapping[str, Any]) -> None:
@@ -616,9 +620,28 @@ def _overall(parts: list[_Part]) -> str:
     return contract.DATA_UNAVAILABLE if PENDING in states else contract.UNSUPPORTED
 
 
+def _schema_paths(schema, prefix=""):
+    for key, child in schema.get("properties", {}).items():
+        path = prefix + key
+        yield path
+        yield from _schema_paths(child.get("items", child), path + ".")
+
+
+# Only the fixed tool schema and known internal parser paths can reach the log.
+_SPEC_SCHEMA = QUERY_V2_PARAMETERS["properties"]["parts"]["items"]["properties"]["spec"]
+_PATHS = frozenset(_schema_paths(_SPEC_SCHEMA)) | {
+    "call", "parts", "spec", "v", "query_context", "computation.comparison_axis",
+    "filters", "filters.zone", "grain", "metric", "metric_minus", "metric_plus", "operator", "top_n", "order",
+}
+
+
+def _safe_path(path: str) -> str:
+    return path if path in _PATHS else "other"
+
+
 def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[dict], unread: list[str],
             is_followup: bool, bootstrap: Mapping[str, Any], *, detail: str | None = None,
-            dropped: bool = False, envelope: list[dict[str, str]] | None = None) -> dict[str, Any]:
+            error_path: str = "other", emitted: int = 0, dropped: bool = False, envelope: list[dict[str, str]] | None = None) -> dict[str, Any]:
     state = _overall(parts)
     message = None
     if not parts:
@@ -650,6 +673,24 @@ def _output(lang: str, parts: list[_Part], ignored: list[dict], reports: list[di
     preroute = bootstrap.get(PREROUTE_KEY)
     if preroute:
         budget["preroute"] = dict(preroute)
+    # Reasons here are internal enums or report kinds validated by _shape. Never copy raw keys or quotes.
+    from .query_split_v2 import candidates
+
+    facts = bootstrap.get("_query_split_facts")
+    if facts is None:
+        facts = {"candidates": len(candidates(str(bootstrap.get(RAW_QUESTION_KEY) or bootstrap.get("_question") or ""))),
+                 "plan": "disabled", "fallback": False, "spans": []}
+    terminals = [{"outcome": ANSWERED if p.state == ANSWERED else p.reason, "state": p.state,
+                  "kind": p.reason_kind or "none", "path": p.error_path, "emitted": True} for p in parts]
+    if detail:
+        terminals = [{"outcome": "invalid_spec:" + detail, "path": error_path, "emitted": True}
+                     for _ in range(emitted)]
+    else:
+        terminals.extend({"outcome": "dropped", "emitted": True} for _ in range(emitted - len(parts)))
+    trace = {**facts, "parts": terminals, "emitted": len(terminals), "truncated": dropped}
+    if not parts:
+        trace.update(empty=detail or (reports[0]["kind"] if reports else "empty_parts"), path=error_path)
+    budget["trace"] = trace
     audit["budget"] = budget
     if detail:
         audit["detail"] = detail

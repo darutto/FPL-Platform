@@ -2954,9 +2954,10 @@ def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "s
     from .query_turn_v2 import DECIDED_KEY, split_turn  # noqa: PLC0415
 
     text = raw_question if isinstance(raw_question, str) and raw_question.strip() else question
-    decision, plan, span_decision = split_turn(text)
+    facts = {}
+    decision, plan, span_decision = split_turn(text, facts)
     if plan is None:
-        return {**bootstrap, DECIDED_KEY: decision}
+        return {**bootstrap, DECIDED_KEY: decision, "_query_split_facts": facts}
     results: list[OrchestratorResult | None] = []
     for ask in plan.asks:
         try:
@@ -2968,7 +2969,7 @@ def _split_by_code(question: str, bootstrap: dict[str, Any], *, raw_question: "s
             results.append(None)
     outputs = [_split_output(r) for r in results]
     merged = merge_split(plan.asks, outputs, str(kwargs.get("locale") or DEFAULT_LOCALE), plan.audit(),
-                         decision.audit())
+                         decision.audit(), facts)
     done = [r for r in results if r is not None]
     base = next((r for r in done if r.outcome == OUTCOME_QUERY), done[0] if done else None)
     trace = tuple(e for r in done for e in r.tool_calls_trace
