@@ -24,7 +24,7 @@ from fpl_grounded_assistant.orch_config import is_query_door_v2_enabled
 
 SPLIT_BY_CODE_ENV = "FPL_QUERY_SPLIT_BY_CODE"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
-#: C12d: which wording the ``b<i>`` cut question uses. ``v2`` selects the second one; anything else, today's.
+#: C12d: which wording the ``b<i>`` cut question uses. Unset defaults to ``v2``. Set ``v1`` to restore the original.
 CUT_WORDING_ENV = "FPL_QUERY_SPLIT_CUT_WORDING"
 _CUT_QUESTIONS = {
     "current": "The message is cut right before `after`. Does `after` start a new, separate request that "
@@ -63,7 +63,7 @@ def split_enabled() -> bool:
 
 
 def cut_wording() -> str:
-    return "v2" if os.environ.get(CUT_WORDING_ENV, "").strip().lower() == "v2" else "current"
+    return "v2" if os.environ.get(CUT_WORDING_ENV, "v2").strip().lower() == "v2" else "current"
 
 
 def candidates(text: str) -> list[str]:
