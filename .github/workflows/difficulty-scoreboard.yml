@@ -17,8 +17,6 @@ on:
   schedule:
     - cron: "23 3,9,15,21 * * *"
   workflow_dispatch: {}
-  push: # TEMPORARY: removed before merge
-    branches: [feat/difficulty-scoreboard]
 
 concurrency:
   group: difficulty-scoreboard
