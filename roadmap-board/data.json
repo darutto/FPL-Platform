@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-19",
   "cards": [
     {
       "id": "s1",
@@ -3077,6 +3077,42 @@
       "tags": [
         "Backend",
         "Datos"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s120",
+      "col": "shipped",
+      "title": "Puerta v2: pregunta de corte en v2 por defecto (C13)",
+      "desc": "Fusionada (PR #813, 18/12). FPL_QUERY_SPLIT_CUT_WORDING sin fijar pasa a usar la redacción v2 de la pregunta de corte del split (v1 la restaura, vacío o valor desconocido conserva el fallback anterior), sin tocar los textos de prompt ni las demás feature gates; 31 tests de split pasaron.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s121",
+      "col": "shipped",
+      "title": "Puerta v2: atribución de fallos y decisiones de split en el turn budget (C14)",
+      "desc": "Fusionada (PR #814, 18/12). query_audit.budget.trace expone ahora candidates/plan/fallback/spans y la lectura por span antes de que el runner proyecte la respuesta, con emitted separado de truncated y parts por outcome terminal, parser path, state y motivo de rechazo; el scorer alinea partes visibles contra el gold por mensaje y repetición para medir fallos de split, y 91 tests de puerta/split pasaron sin cambios de probe.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
+      ],
+      "progress": 100
+    },
+    {
+      "id": "s122",
+      "col": "shipped",
+      "title": "Puerta v2: compilación de medidas no ambiguas antes del parser estricto (C14-2)",
+      "desc": "Fusionada (PR #815, 18/12; sobre #814). Antes del parser v2 estricto, el compilador infiere comparación cuando métricas y extras dejan un solo eje posible (p. ej. X solo, o G+X deduplicados), sin tocar specs contradictorios, de varios ejes, con listas duplicadas sin comparación distinta ni arreglos por encima del tope; auditoría offline sobre 1.717 entradas del parser -- 1.680 se mantuvieron byte-idénticas, 35 siguieron inválidas y solo 2 (team_goals con un único eje) pasaron a válidas -- y 749 tests existentes más 14 nuevos sintéticos pasaron.",
+      "tags": [
+        "Backend",
+        "IA",
+        "FPL Asistente"
       ],
       "progress": 100
     }
