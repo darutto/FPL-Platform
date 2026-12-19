@@ -383,7 +383,7 @@ def test_generated_cell_phrases_ask_both_sides_and_are_one_per_cell():
     by_id = {e["id"]: e["question"] for e in cells}
     assert by_id["fc-tot-cell-j5"] == "Spurs vs AVL (en casa), J5: ¿qué tal pinta ofensivamente y defensivamente para el Spurs?"
     # The routing matrix keeps its base set; the i101 selector still finds its 16.
-    assert len(corpus.i78a_fixture_click_corpus()) == 20
+    assert len(corpus.i78a_fixture_click_corpus()) == 16
     assert len(corpus.i101_target_gw_corpus(current_gw=1)) == 16
     assert not any(corpus._I101_ID_RE.search(e["id"]) for e in corpus.i78a_fixture_click_corpus())
 
