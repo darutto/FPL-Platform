@@ -1,0 +1,89 @@
+name: Difficulty scoreboard
+
+# Saves our attack/defence difficulty colours and FPL's FDR for the next three
+# gameweeks BEFORE each deadline, and scores both once the matches are played.
+# It decides nothing in the app: it collects a fair comparison over time.
+#
+# Publishes to the machine-owned branch bot/difficulty-scoreboard, like
+# captain-candidates. It never touches main and opens no PR.
+#
+# Unlike captain-candidates, the branch is append-only (no force push): the
+# commit date is the public proof that a gameweek was saved before its deadline.
+#
+# Four runs a day: a missed or failed run costs nothing, because each gameweek
+# is saved up to three weeks early and refreshed until its deadline.
+
+on:
+  schedule:
+    - cron: "23 3,9,15,21 * * *"
+  workflow_dispatch: {}
+  push: # TEMPORARY: removed before merge
+    branches: [feat/difficulty-scoreboard]
+
+concurrency:
+  group: difficulty-scoreboard
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write # opens or closes one alert issue when runs fail
+
+jobs:
+  scoreboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_BRANCH: bot/difficulty-scoreboard
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ALERT: "⚠️ Difficulty scoreboard is failing"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir numpy==2.4.3
+
+      # A fetch error must stop the run. Starting from an empty folder would
+      # drop the saved gameweeks from the score.
+      - name: Open the data branch
+        run: |
+          set -euo pipefail
+          if [ -n "$(git ls-remote --heads origin "${DATA_BRANCH}")" ]; then
+            git fetch --depth 1 origin "${DATA_BRANCH}"
+            git worktree add -B "${DATA_BRANCH}" "${RUNNER_TEMP}/data" FETCH_HEAD
+          else
+            git worktree add --orphan -b "${DATA_BRANCH}" "${RUNNER_TEMP}/data"
+          fi
+
+      - name: Save and score
+        run: |
+          set -euo pipefail
+          python scripts/difficulty_scoreboard.py --out "${RUNNER_TEMP}/data" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to the data branch
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/data"
+          git config user.name "bendito-bot"
+          git config user.email "actions@github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -qm "Difficulty scoreboard $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push origin "HEAD:${DATA_BRANCH}"
+
+      - name: Open an alert issue on failure
+        if: failure()
+        run: |
+          n=$(gh issue list --state open --limit 200 --json number,title --jq '.[] | select(.title == env.ALERT) | .number' | head -1)
+          if [ -z "$n" ]; then
+            gh issue create --title "$ALERT" --body "First failed run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. A gameweek that is not saved before its deadline can't be recovered. This issue closes itself after a good run."
+          fi
+
+      - name: Close the alert issue after a good run
+        if: success()
+        run: |
+          n=$(gh issue list --state open --limit 200 --json number,title --jq '.[] | select(.title == env.ALERT) | .number' | head -1)
+          if [ -n "$n" ]; then gh issue close "$n" --comment "Running again."; fi
