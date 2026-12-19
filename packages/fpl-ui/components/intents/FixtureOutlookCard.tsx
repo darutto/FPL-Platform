@@ -6,7 +6,7 @@
  *   response.intent          === 'fixture_outlook'
  *   response.fixture_outlook !== null  (teams.length > 0)
  *
- * Track D / FI4. Two-axis fixture ticker with run detection. Foregrounds the
+ * Track D / FI4. Fixture ticker with run detection. Foregrounds the
  * Spanish verdict (chat-first), with a per-GW colour strip and grouped run
  * rings as visual support (shared FixtureTickerRow — same rows as the /fixtures
  * page). The axis (attack / clean-sheet) is whatever the backend resolved for

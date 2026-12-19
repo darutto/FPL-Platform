@@ -14,11 +14,8 @@
  * composer.
  *
  * The board also states, in the card, what its data actually is: which season,
- * how many played gameweeks stand behind the difficulty, and — crucially —
- * whether the two axes are genuinely different signals. A bundle exported on
- * launch day has them collapsed onto FDR, so the Ataque / Portería a cero
- * switcher does nothing; that shipped unannounced for six weeks with only a
- * footnote in the small print, which is why the notice is now in the card.
+ * how many gameweeks are played and when the stored file was built, and warns
+ * when that file is behind the league. Every band is FPL's FDR (one difficulty).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {

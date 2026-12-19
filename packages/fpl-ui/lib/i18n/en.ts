@@ -715,7 +715,7 @@ export const en: typeof es = {
   'plan.oro.perk3': 'Personalised commemorative item every season',
 
   // --- /fixtures page header ---
-  'fx.page.intro': 'Two-axis difficulty with run detection. Tap a team or a gameweek to go deeper in the chat.',
+  'fx.page.intro': "FPL's official difficulty, with runs marked. Tap a team or a gameweek to go deeper in the chat.",
 
   // --- Query card (the answer's own words come from the server) ---
   'query.notThis': 'Not this',

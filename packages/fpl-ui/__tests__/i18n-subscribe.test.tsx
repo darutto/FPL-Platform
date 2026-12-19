@@ -106,7 +106,7 @@ describe('the /fixtures page header', () => {
   test('English: the header reads in English', () => {
     const strings = onScreen(header('en'));
     expect(strings).toContain('Fixtures');
-    expect(strings.some((s) => /^Two-axis difficulty with run detection\. Tap a team or a gameweek to go deeper in the chat\.$/.test(s))).toBe(true);
+    expect(strings.some((s) => /^FPL's official difficulty, with runs marked\. Tap a team or a gameweek to go deeper in the chat\.$/.test(s))).toBe(true);
     expect(strings.filter((s) => SPANISH_WORDS.test(s))).toEqual([]);
   });
 });

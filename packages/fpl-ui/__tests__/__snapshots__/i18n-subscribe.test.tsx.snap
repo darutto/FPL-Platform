@@ -4,7 +4,7 @@ exports[`the /fixtures page header Spanish: the header is what it was 1`] = `
 [
   "Calendario",
   ".",
-  "Dificultad de dos ejes con detección de rachas. Toca un equipo o una jornada para profundizar en el chat.",
+  "Dificultad oficial de FPL, con las rachas marcadas. Toca un equipo o una jornada para profundizar en el chat.",
 ]
 `;
 

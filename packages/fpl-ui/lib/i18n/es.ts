@@ -717,7 +717,7 @@ export const es = {
   'plan.oro.perk3': 'Elemento conmemorativo personalizado cada temporada',
 
   // --- /fixtures page header ---
-  'fx.page.intro': 'Dificultad de dos ejes con detección de rachas. Toca un equipo o una jornada para profundizar en el chat.',
+  'fx.page.intro': 'Dificultad oficial de FPL, con las rachas marcadas. Toca un equipo o una jornada para profundizar en el chat.',
 
   // --- Query card (the answer's own words come from the server) ---
   'query.notThis': 'No es esto',
