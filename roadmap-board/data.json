@@ -2809,6 +2809,17 @@
       "progress": 0
     },
     {
+      "id": "i167",
+      "col": "idea",
+      "title": "CI: pruebas que faltan en trial_mapping.py para que main vuelva a verde",
+      "desc": "Pedido de Leo (19/12); en espera hasta que termine la reconstrucción (migración a respuestas componibles). El job «Falsifiability probe» (no obligatorio) falla en cada push a main desde el 11/10 (PR #416): 22 alteraciones sobreviven, todas en packages/sportmonks-client/scripts/trial_mapping.py, en cinco líneas del informe sin prueba que fije su texto: sportmonks_unmatched_by_cause, gate_denominators, display_name_pass_audit, manual_confirmations y manual_departures. No es una falla de la app ni indica que el emparejamiento esté mal. Importa porque un main siempre rojo tapa fallas reales: la suite principal estuvo roja del 7 al 14/12 (arreglada en #800) sin que se notara. Solo pruebas; no tocar falsifiability_probe.py ni quitar el job. Hecho cuando: el job termina sin sobrevivientes no exentos y main queda en verde.",
+      "tags": [
+        "CI",
+        "Datos"
+      ],
+      "progress": 0
+    },
+    {
       "id": "i165",
       "col": "shipped",
       "title": "Rendimiento de local vs visita por jugador y por rival: medido y descartado",
