@@ -3,7 +3,7 @@ name: Captain candidates
 # Weekly captain-candidates table for the Bendito Fantasy captain poll.
 #
 # Runs the same deterministic tool the chatbot uses for "candidatos a
-# capitán" (rank_captain_candidates over the derived bootstrap pool) against
+# capitán" (rank_captain_candidates; midfielders and forwards only) against
 # the live FPL API, for the NEXT gameweek, and publishes the result to the
 # machine-owned branch bot/captain-candidates (captain-candidates/latest.md,
 # latest.json and a copy per gameweek). It never touches main and opens no PR.
@@ -43,8 +43,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: packages/fpl-grounded-assistant/requirements.txt
 
       - name: Install dependencies
         run: pip install --no-cache-dir -r packages/fpl-grounded-assistant/requirements.txt
