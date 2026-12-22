@@ -1,15 +1,15 @@
 {
  "gameweek": 17,
- "made": "2026-12-19T04:59:36+00:00",
+ "made": "2026-12-22T09:29:22+00:00",
  "deadline": "2026-12-26T11:00:00+00:00",
- "matches_used": 150,
+ "matches_used": 160,
  "rows": [
   {
    "gw": 17,
    "club": "AVL",
    "opp": "LEE",
    "home": true,
-   "attack": 2,
+   "attack": 3,
    "defence": 2,
    "fdr": 3,
    "kickoff": "2026-12-26T12:30:00Z"
@@ -20,7 +20,7 @@
    "opp": "AVL",
    "home": false,
    "attack": 4,
-   "defence": 4,
+   "defence": 3,
    "fdr": 3,
    "kickoff": "2026-12-26T12:30:00Z"
   },
@@ -50,7 +50,7 @@
    "opp": "BHA",
    "home": true,
    "attack": 4,
-   "defence": 3,
+   "defence": 4,
    "fdr": 4,
    "kickoff": "2026-12-26T15:00:00Z"
   },
@@ -59,7 +59,7 @@
    "club": "BHA",
    "opp": "FUL",
    "home": false,
-   "attack": 3,
+   "attack": 2,
    "defence": 2,
    "fdr": 2,
    "kickoff": "2026-12-26T15:00:00Z"
@@ -150,7 +150,7 @@
    "opp": "CHE",
    "home": true,
    "attack": 4,
-   "defence": 5,
+   "defence": 4,
    "fdr": 3,
    "kickoff": "2026-12-27T14:00:00Z"
   },
@@ -159,7 +159,7 @@
    "club": "CHE",
    "opp": "COV",
    "home": false,
-   "attack": 1,
+   "attack": 2,
    "defence": 2,
    "fdr": 2,
    "kickoff": "2026-12-27T14:00:00Z"
@@ -189,8 +189,8 @@
    "club": "CRY",
    "opp": "ARS",
    "home": true,
-   "attack": 5,
-   "defence": 5,
+   "attack": 4,
+   "defence": 4,
    "fdr": 4,
    "kickoff": "2026-12-27T19:00:00Z"
   },
@@ -199,8 +199,8 @@
    "club": "ARS",
    "opp": "CRY",
    "home": false,
-   "attack": 1,
-   "defence": 1,
+   "attack": 2,
+   "defence": 2,
    "fdr": 2,
    "kickoff": "2026-12-27T19:00:00Z"
   }

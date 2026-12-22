@@ -1,8 +1,8 @@
 {
  "gameweek": 18,
- "made": "2026-12-19T04:59:36+00:00",
+ "made": "2026-12-22T09:29:22+00:00",
  "deadline": "2026-12-29T18:00:00+00:00",
- "matches_used": 150,
+ "matches_used": 160,
  "rows": [
   {
    "gw": 18,
@@ -70,7 +70,7 @@
    "opp": "BRE",
    "home": true,
    "attack": 4,
-   "defence": 5,
+   "defence": 4,
    "fdr": 3,
    "kickoff": "2026-12-30T19:30:00Z"
   },
@@ -79,7 +79,7 @@
    "club": "BRE",
    "opp": "COV",
    "home": false,
-   "attack": 1,
+   "attack": 2,
    "defence": 2,
    "fdr": 2,
    "kickoff": "2026-12-30T19:30:00Z"
@@ -130,7 +130,7 @@
    "opp": "SUN",
    "home": true,
    "attack": 1,
-   "defence": 3,
+   "defence": 2,
    "fdr": 2,
    "kickoff": "2026-12-30T19:30:00Z"
   },
@@ -139,7 +139,7 @@
    "club": "SUN",
    "opp": "MUN",
    "home": false,
-   "attack": 3,
+   "attack": 4,
    "defence": 5,
    "fdr": 3,
    "kickoff": "2026-12-30T19:30:00Z"
@@ -170,7 +170,7 @@
    "opp": "LIV",
    "home": true,
    "attack": 3,
-   "defence": 4,
+   "defence": 3,
    "fdr": 4,
    "kickoff": "2026-12-30T20:15:00Z"
   },
@@ -179,7 +179,7 @@
    "club": "LIV",
    "opp": "AVL",
    "home": false,
-   "attack": 2,
+   "attack": 3,
    "defence": 3,
    "fdr": 3,
    "kickoff": "2026-12-30T20:15:00Z"
