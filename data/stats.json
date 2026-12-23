@@ -1,148 +1,148 @@
 {
-  "generatedAt": "2026-12-22T05:04:34Z",
+  "generatedAt": "2026-12-23T05:04:22Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
-  "gameweek": 15,
+  "gameweek": 16,
   "teams": [
     {
       "name": "Arsenal",
       "short": "ARS",
-      "goalsFor": 25,
-      "goalsAgainst": 12,
-      "played": 15
+      "goalsFor": 28,
+      "goalsAgainst": 14,
+      "played": 16
     },
     {
       "name": "Aston Villa",
       "short": "AVL",
-      "goalsFor": 27,
+      "goalsFor": 29,
       "goalsAgainst": 23,
-      "played": 15
+      "played": 16
     },
     {
       "name": "Bournemouth",
       "short": "BOU",
-      "goalsFor": 21,
-      "goalsAgainst": 21,
-      "played": 15
+      "goalsFor": 22,
+      "goalsAgainst": 22,
+      "played": 16
     },
     {
       "name": "Brentford",
       "short": "BRE",
-      "goalsFor": 28,
-      "goalsAgainst": 13,
-      "played": 15
+      "goalsFor": 29,
+      "goalsAgainst": 17,
+      "played": 16
     },
     {
       "name": "Brighton",
       "short": "BHA",
-      "goalsFor": 28,
+      "goalsFor": 32,
       "goalsAgainst": 11,
-      "played": 15
+      "played": 16
     },
     {
       "name": "Chelsea",
       "short": "CHE",
       "goalsFor": 30,
-      "goalsAgainst": 27,
-      "played": 15
+      "goalsAgainst": 29,
+      "played": 16
     },
     {
       "name": "Coventry City",
       "short": "COV",
-      "goalsFor": 16,
-      "goalsAgainst": 33,
-      "played": 15
+      "goalsFor": 17,
+      "goalsAgainst": 34,
+      "played": 16
     },
     {
       "name": "Crystal Palace",
       "short": "CRY",
-      "goalsFor": 20,
-      "goalsAgainst": 36,
-      "played": 15
+      "goalsFor": 22,
+      "goalsAgainst": 38,
+      "played": 16
     },
     {
       "name": "Everton",
       "short": "EVE",
-      "goalsFor": 17,
-      "goalsAgainst": 21,
-      "played": 15
+      "goalsFor": 18,
+      "goalsAgainst": 23,
+      "played": 16
     },
     {
       "name": "Fulham",
       "short": "FUL",
       "goalsFor": 15,
-      "goalsAgainst": 20,
-      "played": 15
+      "goalsAgainst": 23,
+      "played": 16
     },
     {
       "name": "Hull City",
       "short": "HUL",
-      "goalsFor": 21,
-      "goalsAgainst": 14,
-      "played": 15
+      "goalsFor": 22,
+      "goalsAgainst": 16,
+      "played": 16
     },
     {
       "name": "Ipswich Town",
       "short": "IPS",
       "goalsFor": 18,
-      "goalsAgainst": 31,
-      "played": 15
+      "goalsAgainst": 35,
+      "played": 16
     },
     {
       "name": "Leeds",
       "short": "LEE",
-      "goalsFor": 19,
+      "goalsFor": 22,
       "goalsAgainst": 12,
-      "played": 15
+      "played": 16
     },
     {
       "name": "Liverpool",
       "short": "LIV",
-      "goalsFor": 21,
-      "goalsAgainst": 15,
-      "played": 15
+      "goalsFor": 23,
+      "goalsAgainst": 16,
+      "played": 16
     },
     {
       "name": "Man City",
       "short": "MCI",
-      "goalsFor": 30,
-      "goalsAgainst": 20,
-      "played": 15
+      "goalsFor": 32,
+      "goalsAgainst": 21,
+      "played": 16
     },
     {
       "name": "Man Utd",
       "short": "MUN",
-      "goalsFor": 19,
-      "goalsAgainst": 32,
-      "played": 15
+      "goalsFor": 21,
+      "goalsAgainst": 35,
+      "played": 16
     },
     {
       "name": "Newcastle",
       "short": "NEW",
-      "goalsFor": 21,
-      "goalsAgainst": 20,
-      "played": 15
+      "goalsFor": 25,
+      "goalsAgainst": 21,
+      "played": 16
     },
     {
       "name": "Nott'm Forest",
       "short": "NFO",
-      "goalsFor": 15,
-      "goalsAgainst": 20,
-      "played": 15
+      "goalsFor": 17,
+      "goalsAgainst": 21,
+      "played": 16
     },
     {
       "name": "Spurs",
       "short": "TOT",
-      "goalsFor": 16,
-      "goalsAgainst": 15,
-      "played": 15
+      "goalsFor": 17,
+      "goalsAgainst": 17,
+      "played": 16
     },
     {
       "name": "Sunderland",
       "short": "SUN",
-      "goalsFor": 12,
-      "goalsAgainst": 23,
-      "played": 15
+      "goalsFor": 14,
+      "goalsAgainst": 25,
+      "played": 16
     }
   ],
   "players": [
@@ -214,8 +214,8 @@
       "name": "N.Jackson",
       "team": "AVL",
       "position": "FWD",
-      "xg": 6.58,
-      "xa": 1.42,
+      "xg": 6.6,
+      "xa": 1.39,
       "minutes": 1185
     },
     {
@@ -286,7 +286,7 @@
       "name": "Rogers",
       "team": "CHE",
       "position": "MID",
-      "xg": 4.03,
+      "xg": 4.02,
       "xa": 2.23,
       "minutes": 1420
     },
