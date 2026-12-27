@@ -182,6 +182,29 @@ describe('EO auto-retry', () => {
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
   });
 
+  test('with no team connected, a league poll that names its league still runs, with its gameweek', async () => {
+    ask.mockResolvedValue({ ...reply, pending: { ...pending, gw: 11 } });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    renderShell();
+    await send(user, 'EO de la liga 77');
+    await screen.findByTestId('eo-pending');
+    eoPoll.mockResolvedValue(ready);
+    await tick(4000);
+    expect(eoPoll).toHaveBeenLastCalledWith({ tool: 'get_league_eo', gw: 11, league_id: 77, locale: 'es' });
+    expect(await screen.findByText('Listo: EO Work Mates · GW 12')).toBeInTheDocument();
+  });
+
+  test('with no team connected, a near-rank poll cannot run and says so', async () => {
+    ask.mockResolvedValue({ ...reply, pending: { tool: 'get_near_rank_eo', eta_s: 30, poll_s: 4, max_s: 60 } });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    renderShell();
+    await send(user, 'EO cerca de mi puesto');
+    await screen.findByTestId('eo-pending');
+    await tick(4000);
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(eoPoll).not.toHaveBeenCalled();
+  });
+
   test('unavailable ends the poll quietly and keeps the existing text', async () => {
     eoPoll.mockResolvedValue({ status: 'unavailable', reason: 'busy' });
     await startPending();

@@ -38,9 +38,13 @@ def pending_marker(tool_name: str | None, raw_output: dict[str, Any]) -> dict[st
     """
     if tool_name not in POLL_TOOLS or raw_output.get("status") != "computing":
         return None
+    if raw_output.get("no_poll"):
+        return None
     marker: dict[str, Any] = {"tool": tool_name, "eta_s": int(raw_output.get("eta_s") or 20),
                               "poll_s": POLL_S, "max_s": MAX_WAIT_S}
     if tool_name == "get_league_eo":
+        if isinstance(raw_output.get("gw"), int):
+            marker["gw"] = raw_output["gw"]  # the poll asks for the same gameweek the question did
         league_id = raw_output.get("league_id")
         if isinstance(league_id, int) and not isinstance(league_id, bool) and league_id >= 1:
             marker["league_id"] = league_id
@@ -92,23 +96,28 @@ def _locale(value: str | None) -> Locale:
     return v if v in ("es", "en") else DEFAULT_LOCALE  # type: ignore[return-value]
 
 
-def poll(tool: str, team_id: int, league_id: int | None, bootstrap: dict[str, Any] | None,
-         locale: str | None = None, league_name: str | None = None) -> dict[str, Any]:
+def poll(tool: str, team_id: int | None, league_id: int | None, bootstrap: dict[str, Any] | None,
+         locale: str | None = None, league_name: str | None = None, gw: int | None = None) -> dict[str, Any]:
     """One poll: ``computing`` | ``ready`` (card + text + chips) | ``needs_league`` (picker text + chips) |
     ``unavailable`` | ``disabled``."""
     from .atomic_tool_cards import maybe_atomic_tool_card  # noqa: PLC0415
     from .generic_card import generic_card_to_dict  # noqa: PLC0415
     from .harness import _eo_switch_chips, _league_pick_chips  # noqa: PLC0415
-    from .league_eo_tool import get_league_eo  # noqa: PLC0415
+    from .league_eo_tool import POLL_GW_KEY, POLL_LEAGUE_KEY, get_league_eo  # noqa: PLC0415
     from .near_rank_eo_tool import get_near_rank_eo  # noqa: PLC0415
 
     if tool not in POLL_TOOLS:
         return {"status": "unavailable", "reason": "unknown_tool"}
     loc = _locale(locale)
     boot = dict(bootstrap or {})
-    boot["_my_team_id"] = team_id
+    if team_id is not None:
+        boot["_my_team_id"] = team_id
     if league_id is not None:
         boot["_my_league_id"] = league_id
+        if tool == "get_league_eo":
+            boot[POLL_LEAGUE_KEY] = league_id  # read without membership only where that is allowed
+    if gw is not None:
+        boot[POLL_GW_KEY] = gw
     name = (league_name or "").strip()[:MAX_LEAGUE_NAME] or None
     raw = get_league_eo(boot, league_name=name) if tool == "get_league_eo" else get_near_rank_eo(boot)
     status = raw.get("status")

@@ -259,6 +259,12 @@ _CATALOGUE: dict[str, dict[Locale, str]] = {
     "gcard.venue.home": {"en": "Home", "es": "Casa"},
     "gcard.venue.away": {"en": "Away", "es": "Fuera"},
     # -- league EO card (get_league_eo): title, label, groups. Dot decimals in both languages.
+    "league_eo.need_link": {
+        "en": "Send me the league's link or id: on the FPL site open Leagues, pick the league and copy the address (the number is the id).",
+        "es": "P\u00e1same el enlace o el id de la liga: en la web de FPL abre Leagues, entra en la liga y copia la direcci\u00f3n (el n\u00famero es el id)."},
+    "league_eo.gw_not_open": {
+        "en": "The league's EO for GW {gw} opens after its deadline: {when}.",
+        "es": "El EO de la liga para la GW {gw} se abre despu\u00e9s de su deadline: {when}."},
     "league_eo.title": {"en": "EO in {league}", "es": "EO en {league}"},
     "league_eo.label.exact": {"en": "exact, n={n}", "es": "exacto, n={n}"},
     "league_eo.label.approx": {"en": "approx., n={n} of {size}", "es": "aprox., n={n} de {size}"},

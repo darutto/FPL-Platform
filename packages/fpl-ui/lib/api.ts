@@ -78,7 +78,8 @@ export async function ask(request: AskRequest): Promise<AskResponse> {
  */
 export async function eoPoll(body: {
   tool: 'get_league_eo' | 'get_near_rank_eo';
-  team_id: number;
+  team_id?: number;
+  gw?: number;
   league_id?: number | null;
   league_name?: string | null;
   locale?: string;

@@ -97,6 +97,50 @@ def check_size(size: int) -> str | None:
     return None
 
 
+def standings_url(league_id: int, page: int) -> str:
+    return f"{BASE}/leagues-classic/{league_id}/standings/?page_standings={page}"
+
+
+def public_league_meta(league_id: int, api: _Api) -> dict[str, Any]:
+    """``{id, name, size}`` of a league that no membership list gave us, from its standings.
+
+    The standings carry no member count, so the size is found by looking for the last page: one request
+    for a league of up to 50, at most 8 otherwise. Only private classic leagues are read.
+    """
+    def page(number: int) -> tuple[dict[str, Any], int, bool]:
+        body = api.get(standings_url(league_id, number))
+        if body is None:
+            raise Unavailable("league_not_found" if number == 1 else "standings_unavailable")
+        table = body.get("standings") or {}
+        return body, len(table.get("results") or []), bool(table.get("has_next"))
+
+    body, rows, more = page(1)
+    info = body.get("league") or {}
+    if info.get("league_type") != "x" or info.get("scoring") != "c":
+        raise Unavailable("league_not_private")
+    size = rows
+    if more:
+        last_possible = -(-MAX_MEMBERS // PAGE_SIZE)
+        _, rows, more = page(last_possible)
+        if rows and more:
+            raise Unavailable("league_too_large")
+        number, low, high = last_possible, 2, last_possible - 1  # the last page with rows, when not this one
+        while not rows or more:
+            if low > high:
+                raise Unavailable("standings_unavailable")
+            number = (low + high) // 2
+            _, rows, more = page(number)
+            if rows and more:
+                low = number + 1
+            elif not rows:
+                high = number - 1
+        size = (number - 1) * PAGE_SIZE + rows
+    reason = check_size(size)
+    if reason:
+        raise Unavailable(reason)
+    return {"id": int(league_id), "name": str(info.get("name") or ""), "size": size}
+
+
 def league_positions(size: int) -> list[int]:
     """The table positions (1-based) whose picks are read: all of them up to MAX_EXACT,
     else SAMPLE_N spread evenly over the table."""
@@ -116,7 +160,7 @@ def compute_league_eo(league: dict[str, Any], season: str, gw: int, api: _Api, *
 
     entries: list[int] = []
     for page in sorted({(p - 1) // PAGE_SIZE + 1 for p in positions}):
-        body = api.get(f"{BASE}/leagues-classic/{league['id']}/standings/?page_standings={page}")
+        body = api.get(standings_url(league["id"], page))
         rows = ((body or {}).get("standings") or {}).get("results") or []
         for position in positions:
             if (position - 1) // PAGE_SIZE + 1 == page and (position - 1) % PAGE_SIZE < len(rows):
@@ -181,6 +225,16 @@ class LeagueEOService(JobService):
             return {"status": "unavailable", "reason": reason}
         return self._lookup_or_start(("league", season, gw, league["id"]),
                                      self._league_work(league, season, gw), valid_until)
+
+    def public_status(self, season: str, gw: int, league_id: int, *,
+                      valid_until: float | None = None) -> dict[str, Any]:
+        """A league asked for by id, with no membership list (the caller decides that this is allowed).
+
+        Same cache key as a member's request, so one computed result serves both."""
+        def work(api: _Api) -> dict[str, Any]:
+            return compute_league_eo(public_league_meta(league_id, api), season, gw, api, workers=self._workers)
+
+        return self._lookup_or_start(("league", season, gw, int(league_id)), work, valid_until)
 
     def cached_leagues(self, entry_id: int) -> list[dict[str, Any]] | None:
         """The user's private leagues if their list is already cached (no request, never starts a job), else None."""
