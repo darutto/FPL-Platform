@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T05:04:14Z",
+  "generatedAt": "2026-12-28T05:04:48Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
   "gameweek": 16,
@@ -155,20 +155,20 @@
       "minutes": 1519
     },
     {
+      "name": "B.Fernandes",
+      "team": "MUN",
+      "position": "MID",
+      "xg": 6.54,
+      "xa": 4.58,
+      "minutes": 1440
+    },
+    {
       "name": "Calvert-Lewin",
       "team": "LEE",
       "position": "FWD",
       "xg": 10.19,
       "xa": 0.77,
       "minutes": 1479
-    },
-    {
-      "name": "B.Fernandes",
-      "team": "MUN",
-      "position": "MID",
-      "xg": 6.37,
-      "xa": 4.31,
-      "minutes": 1350
     },
     {
       "name": "Isak",
@@ -187,6 +187,14 @@
       "minutes": 1422
     },
     {
+      "name": "Gibbs-White",
+      "team": "NFO",
+      "position": "MID",
+      "xg": 5.87,
+      "xa": 3.88,
+      "minutes": 1440
+    },
+    {
       "name": "Groß",
       "team": "BHA",
       "position": "MID",
@@ -199,16 +207,8 @@
       "team": "MUN",
       "position": "MID",
       "xg": 6.8,
-      "xa": 2.49,
-      "minutes": 1246
-    },
-    {
-      "name": "Gibbs-White",
-      "team": "NFO",
-      "position": "MID",
-      "xg": 5.12,
-      "xa": 3.67,
-      "minutes": 1350
+      "xa": 2.58,
+      "minutes": 1324
     },
     {
       "name": "N.Jackson",
@@ -243,6 +243,14 @@
       "minutes": 1495
     },
     {
+      "name": "Ødegaard",
+      "team": "ARS",
+      "position": "MID",
+      "xg": 3.71,
+      "xa": 4.14,
+      "minutes": 1383
+    },
+    {
       "name": "De Cuyper",
       "team": "BHA",
       "position": "DEF",
@@ -267,12 +275,12 @@
       "minutes": 1340
     },
     {
-      "name": "Ødegaard",
-      "team": "ARS",
+      "name": "Rogers",
+      "team": "CHE",
       "position": "MID",
-      "xg": 3.71,
-      "xa": 3.75,
-      "minutes": 1293
+      "xg": 4.08,
+      "xa": 2.43,
+      "minutes": 1510
     },
     {
       "name": "Szoboszlai",
@@ -291,12 +299,12 @@
       "minutes": 1215
     },
     {
-      "name": "Rogers",
-      "team": "CHE",
-      "position": "MID",
-      "xg": 4.02,
-      "xa": 2.23,
-      "minutes": 1420
+      "name": "Havertz",
+      "team": "ARS",
+      "position": "FWD",
+      "xg": 5.35,
+      "xa": 0.91,
+      "minutes": 1232
     },
     {
       "name": "McGinn",
@@ -323,28 +331,20 @@
       "minutes": 1414
     },
     {
+      "name": "Delap",
+      "team": "NFO",
+      "position": "FWD",
+      "xg": 5.08,
+      "xa": 0.89,
+      "minutes": 1150
+    },
+    {
       "name": "E.Le Fée",
       "team": "SUN",
       "position": "MID",
       "xg": 3.99,
       "xa": 1.95,
       "minutes": 1021
-    },
-    {
-      "name": "Dewsbury-Hall",
-      "team": "EVE",
-      "position": "MID",
-      "xg": 3.3,
-      "xa": 2.63,
-      "minutes": 1501
-    },
-    {
-      "name": "Delap",
-      "team": "NFO",
-      "position": "FWD",
-      "xg": 4.88,
-      "xa": 0.89,
-      "minutes": 1060
     }
   ]
 }
