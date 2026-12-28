@@ -1,8 +1,8 @@
 {
  "gameweek": 18,
- "made": "2026-12-22T09:29:22+00:00",
+ "made": "2026-12-28T09:31:25+00:00",
  "deadline": "2026-12-29T18:00:00+00:00",
- "matches_used": 160,
+ "matches_used": 170,
  "rows": [
   {
    "gw": 18,
@@ -10,7 +10,7 @@
    "opp": "LEE",
    "home": true,
    "attack": 4,
-   "defence": 2,
+   "defence": 3,
    "fdr": 3,
    "kickoff": "2026-12-29T19:30:00Z"
   },
@@ -19,7 +19,7 @@
    "club": "LEE",
    "opp": "HUL",
    "home": false,
-   "attack": 4,
+   "attack": 3,
    "defence": 2,
    "fdr": 3,
    "kickoff": "2026-12-29T19:30:00Z"
@@ -29,7 +29,7 @@
    "club": "TOT",
    "opp": "BHA",
    "home": true,
-   "attack": 3,
+   "attack": 4,
    "defence": 3,
    "fdr": 4,
    "kickoff": "2026-12-29T19:30:00Z"
@@ -40,7 +40,7 @@
    "opp": "TOT",
    "home": false,
    "attack": 3,
-   "defence": 3,
+   "defence": 2,
    "fdr": 3,
    "kickoff": "2026-12-29T19:30:00Z"
   },
@@ -49,7 +49,7 @@
    "club": "EVE",
    "opp": "MCI",
    "home": true,
-   "attack": 4,
+   "attack": 5,
    "defence": 4,
    "fdr": 4,
    "kickoff": "2026-12-29T20:15:00Z"
@@ -60,7 +60,7 @@
    "opp": "EVE",
    "home": false,
    "attack": 2,
-   "defence": 2,
+   "defence": 1,
    "fdr": 3,
    "kickoff": "2026-12-29T20:15:00Z"
   },
@@ -170,7 +170,7 @@
    "opp": "LIV",
    "home": true,
    "attack": 3,
-   "defence": 3,
+   "defence": 4,
    "fdr": 4,
    "kickoff": "2026-12-30T20:15:00Z"
   },
@@ -179,7 +179,7 @@
    "club": "LIV",
    "opp": "AVL",
    "home": false,
-   "attack": 3,
+   "attack": 2,
    "defence": 3,
    "fdr": 3,
    "kickoff": "2026-12-30T20:15:00Z"
