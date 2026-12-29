@@ -1,0 +1,208 @@
+{
+ "gameweek": 21,
+ "made": "2026-12-29T21:27:49+00:00",
+ "deadline": "2027-01-16T11:00:00+00:00",
+ "matches_used": 170,
+ "rows": [
+  {
+   "gw": 21,
+   "club": "COV",
+   "opp": "EVE",
+   "home": true,
+   "attack": 4,
+   "defence": 3,
+   "fdr": 3,
+   "kickoff": "2027-01-16T12:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "EVE",
+   "opp": "COV",
+   "home": false,
+   "attack": 3,
+   "defence": 2,
+   "fdr": 2,
+   "kickoff": "2027-01-16T12:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "CHE",
+   "opp": "SUN",
+   "home": true,
+   "attack": 1,
+   "defence": 2,
+   "fdr": 2,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "SUN",
+   "opp": "CHE",
+   "home": false,
+   "attack": 4,
+   "defence": 5,
+   "fdr": 4,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "HUL",
+   "opp": "ARS",
+   "home": true,
+   "attack": 5,
+   "defence": 4,
+   "fdr": 4,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "ARS",
+   "opp": "HUL",
+   "home": false,
+   "attack": 2,
+   "defence": 1,
+   "fdr": 3,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "LIV",
+   "opp": "CRY",
+   "home": true,
+   "attack": 1,
+   "defence": 1,
+   "fdr": 2,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "CRY",
+   "opp": "LIV",
+   "home": false,
+   "attack": 5,
+   "defence": 5,
+   "fdr": 4,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "MCI",
+   "opp": "NFO",
+   "home": true,
+   "attack": 2,
+   "defence": 1,
+   "fdr": 2,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "NFO",
+   "opp": "MCI",
+   "home": false,
+   "attack": 5,
+   "defence": 4,
+   "fdr": 5,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "NEW",
+   "opp": "FUL",
+   "home": true,
+   "attack": 2,
+   "defence": 1,
+   "fdr": 2,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "FUL",
+   "opp": "NEW",
+   "home": false,
+   "attack": 5,
+   "defence": 4,
+   "fdr": 3,
+   "kickoff": "2027-01-16T15:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "AVL",
+   "opp": "MUN",
+   "home": true,
+   "attack": 1,
+   "defence": 3,
+   "fdr": 2,
+   "kickoff": "2027-01-16T17:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "MUN",
+   "opp": "AVL",
+   "home": false,
+   "attack": 3,
+   "defence": 5,
+   "fdr": 3,
+   "kickoff": "2027-01-16T17:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "BOU",
+   "opp": "IPS",
+   "home": true,
+   "attack": 1,
+   "defence": 1,
+   "fdr": 2,
+   "kickoff": "2027-01-17T14:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "IPS",
+   "opp": "BOU",
+   "home": false,
+   "attack": 5,
+   "defence": 5,
+   "fdr": 3,
+   "kickoff": "2027-01-17T14:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "TOT",
+   "opp": "LEE",
+   "home": true,
+   "attack": 3,
+   "defence": 2,
+   "fdr": 3,
+   "kickoff": "2027-01-17T16:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "LEE",
+   "opp": "TOT",
+   "home": false,
+   "attack": 4,
+   "defence": 3,
+   "fdr": 3,
+   "kickoff": "2027-01-17T16:30:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "BRE",
+   "opp": "BHA",
+   "home": true,
+   "attack": 3,
+   "defence": 4,
+   "fdr": 4,
+   "kickoff": "2027-01-18T20:00:00Z"
+  },
+  {
+   "gw": 21,
+   "club": "BHA",
+   "opp": "BRE",
+   "home": false,
+   "attack": 2,
+   "defence": 3,
+   "fdr": 4,
+   "kickoff": "2027-01-18T20:00:00Z"
+  }
+ ]
+}
