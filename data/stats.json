@@ -1,148 +1,148 @@
 {
-  "generatedAt": "2026-12-28T05:04:48Z",
+  "generatedAt": "2026-12-29T05:08:09Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
-  "gameweek": 16,
+  "gameweek": 17,
   "teams": [
     {
       "name": "Arsenal",
       "short": "ARS",
-      "goalsFor": 28,
-      "goalsAgainst": 14,
-      "played": 16
+      "goalsFor": 29,
+      "goalsAgainst": 15,
+      "played": 17
     },
     {
       "name": "Aston Villa",
       "short": "AVL",
-      "goalsFor": 29,
+      "goalsFor": 31,
       "goalsAgainst": 23,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Bournemouth",
       "short": "BOU",
       "goalsFor": 22,
-      "goalsAgainst": 22,
-      "played": 16
+      "goalsAgainst": 23,
+      "played": 17
     },
     {
       "name": "Brentford",
       "short": "BRE",
       "goalsFor": 29,
       "goalsAgainst": 17,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Brighton",
       "short": "BHA",
-      "goalsFor": 32,
+      "goalsFor": 36,
       "goalsAgainst": 11,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Chelsea",
       "short": "CHE",
-      "goalsFor": 30,
-      "goalsAgainst": 29,
-      "played": 16
+      "goalsFor": 33,
+      "goalsAgainst": 30,
+      "played": 17
     },
     {
       "name": "Coventry City",
       "short": "COV",
-      "goalsFor": 17,
-      "goalsAgainst": 34,
-      "played": 16
+      "goalsFor": 18,
+      "goalsAgainst": 37,
+      "played": 17
     },
     {
       "name": "Crystal Palace",
       "short": "CRY",
-      "goalsFor": 22,
-      "goalsAgainst": 38,
-      "played": 16
+      "goalsFor": 23,
+      "goalsAgainst": 39,
+      "played": 17
     },
     {
       "name": "Everton",
       "short": "EVE",
       "goalsFor": 18,
-      "goalsAgainst": 23,
-      "played": 16
+      "goalsAgainst": 25,
+      "played": 17
     },
     {
       "name": "Fulham",
       "short": "FUL",
       "goalsFor": 15,
-      "goalsAgainst": 23,
-      "played": 16
+      "goalsAgainst": 27,
+      "played": 17
     },
     {
       "name": "Hull City",
       "short": "HUL",
-      "goalsFor": 22,
-      "goalsAgainst": 16,
-      "played": 16
+      "goalsFor": 23,
+      "goalsAgainst": 17,
+      "played": 17
     },
     {
       "name": "Ipswich Town",
       "short": "IPS",
       "goalsFor": 18,
       "goalsAgainst": 35,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Leeds",
       "short": "LEE",
       "goalsFor": 22,
-      "goalsAgainst": 12,
-      "played": 16
+      "goalsAgainst": 14,
+      "played": 17
     },
     {
       "name": "Liverpool",
       "short": "LIV",
-      "goalsFor": 23,
-      "goalsAgainst": 16,
-      "played": 16
+      "goalsFor": 24,
+      "goalsAgainst": 17,
+      "played": 17
     },
     {
       "name": "Man City",
       "short": "MCI",
-      "goalsFor": 32,
-      "goalsAgainst": 21,
-      "played": 16
+      "goalsFor": 34,
+      "goalsAgainst": 22,
+      "played": 17
     },
     {
       "name": "Man Utd",
       "short": "MUN",
-      "goalsFor": 21,
+      "goalsFor": 23,
       "goalsAgainst": 35,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Newcastle",
       "short": "NEW",
-      "goalsFor": 25,
-      "goalsAgainst": 21,
-      "played": 16
+      "goalsFor": 26,
+      "goalsAgainst": 23,
+      "played": 17
     },
     {
       "name": "Nott'm Forest",
       "short": "NFO",
       "goalsFor": 17,
-      "goalsAgainst": 21,
-      "played": 16
+      "goalsAgainst": 23,
+      "played": 17
     },
     {
       "name": "Spurs",
       "short": "TOT",
-      "goalsFor": 17,
+      "goalsFor": 18,
       "goalsAgainst": 17,
-      "played": 16
+      "played": 17
     },
     {
       "name": "Sunderland",
       "short": "SUN",
-      "goalsFor": 14,
+      "goalsFor": 16,
       "goalsAgainst": 25,
-      "played": 16
+      "played": 17
     }
   ],
   "players": [
