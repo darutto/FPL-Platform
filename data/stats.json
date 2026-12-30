@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T05:08:09Z",
+  "generatedAt": "2026-12-30T05:04:31Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
   "gameweek": 17,
@@ -150,9 +150,17 @@
       "name": "Haaland",
       "team": "MCI",
       "position": "FWD",
-      "xg": 13.43,
+      "xg": 13.61,
       "xa": 1.27,
-      "minutes": 1519
+      "minutes": 1609
+    },
+    {
+      "name": "Calvert-Lewin",
+      "team": "LEE",
+      "position": "FWD",
+      "xg": 10.98,
+      "xa": 0.78,
+      "minutes": 1545
     },
     {
       "name": "B.Fernandes",
@@ -161,14 +169,6 @@
       "xg": 6.54,
       "xa": 4.58,
       "minutes": 1440
-    },
-    {
-      "name": "Calvert-Lewin",
-      "team": "LEE",
-      "position": "FWD",
-      "xg": 10.19,
-      "xa": 0.77,
-      "minutes": 1479
     },
     {
       "name": "Isak",
@@ -184,7 +184,15 @@
       "position": "FWD",
       "xg": 10.0,
       "xa": 0.52,
-      "minutes": 1422
+      "minutes": 1433
+    },
+    {
+      "name": "Groß",
+      "team": "BHA",
+      "position": "MID",
+      "xg": 5.56,
+      "xa": 4.74,
+      "minutes": 1600
     },
     {
       "name": "Gibbs-White",
@@ -193,14 +201,6 @@
       "xg": 5.87,
       "xa": 3.88,
       "minutes": 1440
-    },
-    {
-      "name": "Groß",
-      "team": "BHA",
-      "position": "MID",
-      "xg": 5.18,
-      "xa": 4.38,
-      "minutes": 1510
     },
     {
       "name": "Mbeumo",
@@ -255,8 +255,8 @@
       "team": "BHA",
       "position": "DEF",
       "xg": 4.04,
-      "xa": 3.77,
-      "minutes": 1394
+      "xa": 3.79,
+      "minutes": 1461
     },
     {
       "name": "Evanilson",
@@ -291,6 +291,14 @@
       "minutes": 1188
     },
     {
+      "name": "Gomez",
+      "team": "BHA",
+      "position": "MID",
+      "xg": 3.64,
+      "xa": 2.69,
+      "minutes": 1490
+    },
+    {
       "name": "Rudoni",
       "team": "COV",
       "position": "MID",
@@ -315,6 +323,14 @@
       "minutes": 1331
     },
     {
+      "name": "Dewsbury-Hall",
+      "team": "EVE",
+      "position": "MID",
+      "xg": 3.41,
+      "xa": 2.71,
+      "minutes": 1591
+    },
+    {
       "name": "Enciso",
       "team": "IPS",
       "position": "MID",
@@ -323,28 +339,12 @@
       "minutes": 1332
     },
     {
-      "name": "Gomez",
-      "team": "BHA",
-      "position": "MID",
-      "xg": 3.36,
-      "xa": 2.66,
-      "minutes": 1414
-    },
-    {
       "name": "Delap",
       "team": "NFO",
       "position": "FWD",
       "xg": 5.08,
       "xa": 0.89,
       "minutes": 1150
-    },
-    {
-      "name": "E.Le Fée",
-      "team": "SUN",
-      "position": "MID",
-      "xg": 3.99,
-      "xa": 1.95,
-      "minutes": 1021
     }
   ]
 }
