@@ -1,0 +1,804 @@
+{
+  "generated_at": "2026-12-31T11:05:51.902369Z",
+  "gameweek": 19,
+  "deadline_time": "2027-01-01T18:30:00Z",
+  "hours_to_deadline": 31.4,
+  "first_kickoff_time": "2027-01-01T20:00:00Z",
+  "last_kickoff_time": "2027-01-03T16:30:00Z",
+  "source": "rank_captain_candidates (derived pool, same tool as the chatbot)",
+  "time_context": {
+    "current_gameweek": 18,
+    "evaluated_gameweek": 19,
+    "gameweek_to": 19,
+    "horizon": 1,
+    "source": "caller",
+    "notice": "Evaluated the requested gameweek GW19.",
+    "fixture_source": "team_fixtures"
+  },
+  "table": [
+    {
+      "rank": 1,
+      "player_id": 411,
+      "web_name": "Haaland",
+      "name": "Erling Haaland",
+      "team_short": "MCI",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "TOT",
+          "opponent_name": "Spurs",
+          "is_home": true,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-03T16:30:00Z"
+        }
+      ],
+      "form": 7.8,
+      "selected_by_percent": 79.1,
+      "points_per_game": 7.1,
+      "captain_score": 66.98,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 7.8,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.832318,
+        "minutes_risk": 0.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 2,
+      "player_id": 453,
+      "web_name": "Barnes",
+      "name": "Harvey Barnes",
+      "team_short": "NEW",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "CHE",
+          "opponent_name": "Chelsea",
+          "is_home": false,
+          "difficulty": 4,
+          "kickoff_time": "2027-01-03T14:00:00Z"
+        }
+      ],
+      "form": 9.2,
+      "selected_by_percent": 30.0,
+      "points_per_game": 6.4,
+      "captain_score": 62.12,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 9.2,
+        "fixture_difficulty": 4,
+        "xgi_per_90": 0.493438,
+        "minutes_risk": 2.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 3,
+      "player_id": 124,
+      "web_name": "Groß",
+      "name": "Pascal Groß",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "MUN",
+          "opponent_name": "Man Utd",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T12:30:00Z"
+        }
+      ],
+      "form": 5.3,
+      "selected_by_percent": 49.5,
+      "points_per_game": 6.0,
+      "captain_score": 60.14,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 5.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.579375,
+        "minutes_risk": 1.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 4,
+      "player_id": 426,
+      "web_name": "B.Fernandes",
+      "name": "Bruno Borges Fernandes",
+      "team_short": "MUN",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "BHA",
+          "opponent_name": "Brighton",
+          "is_home": false,
+          "difficulty": 4,
+          "kickoff_time": "2027-01-02T12:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 22.1,
+      "points_per_game": 5.9,
+      "captain_score": 57.98,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 4,
+        "xgi_per_90": 0.717647,
+        "minutes_risk": 5.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 6,
+      "player_id": 40,
+      "web_name": "Rogers",
+      "name": "Morgan Rogers",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "NEW",
+          "opponent_name": "Newcastle",
+          "is_home": true,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-03T14:00:00Z"
+        }
+      ],
+      "form": 6.3,
+      "selected_by_percent": 44.4,
+      "points_per_game": 5.4,
+      "captain_score": 56.18,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.3,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.378,
+        "minutes_risk": 1.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "posesión"
+    },
+    {
+      "rank": 7,
+      "player_id": 366,
+      "web_name": "Wirtz",
+      "name": "Florian Wirtz",
+      "team_short": "LIV",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "COV",
+          "opponent_name": "Coventry City",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T15:00:00Z"
+        }
+      ],
+      "form": 6.3,
+      "selected_by_percent": 36.5,
+      "points_per_game": 5.8,
+      "captain_score": 56.14,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.554476,
+        "minutes_risk": 11.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "posesión"
+    }
+  ],
+  "candidates": [
+    {
+      "rank": 1,
+      "player_id": 411,
+      "web_name": "Haaland",
+      "name": "Erling Haaland",
+      "team_short": "MCI",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "TOT",
+          "opponent_name": "Spurs",
+          "is_home": true,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-03T16:30:00Z"
+        }
+      ],
+      "form": 7.8,
+      "selected_by_percent": 79.1,
+      "points_per_game": 7.1,
+      "captain_score": 66.98,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 7.8,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.832318,
+        "minutes_risk": 0.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 2,
+      "player_id": 453,
+      "web_name": "Barnes",
+      "name": "Harvey Barnes",
+      "team_short": "NEW",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "CHE",
+          "opponent_name": "Chelsea",
+          "is_home": false,
+          "difficulty": 4,
+          "kickoff_time": "2027-01-03T14:00:00Z"
+        }
+      ],
+      "form": 9.2,
+      "selected_by_percent": 30.0,
+      "points_per_game": 6.4,
+      "captain_score": 62.12,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 9.2,
+        "fixture_difficulty": 4,
+        "xgi_per_90": 0.493438,
+        "minutes_risk": 2.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 3,
+      "player_id": 124,
+      "web_name": "Groß",
+      "name": "Pascal Groß",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "MUN",
+          "opponent_name": "Man Utd",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T12:30:00Z"
+        }
+      ],
+      "form": 5.3,
+      "selected_by_percent": 49.5,
+      "points_per_game": 6.0,
+      "captain_score": 60.14,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 5.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.579375,
+        "minutes_risk": 1.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 4,
+      "player_id": 426,
+      "web_name": "B.Fernandes",
+      "name": "Bruno Borges Fernandes",
+      "team_short": "MUN",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "BHA",
+          "opponent_name": "Brighton",
+          "is_home": false,
+          "difficulty": 4,
+          "kickoff_time": "2027-01-02T12:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 22.1,
+      "points_per_game": 5.9,
+      "captain_score": 57.98,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 4,
+        "xgi_per_90": 0.717647,
+        "minutes_risk": 5.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 5,
+      "player_id": 127,
+      "web_name": "Gomez",
+      "name": "Diego Gómez Amarilla",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "MUN",
+          "opponent_name": "Man Utd",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T12:30:00Z"
+        }
+      ],
+      "form": 6.3,
+      "selected_by_percent": 7.5,
+      "points_per_game": 5.2,
+      "captain_score": 57.25,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.382349,
+        "minutes_risk": 8.0
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 6,
+      "player_id": 40,
+      "web_name": "Rogers",
+      "name": "Morgan Rogers",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "NEW",
+          "opponent_name": "Newcastle",
+          "is_home": true,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-03T14:00:00Z"
+        }
+      ],
+      "form": 6.3,
+      "selected_by_percent": 44.4,
+      "points_per_game": 5.4,
+      "captain_score": 56.18,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.3,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.378,
+        "minutes_risk": 1.2
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 7,
+      "player_id": 366,
+      "web_name": "Wirtz",
+      "name": "Florian Wirtz",
+      "team_short": "LIV",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "COV",
+          "opponent_name": "Coventry City",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T15:00:00Z"
+        }
+      ],
+      "form": 6.3,
+      "selected_by_percent": 36.5,
+      "points_per_game": 5.8,
+      "captain_score": 56.14,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.554476,
+        "minutes_risk": 11.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 8,
+      "player_id": 346,
+      "web_name": "Calvert-Lewin",
+      "name": "Dominic Calvert-Lewin",
+      "team_short": "LEE",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "EVE",
+          "opponent_name": "Everton",
+          "is_home": true,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-01T20:00:00Z"
+        }
+      ],
+      "form": 6.0,
+      "selected_by_percent": 32.1,
+      "points_per_game": 5.1,
+      "captain_score": 55.7,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.685049,
+        "minutes_risk": 4.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 9,
+      "player_id": 480,
+      "web_name": "Gibbs-White",
+      "name": "Morgan Gibbs-White",
+      "team_short": "NFO",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "FUL",
+          "opponent_name": "Fulham",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T15:00:00Z"
+        }
+      ],
+      "form": 4.3,
+      "selected_by_percent": 12.6,
+      "points_per_game": 4.7,
+      "captain_score": 53.59,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.3,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.612941,
+        "minutes_risk": 5.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 10,
+      "player_id": 15,
+      "web_name": "Ødegaard",
+      "name": "Martin Ødegaard",
+      "team_short": "ARS",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "IPS",
+          "opponent_name": "Ipswich Town",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T15:00:00Z"
+        }
+      ],
+      "form": 5.2,
+      "selected_by_percent": 22.6,
+      "points_per_game": 4.8,
+      "captain_score": 53.56,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 5.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.502851,
+        "minutes_risk": 9.1
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 11,
+      "player_id": 166,
+      "web_name": "N.Jackson",
+      "name": "Nicolas Jackson",
+      "team_short": "AVL",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "BOU",
+          "opponent_name": "Bournemouth",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2027-01-02T17:30:00Z"
+        }
+      ],
+      "form": 6.0,
+      "selected_by_percent": 29.5,
+      "points_per_game": 5.5,
+      "captain_score": 49.83,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 6.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.612081,
+        "minutes_risk": 12.4
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 12,
+      "player_id": 106,
+      "web_name": "Thiago",
+      "name": "Igor Thiago Nascimento Rodrigues",
+      "team_short": "BRE",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "CRY",
+          "opponent_name": "Crystal Palace",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2027-01-02T15:00:00Z"
+        }
+      ],
+      "form": 5.5,
+      "selected_by_percent": 13.2,
+      "points_per_game": 4.2,
+      "captain_score": 47.2,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 5.5,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.67144,
+        "minutes_risk": 22.0
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    }
+  ],
+  "not_offered": [
+    {
+      "player_id": 367,
+      "web_name": "Gakpo",
+      "team_short": "LIV",
+      "position": "MID",
+      "selected_by_percent": 5.2,
+      "captain_score": 22.08,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Unspecified injury - 75% chance of playing"
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 397,
+      "web_name": "Semenyo",
+      "team_short": "MCI",
+      "position": "MID",
+      "selected_by_percent": 5.1,
+      "captain_score": 17.94,
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 165,
+      "web_name": "João Pedro",
+      "team_short": "CHE",
+      "position": "FWD",
+      "selected_by_percent": 37.9,
+      "captain_score": 17.06,
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 399,
+      "web_name": "Cherki",
+      "team_short": "MCI",
+      "position": "MID",
+      "selected_by_percent": 16.4,
+      "captain_score": 15.6,
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 464,
+      "web_name": "Wissa",
+      "team_short": "NEW",
+      "position": "FWD",
+      "selected_by_percent": 5.4,
+      "captain_score": 10.67,
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    }
+  ],
+  "unavailable": [
+    {
+      "player_id": 60,
+      "web_name": "Hill",
+      "team_short": "BOU",
+      "selected_by_percent": 12.4,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Head injury - 75% chance of playing"
+      }
+    },
+    {
+      "player_id": 497,
+      "web_name": "Dubravka",
+      "team_short": "TOT",
+      "selected_by_percent": 12.2,
+      "availability": {
+        "state": "out",
+        "chance": 0,
+        "status": "i",
+        "news": "Knee injury - Expected back 3 Jan"
+      }
+    },
+    {
+      "player_id": 356,
+      "web_name": "Virgil",
+      "team_short": "LIV",
+      "selected_by_percent": 10.5,
+      "availability": {
+        "state": "doubt",
+        "chance": 50,
+        "status": "d",
+        "news": "Knee injury - 50% chance of playing"
+      }
+    },
+    {
+      "player_id": 367,
+      "web_name": "Gakpo",
+      "team_short": "LIV",
+      "selected_by_percent": 5.2,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Unspecified injury - 75% chance of playing"
+      }
+    }
+  ],
+  "held_back_count": 0
+}

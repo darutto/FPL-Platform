@@ -1,0 +1,789 @@
+{
+  "generated_at": "2026-12-29T11:09:13.589299Z",
+  "gameweek": 18,
+  "deadline_time": "2026-12-29T18:00:00Z",
+  "hours_to_deadline": 6.8,
+  "first_kickoff_time": "2026-12-29T19:30:00Z",
+  "last_kickoff_time": "2026-12-30T20:15:00Z",
+  "source": "rank_captain_candidates (derived pool, same tool as the chatbot)",
+  "time_context": {
+    "current_gameweek": 18,
+    "evaluated_gameweek": 18,
+    "gameweek_to": 18,
+    "horizon": 1,
+    "source": "caller",
+    "notice": "Evaluated the requested gameweek GW18.",
+    "fixture_source": "team_fixtures"
+  },
+  "table": [
+    {
+      "rank": 1,
+      "player_id": 411,
+      "web_name": "Haaland",
+      "name": "Erling Haaland",
+      "team_short": "MCI",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "EVE",
+          "opponent_name": "Everton",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T20:15:00Z"
+        }
+      ],
+      "form": 9.0,
+      "selected_by_percent": 79.2,
+      "points_per_game": 7.4,
+      "captain_score": 72.13,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 9.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.870968,
+        "minutes_risk": 0.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 2,
+      "player_id": 453,
+      "web_name": "Barnes",
+      "name": "Harvey Barnes",
+      "team_short": "NEW",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "NFO",
+          "opponent_name": "Nott'm Forest",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 28.5,
+      "points_per_game": 5.9,
+      "captain_score": 69.67,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.473779,
+        "minutes_risk": 2.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 3,
+      "player_id": 426,
+      "web_name": "B.Fernandes",
+      "name": "Bruno Borges Fernandes",
+      "team_short": "MUN",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "SUN",
+          "opponent_name": "Sunderland",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 22.6,
+      "points_per_game": 5.8,
+      "captain_score": 68.84,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.695,
+        "minutes_risk": 5.9
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 4,
+      "player_id": 346,
+      "web_name": "Calvert-Lewin",
+      "name": "Dominic Calvert-Lewin",
+      "team_short": "LEE",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "HUL",
+          "opponent_name": "Hull City",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T19:30:00Z"
+        }
+      ],
+      "form": 6.0,
+      "selected_by_percent": 30.7,
+      "points_per_game": 5.0,
+      "captain_score": 56.41,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.666937,
+        "minutes_risk": 3.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "score"
+    },
+    {
+      "rank": 6,
+      "player_id": 124,
+      "web_name": "Groß",
+      "name": "Pascal Groß",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "TOT",
+          "opponent_name": "Spurs",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T19:30:00Z"
+        }
+      ],
+      "form": 4.8,
+      "selected_by_percent": 49.0,
+      "points_per_game": 6.1,
+      "captain_score": 52.08,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.8,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.569801,
+        "minutes_risk": 1.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "posesión"
+    },
+    {
+      "rank": 5,
+      "player_id": 40,
+      "web_name": "Rogers",
+      "name": "Morgan Rogers",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "IPS",
+          "opponent_name": "Ipswich Town",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T20:15:00Z"
+        }
+      ],
+      "form": 4.4,
+      "selected_by_percent": 43.8,
+      "points_per_game": 4.8,
+      "captain_score": 54.63,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.4,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.388013,
+        "minutes_risk": 1.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "pick_reason": "posesión"
+    }
+  ],
+  "candidates": [
+    {
+      "rank": 1,
+      "player_id": 411,
+      "web_name": "Haaland",
+      "name": "Erling Haaland",
+      "team_short": "MCI",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "EVE",
+          "opponent_name": "Everton",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T20:15:00Z"
+        }
+      ],
+      "form": 9.0,
+      "selected_by_percent": 79.2,
+      "points_per_game": 7.4,
+      "captain_score": 72.13,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 9.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.870968,
+        "minutes_risk": 0.7
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 2,
+      "player_id": 453,
+      "web_name": "Barnes",
+      "name": "Harvey Barnes",
+      "team_short": "NEW",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "NFO",
+          "opponent_name": "Nott'm Forest",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 28.5,
+      "points_per_game": 5.9,
+      "captain_score": 69.67,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.473779,
+        "minutes_risk": 2.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 3,
+      "player_id": 426,
+      "web_name": "B.Fernandes",
+      "name": "Bruno Borges Fernandes",
+      "team_short": "MUN",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "SUN",
+          "opponent_name": "Sunderland",
+          "is_home": true,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 8.2,
+      "selected_by_percent": 22.6,
+      "points_per_game": 5.8,
+      "captain_score": 68.84,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 8.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.695,
+        "minutes_risk": 5.9
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 4,
+      "player_id": 346,
+      "web_name": "Calvert-Lewin",
+      "name": "Dominic Calvert-Lewin",
+      "team_short": "LEE",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "HUL",
+          "opponent_name": "Hull City",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T19:30:00Z"
+        }
+      ],
+      "form": 6.0,
+      "selected_by_percent": 30.7,
+      "points_per_game": 5.0,
+      "captain_score": 56.41,
+      "tier": "safe",
+      "score_inputs": {
+        "form": 6.0,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.666937,
+        "minutes_risk": 3.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 5,
+      "player_id": 40,
+      "web_name": "Rogers",
+      "name": "Morgan Rogers",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "IPS",
+          "opponent_name": "Ipswich Town",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T20:15:00Z"
+        }
+      ],
+      "form": 4.4,
+      "selected_by_percent": 43.8,
+      "points_per_game": 4.8,
+      "captain_score": 54.63,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.4,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.388013,
+        "minutes_risk": 1.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 6,
+      "player_id": 124,
+      "web_name": "Groß",
+      "name": "Pascal Groß",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "TOT",
+          "opponent_name": "Spurs",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T19:30:00Z"
+        }
+      ],
+      "form": 4.8,
+      "selected_by_percent": 49.0,
+      "points_per_game": 6.1,
+      "captain_score": 52.08,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.8,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.569801,
+        "minutes_risk": 1.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 7,
+      "player_id": 127,
+      "web_name": "Gomez",
+      "name": "Diego Gómez Amarilla",
+      "team_short": "BHA",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "TOT",
+          "opponent_name": "Spurs",
+          "is_home": false,
+          "difficulty": 3,
+          "kickoff_time": "2026-12-29T19:30:00Z"
+        }
+      ],
+      "form": 6.2,
+      "selected_by_percent": 7.3,
+      "points_per_game": 5.4,
+      "captain_score": 51.63,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 6.2,
+        "fixture_difficulty": 3,
+        "xgi_per_90": 0.383168,
+        "minutes_risk": 7.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 8,
+      "player_id": 15,
+      "web_name": "Ødegaard",
+      "name": "Martin Ødegaard",
+      "team_short": "ARS",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "FUL",
+          "opponent_name": "Fulham",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 4.7,
+      "selected_by_percent": 21.4,
+      "points_per_game": 4.9,
+      "captain_score": 51.48,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.7,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.510846,
+        "minutes_risk": 9.6
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 9,
+      "player_id": 154,
+      "web_name": "Palmer",
+      "name": "Cole Palmer",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "IPS",
+          "opponent_name": "Ipswich Town",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T20:15:00Z"
+        }
+      ],
+      "form": 4.2,
+      "selected_by_percent": 17.2,
+      "points_per_game": 4.2,
+      "captain_score": 50.66,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.2,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.369889,
+        "minutes_risk": 6.0
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 10,
+      "player_id": 26,
+      "web_name": "Havertz",
+      "name": "Kai Havertz",
+      "team_short": "ARS",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "FUL",
+          "opponent_name": "Fulham",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T19:30:00Z"
+        }
+      ],
+      "form": 5.7,
+      "selected_by_percent": 8.4,
+      "points_per_game": 4.4,
+      "captain_score": 47.84,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 5.7,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.457305,
+        "minutes_risk": 19.5
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 11,
+      "player_id": 166,
+      "web_name": "N.Jackson",
+      "name": "Nicolas Jackson",
+      "team_short": "AVL",
+      "position": "FWD",
+      "fixtures": [
+        {
+          "opponent": "LIV",
+          "opponent_name": "Liverpool",
+          "is_home": true,
+          "difficulty": 4,
+          "kickoff_time": "2026-12-30T20:15:00Z"
+        }
+      ],
+      "form": 6.8,
+      "selected_by_percent": 29.7,
+      "points_per_game": 5.8,
+      "captain_score": 47.41,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 6.8,
+        "fixture_difficulty": 4,
+        "xgi_per_90": 0.616653,
+        "minutes_risk": 12.4
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    },
+    {
+      "rank": 12,
+      "player_id": 156,
+      "web_name": "Neto",
+      "name": "Pedro Lomba Neto",
+      "team_short": "CHE",
+      "position": "MID",
+      "fixtures": [
+        {
+          "opponent": "IPS",
+          "opponent_name": "Ipswich Town",
+          "is_home": false,
+          "difficulty": 2,
+          "kickoff_time": "2026-12-30T20:15:00Z"
+        }
+      ],
+      "form": 4.8,
+      "selected_by_percent": 6.0,
+      "points_per_game": 4.4,
+      "captain_score": 47.01,
+      "tier": "upside",
+      "score_inputs": {
+        "form": 4.8,
+        "fixture_difficulty": 2,
+        "xgi_per_90": 0.382639,
+        "minutes_risk": 15.3
+      },
+      "status": "a",
+      "news": "",
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      }
+    }
+  ],
+  "not_offered": [
+    {
+      "player_id": 165,
+      "web_name": "João Pedro",
+      "team_short": "CHE",
+      "position": "FWD",
+      "selected_by_percent": 35.0,
+      "captain_score": 19.89,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Knee injury - 75% chance of playing"
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 464,
+      "web_name": "Wissa",
+      "team_short": "NEW",
+      "position": "FWD",
+      "selected_by_percent": 5.5,
+      "captain_score": 17.52,
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 397,
+      "web_name": "Semenyo",
+      "team_short": "MCI",
+      "position": "MID",
+      "selected_by_percent": 5.1,
+      "captain_score": 15.85,
+      "availability": {
+        "state": "ok",
+        "chance": 100,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    },
+    {
+      "player_id": 399,
+      "web_name": "Cherki",
+      "team_short": "MCI",
+      "position": "MID",
+      "selected_by_percent": 16.8,
+      "captain_score": 14.38,
+      "availability": {
+        "state": "ok",
+        "chance": null,
+        "status": "a",
+        "news": ""
+      },
+      "tier": "avoid"
+    }
+  ],
+  "unavailable": [
+    {
+      "player_id": 165,
+      "web_name": "João Pedro",
+      "team_short": "CHE",
+      "selected_by_percent": 35.0,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Knee injury - 75% chance of playing"
+      }
+    },
+    {
+      "player_id": 497,
+      "web_name": "Dubravka",
+      "team_short": "TOT",
+      "selected_by_percent": 12.7,
+      "availability": {
+        "state": "out",
+        "chance": 0,
+        "status": "i",
+        "news": "Knee injury - Expected back 3 Jan"
+      }
+    },
+    {
+      "player_id": 356,
+      "web_name": "Virgil",
+      "team_short": "LIV",
+      "selected_by_percent": 10.9,
+      "availability": {
+        "state": "doubt",
+        "chance": 25,
+        "status": "d",
+        "news": "Knee injury - 25% chance of playing"
+      }
+    },
+    {
+      "player_id": 367,
+      "web_name": "Gakpo",
+      "team_short": "LIV",
+      "selected_by_percent": 5.4,
+      "availability": {
+        "state": "doubt",
+        "chance": 75,
+        "status": "d",
+        "news": "Unspecified injury - 75% chance of playing"
+      }
+    }
+  ],
+  "held_back_count": 0
+}
