@@ -1,8 +1,8 @@
 {
  "gameweek": 19,
- "made": "2026-12-28T09:31:25+00:00",
+ "made": "2026-12-31T09:28:06+00:00",
  "deadline": "2027-01-01T18:30:00+00:00",
- "matches_used": 170,
+ "matches_used": 180,
  "rows": [
   {
    "gw": 19,
@@ -30,7 +30,7 @@
    "opp": "MUN",
    "home": true,
    "attack": 1,
-   "defence": 2,
+   "defence": 3,
    "fdr": 2,
    "kickoff": "2027-01-02T12:30:00Z"
   },
@@ -39,7 +39,7 @@
    "club": "MUN",
    "opp": "BHA",
    "home": false,
-   "attack": 4,
+   "attack": 3,
    "defence": 5,
    "fdr": 4,
    "kickoff": "2027-01-02T12:30:00Z"
@@ -130,7 +130,7 @@
    "opp": "HUL",
    "home": true,
    "attack": 3,
-   "defence": 2,
+   "defence": 1,
    "fdr": 3,
    "kickoff": "2027-01-02T15:00:00Z"
   },
@@ -139,7 +139,7 @@
    "club": "HUL",
    "opp": "SUN",
    "home": false,
-   "attack": 4,
+   "attack": 5,
    "defence": 3,
    "fdr": 3,
    "kickoff": "2027-01-02T15:00:00Z"
@@ -189,7 +189,7 @@
    "club": "MCI",
    "opp": "TOT",
    "home": true,
-   "attack": 1,
+   "attack": 2,
    "defence": 1,
    "fdr": 3,
    "kickoff": "2027-01-03T16:30:00Z"
@@ -200,7 +200,7 @@
    "opp": "MCI",
    "home": false,
    "attack": 5,
-   "defence": 5,
+   "defence": 4,
    "fdr": 5,
    "kickoff": "2027-01-03T16:30:00Z"
   }

@@ -1,8 +1,8 @@
 {
  "gameweek": 21,
- "made": "2026-12-29T21:27:49+00:00",
+ "made": "2026-12-31T09:28:06+00:00",
  "deadline": "2027-01-16T11:00:00+00:00",
- "matches_used": 170,
+ "matches_used": 180,
  "rows": [
   {
    "gw": 21,
@@ -29,8 +29,8 @@
    "club": "CHE",
    "opp": "SUN",
    "home": true,
-   "attack": 1,
-   "defence": 2,
+   "attack": 2,
+   "defence": 1,
    "fdr": 2,
    "kickoff": "2027-01-16T15:00:00Z"
   },
@@ -39,8 +39,8 @@
    "club": "SUN",
    "opp": "CHE",
    "home": false,
-   "attack": 4,
-   "defence": 5,
+   "attack": 5,
+   "defence": 4,
    "fdr": 4,
    "kickoff": "2027-01-16T15:00:00Z"
   },
@@ -109,8 +109,8 @@
    "club": "NEW",
    "opp": "FUL",
    "home": true,
-   "attack": 2,
-   "defence": 1,
+   "attack": 1,
+   "defence": 2,
    "fdr": 2,
    "kickoff": "2027-01-16T15:00:00Z"
   },
@@ -119,8 +119,8 @@
    "club": "FUL",
    "opp": "NEW",
    "home": false,
-   "attack": 5,
-   "defence": 4,
+   "attack": 4,
+   "defence": 5,
    "fdr": 3,
    "kickoff": "2027-01-16T15:00:00Z"
   },
@@ -129,7 +129,7 @@
    "club": "AVL",
    "opp": "MUN",
    "home": true,
-   "attack": 1,
+   "attack": 2,
    "defence": 3,
    "fdr": 2,
    "kickoff": "2027-01-16T17:30:00Z"
@@ -140,7 +140,7 @@
    "opp": "AVL",
    "home": false,
    "attack": 3,
-   "defence": 5,
+   "defence": 4,
    "fdr": 3,
    "kickoff": "2027-01-16T17:30:00Z"
   },
@@ -169,7 +169,7 @@
    "club": "TOT",
    "opp": "LEE",
    "home": true,
-   "attack": 3,
+   "attack": 4,
    "defence": 2,
    "fdr": 3,
    "kickoff": "2027-01-17T16:30:00Z"
@@ -180,7 +180,7 @@
    "opp": "TOT",
    "home": false,
    "attack": 4,
-   "defence": 3,
+   "defence": 2,
    "fdr": 3,
    "kickoff": "2027-01-17T16:30:00Z"
   },
