@@ -2820,6 +2820,16 @@
       "progress": 0
     },
     {
+      "id": "i168",
+      "col": "idea",
+      "title": "football-data.co.uk: historia larga por equipo y momios",
+      "desc": "Pedido de Leo (30/12); en espera hasta que termine la reconstrucción (migración a respuestas componibles). Revisión de solo lectura de los archivos de la Premier (un CSV por temporada, un partido por fila; sin datos por jugador). Cobertura contada: resultado final desde 1993/94; medio tiempo desde 1995/96; tiros, tiros al arco, córners, faltas, tarjetas y árbitro por equipo desde 2000/01; momios de Bet365 desde 2002/03, y promedio, cierre y hándicap desde 2019/20; xG por equipo solo en 2026/27. No trae postes, fueras de lugar ni asistencia en los archivos 2025/26 y 2026/27. Hay otro archivo con los próximos partidos y sus momios. Nuestra fuente de tiros tiene más detalle (tirador, zona, parte del cuerpo) pero solo 2025/26 y 2026/27. Primer paso, antes de integrar: medir con muchas temporadas si los momios predicen las porterías en cero, y compararlos con nuestra dificultad de partidos donde haya datos de ambas. Requisito: preguntar al sitio si permite usar los datos en un producto de pago; dice que son gratis, pero no se encontró un permiso claro.",
+      "tags": [
+        "Backend"
+      ],
+      "progress": 0
+    },
+    {
       "id": "i165",
       "col": "shipped",
       "title": "Rendimiento de local vs visita por jugador y por rival: medido y descartado",
