@@ -2830,6 +2830,16 @@
       "progress": 0
     },
     {
+      "id": "i169",
+      "col": "idea",
+      "title": "Puerta v2: decir «no tengo esos datos» cuando faltan",
+      "desc": "Pedido de Leo (31/12), visto al calificar la prueba D5; en espera, como mejora aparte. Cuando la puerta v2 entiende bien el pedido pero no hay datos para esos partidos, el servidor ya lo detecta (motivo «not_covered», estado «data_unavailable»), pero la parte sale sin mensaje. Falta un aviso claro en ES y EN que diga qué dato no tenemos y para qué jornadas, distinto de «sin resultados» y de un partido por jugar. Al construirlo: comprobar también qué muestra la pantalla en ese caso y agregar una prueba que falle si una parte sin datos sale sin aviso. La puerta v2 está apagada en producción.",
+      "tags": [
+        "Backend"
+      ],
+      "progress": 0
+    },
+    {
       "id": "i165",
       "col": "shipped",
       "title": "Rendimiento de local vs visita por jugador y por rival: medido y descartado",
