@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T05:04:19Z",
+  "generatedAt": "2027-01-02T05:04:06Z",
   "season": "2026/27",
   "seasonStatus": "in_season",
   "gameweek": 18,
@@ -155,20 +155,20 @@
       "minutes": 1609
     },
     {
+      "name": "Calvert-Lewin",
+      "team": "LEE",
+      "position": "FWD",
+      "xg": 12.29,
+      "xa": 0.79,
+      "minutes": 1635
+    },
+    {
       "name": "B.Fernandes",
       "team": "MUN",
       "position": "MID",
       "xg": 7.5,
       "xa": 4.7,
       "minutes": 1530
-    },
-    {
-      "name": "Calvert-Lewin",
-      "team": "LEE",
-      "position": "FWD",
-      "xg": 10.98,
-      "xa": 0.78,
-      "minutes": 1545
     },
     {
       "name": "Isak",
@@ -182,9 +182,9 @@
       "name": "Barry",
       "team": "EVE",
       "position": "FWD",
-      "xg": 10.0,
+      "xg": 10.09,
       "xa": 0.52,
-      "minutes": 1433
+      "minutes": 1478
     },
     {
       "name": "Gibbs-White",
@@ -339,12 +339,12 @@
       "minutes": 1402
     },
     {
-      "name": "Delap",
-      "team": "NFO",
-      "position": "FWD",
-      "xg": 5.36,
-      "xa": 0.94,
-      "minutes": 1240
+      "name": "Dewsbury-Hall",
+      "team": "EVE",
+      "position": "MID",
+      "xg": 3.58,
+      "xa": 2.72,
+      "minutes": 1668
     }
   ]
 }
